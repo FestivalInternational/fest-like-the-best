@@ -110,7 +110,7 @@
   .sh-set .t { font-weight: 700; font-size: .9em; font-variant-numeric: tabular-nums; margin-bottom: 1pt; white-space: nowrap; }
   .sh-set .a { font-weight: 700; }
   .sh-set .o { font-weight: 500; font-size: .86em; margin-top: .5pt; }
-  .sh-set .bx { display: inline-block; width: .82em; height: .82em; margin-right: .3em; vertical-align: -.08em; border: .75pt solid #000; }   /* tick box */
+  .sh-set .bx { display: inline-block; width: 1.05em; height: 1.05em; margin-right: .35em; vertical-align: -.2em; border: 1.25pt solid #000; border-radius: 1.5pt; }   /* tick box */
   /* very short slots: time and name on one line, no origin */
   .sh-set.one { display: block; }
   .sh-set.one .t { display: inline; }
@@ -219,7 +219,7 @@ FIL.ready(function () {
   var params = new URLSearchParams(location.search);
   var state = { view: params.get('view') === 'mine' ? 'mine' : 'full', day: params.get('day') };
   function defaultDay(view) {
-    if (view === 'mine') { var withPicks = S.days.filter(function (d) { return dayPicks(d.date).length; })[0]; return withPicks ? withPicks.date : 'all'; }
+    if (view === 'mine') return 'all';            // a patron's own plan: every day with picks
     var last = store.get('fil-day', null);        // the day last open on the Lineup page
     return isDay(last) ? last : S.days[0].date;
   }
@@ -597,7 +597,7 @@ FIL.ready(function () {
   document.getElementById('viewMine').addEventListener('click', function () {
     if (state.view === 'mine') return;
     state.view = 'mine';
-    if (state.day !== 'all' && !dayPicks(state.day).length) state.day = defaultDay('mine');
+    state.day = defaultDay('mine');
     render();
   });
   document.getElementById('days').addEventListener('click', function (e) {

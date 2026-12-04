@@ -609,9 +609,14 @@ FIL.ready(function () {
       view.innerHTML = '<div class="empty">' + esc(T(state.only ? 'lu_empty_picks' : 'lu_empty_search')) + '</div>';
       return;
     }
+    // One heading per hour ("3 PM" holds 3:00 and 3:15 starts); each card shows its exact time.
+    // Inside an hour: by start time, then stage order.
+    var stageOrder = {}; STAGES.forEach(function (s, i) { stageOrder[s.id] = i; });
+    shown.sort(function (a, b) { return a.s - b.s || stageOrder[a.stage] - stageOrder[b.stage]; });
     var groups = [], cur = null;
     shown.forEach(function (p) {
-      if (!cur || cur.s !== p.s) { cur = { s: p.s, items: [] }; groups.push(cur); }
+      var hour = Math.floor(p.s / 60) * 60;
+      if (!cur || cur.s !== hour) { cur = { s: hour, items: [] }; groups.push(cur); }
       cur.items.push(p);
     });
     view.innerHTML = groups.map(function (g) {
