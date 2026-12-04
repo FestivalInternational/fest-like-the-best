@@ -111,14 +111,15 @@
   .fold-btn:hover { background: color-mix(in srgb, var(--purple) 10%, #fff); }
   .fold-btn:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
   .fold-btn svg { width: 14px; height: 14px; }
-  .choice-done { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
-  .choice-done .chosen { font-size: .8rem; font-weight: 700; color: var(--purple); }
+  .leg.folded { padding: 6px 0; }
   .stop .decided {
-    display: flex; align-items: flex-start; gap: 6px; margin-top: 8px; padding: 6px 9px; border-radius: 8px;
+    display: flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 9px; border-radius: 8px;
     background: color-mix(in srgb, var(--purple) 8%, #fff); border: 1px solid color-mix(in srgb, var(--purple) 25%, #fff);
     font-size: .82rem; font-weight: 600; color: var(--purple);
   }
-  .stop .decided svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+  .stop .decided svg { flex: none; width: 16px; height: 16px; }
+  .stop .decided .what { flex: 1; }
+  .stop .decided .fold-btn { flex: none; min-height: 30px; padding: 3px 10px; font-size: .76rem; }
   .stop .decided b { font-variant-numeric: tabular-nums; }
 
   .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
@@ -335,8 +336,8 @@ FIL.ready(function () {
   // slot is 'before', 'after', or the key of the walk between two picks.
   var shopChoices = FIL.plan.loadShops();
   var openOpts = null;   // the kind of shop whose list of times is open
-  // The Shopping section folds away: open while something is still to plan, folded once all are planned or
-  // skipped, unless the patron opened or folded it themselves (remembered on this device).
+  // The Shopping section starts folded (its heading still says "1 of 3 planned"); it stays open once the
+  // patron opens it, and folded again once they fold it (remembered on this device).
   var shopsOpen = (function () { var v = loadRaw('fil-shops-open'); return v === '1' ? true : v === '0' ? false : null; })();
   var BAG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>';
 
@@ -584,12 +585,14 @@ FIL.ready(function () {
       '<span class="nw">' + last + FIL.artist.icon + '</span></button>';
   }
 
-  // The choice made for the overlap after this set, once its box is folded away
+  // The choice made for the overlap after this set, once its box is folded away ("Done"): the overlap box
+  // disappears and this one line on the set card takes its place, with "Change" to bring the box back.
   var ICON_GO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
   function decidedHTML(leg) {
     if (!leg || !leg.tight || !legFolds[leg.key]) return '';
-    return '<div class="decided">' + ICON_GO + '<span>' +
-      T('it_plan_' + leg.mode, { time: '<b>' + esc(fmt(leg.leave)) + '</b>', act: esc(leg.to.p.act) }) + '</span></div>';
+    return '<div class="decided">' + ICON_GO + '<span class="what">' +
+      T('it_plan_' + leg.mode, { time: '<b>' + esc(fmt(leg.leave)) + '</b>', act: esc(leg.to.p.act) }) + '</span>' +
+      '<button type="button" class="fold-btn" data-fold="' + leg.key + '" aria-expanded="false">' + esc(T('it_change')) + '</button></div>';
   }
   function stopHTML(st, i, outLeg) {
     var p = st.p, c = stageColor(p.stage), name = stageName(p.stage);
@@ -604,6 +607,9 @@ FIL.ready(function () {
       if (st.watchTo < p.e - 0.5) bits.push(T('it_miss_last', { dur: dur(p.e - st.watchTo) }));
       catchTxt = T('it_catch', { a: dur(st.watched), b: dur(st.length), bits: bits.join(', ') });
     }
+    // Once the patron has settled the overlap after this set, the decision line says it all: no "miss the last …"
+    var decided = decidedHTML(outLeg);
+    var catchLine = decided && cls !== 'none' ? '' : '<div class="catch ' + cls + '">' + esc(catchTxt) + '</div>';
     var arrive = i === 0
       ? '<div class="arrive">' + T('it_be_at', { stage: esc(name), time: '<b>' + esc(fmt(st.arrive)) + '</b>' }) + '</div>'
       : '';
@@ -611,7 +617,7 @@ FIL.ready(function () {
       '<div class="when"><span>' + esc(fmt(p.s)) + ' – ' + esc(fmt(p.e)) + '</span><span>' + esc(p.origin || '') + '</span></div>' +
       '<div class="act">' + actHTML(p) + '</div><div class="where">' + esc(name) + '</div>' +
       '<div class="bar"><i style="left:' + pct(st.watchFrom) + '%;width:' + Math.max(0, pct(st.watchTo) - pct(st.watchFrom)) + '%"></i></div>' +
-      '<div class="catch ' + cls + '">' + esc(catchTxt) + '</div>' + arrive + decidedHTML(outLeg) + '</div>';
+      catchLine + arrive + decided + '</div>';
   }
 
   function optLabel(leg, m) {   // HTML (the labels break onto two lines with <br>)
@@ -632,11 +638,7 @@ FIL.ready(function () {
       h = '<div class="leg-main"><span class="leave">' + esc(T('it_leave', { time: fmt(leg.leave) })) + '</span>' +
         '<span class="walk">' + esc(T('it_walk_arrive', { n: Math.round(leg.walk), m: leg.route.meters, ft: feet(leg.route.meters), time: fmt(leg.arrive) })) + '</span></div>';
     }
-    if (folded) {
-      return '<div class="leg folded" data-leg="' + i + '"><div class="leg-card">' + h +
-        '<div class="choice-done"><span class="chosen">✓ ' + optLabel(leg, leg.mode).replace(/<br>/g, ' ') + '</span>' +
-        '<button type="button" class="fold-btn" data-fold="' + leg.key + '" aria-expanded="false">' + esc(T('it_change')) + '</button></div></div></div>';
-    }
+    if (folded) return '<div class="leg folded" data-leg="' + i + '"></div>';   // just the dotted line; the set card above has the plan
     if (leg.route.alt) h += '<div class="alt-route">' + esc(T('it_alt_used', { label: leg.route.alt.label, when: SiteMap.whenText(leg.route.alt) })) + '</div>';
     if (leg.route.tip && !leg.merch) h += '<div class="tip">' + esc(T('it_tip', { tip: leg.route.tip })) + '</div>';
     if (leg.late > 0.5) h += '<div class="late">' + esc(T('it_late', { dur: dur(leg.late), act: leg.to.p.act })) + '</div>';
@@ -839,7 +841,7 @@ FIL.ready(function () {
     var many = KINDS.length > 1, total = KINDS.length;
     var count = !many ? '' : planned === total ? T('shop_all') : planned + skipped === total ? T('shop_all_set', { n: planned, s: skipped }) :
       T('shop_count', { n: planned, total: total });
-    var allSet = planned + skipped === total, open = shopsOpen !== null ? shopsOpen : !allSet;
+    var allSet = planned + skipped === total, open = shopsOpen === true;
     var h = '<details class="merch shops"' + (open ? ' open' : '') + '><summary class="shops-head"><h3>' + BAG + esc(T(many ? 'shop_title' : 'it_merch_title')) + '</h3>' +
       (count ? '<span class="shops-count' + (allSet ? ' done' : '') + '">' + esc(count) + '</span>' : '') + '</summary>' +
       (many ? '<p class="shops-intro">' + esc(T('shop_intro')) + '</p>' : '');
