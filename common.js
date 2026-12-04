@@ -184,8 +184,10 @@
   // On the public site every page registers sw.js, which keeps the site on the phone for use without
   // signal. On this computer (localhost) it stays off so edits show at once; ?sw=1 switches it on for
   // testing in that browser, ?sw=0 off again (and clears the saved copies).
+  // Not in a frame (the festival website's embed, see embed.js): the festival page itself needs signal,
+  // and browsers keep a frame's saved files apart and often throw them away, so it would only cost data.
   (function () {
-    if (!('serviceWorker' in navigator) || /\/tools\//.test(location.pathname)) return;
+    if (!('serviceWorker' in navigator) || /\/tools\//.test(location.pathname) || window.parent !== window) return;
     var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
     var flag = /[?&]sw=([01])\b/.exec(location.search);
     if (flag) store.setRaw('fil-sw', flag[1]);
