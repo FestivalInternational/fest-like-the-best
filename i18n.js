@@ -179,6 +179,8 @@
     it_change: 'Change',
     it_details: 'Details',
     it_hide: 'Hide',
+    it_map_hide: 'Hide map',
+    it_map_show: 'Show map',
     it_plan_go: 'Leave at {time} · {n} min walk to {stage}',
     it_plan_early: 'Leave at {time} to catch the start of {act}',
     it_plan_split: 'Leave at {time}, splitting the difference with {act}',
@@ -388,6 +390,8 @@
     it_change: 'Modifier',
     it_details: 'Détails',
     it_hide: 'Masquer',
+    it_map_hide: 'Masquer la carte',
+    it_map_show: 'Afficher la carte',
     it_plan_go: 'Partez à {time} · {n} min à pied jusqu’à {stage}',
     it_plan_early: 'Partez à {time} pour voir le début de {act}',
     it_plan_split: 'Partez à {time} : vous coupez la poire en deux avec {act}',
@@ -597,6 +601,8 @@
     it_change: 'Cambiar',
     it_details: 'Detalles',
     it_hide: 'Ocultar',
+    it_map_hide: 'Ocultar mapa',
+    it_map_show: 'Mostrar mapa',
     it_plan_go: 'Sal a las {time} · {n} min a pie hasta {stage}',
     it_plan_early: 'Sal a las {time} para ver el inicio de {act}',
     it_plan_split: 'Sal a las {time}: divides la diferencia con {act}',
@@ -806,6 +812,8 @@
     it_change: 'Đổi',
     it_details: 'Chi tiết',
     it_hide: 'Ẩn',
+    it_map_hide: 'Ẩn bản đồ',
+    it_map_show: 'Hiện bản đồ',
     it_plan_go: 'Rời đi lúc {time} · đi bộ {n} phút đến {stage}',
     it_plan_early: 'Rời đi lúc {time} để xem phần đầu của {act}',
     it_plan_split: 'Rời đi lúc {time}, chia đôi thời gian với {act}',
@@ -860,8 +868,8 @@
   };
 
   // ---------- current language ----------
-  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  function recall(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function store(k, v) { FILStore.setRaw(k, v); }   // embed.js: this browser, or the festival page holding the planner
+  function recall(k) { return FILStore.raw(k); }
   function known(c) { return LANGS.some(function (l) { return l.code === c; }); }
   var fromUrl = new URLSearchParams(location.search).get('lang');
   var lang = known(fromUrl) ? fromUrl : (known(recall('fil-lang')) ? recall('fil-lang') : DEFAULT);

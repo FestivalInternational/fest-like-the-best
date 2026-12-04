@@ -36,8 +36,8 @@
   var DEFAULT_LAYERS = { streets: true, zones: true, features: true, labels: true, legend: false, logo: false };
 
   function msg(key, vars) { return window.I18N ? I18N.t(key, vars) : key; }
-  function recallJSON(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function recallJSON(k, d) { return FILStore.get(k, d); }   // embed.js
+  function store(k, v) { FILStore.set(k, v); }
 
   function create(el, ui) {
     ui = ui || {};
@@ -117,7 +117,7 @@
       return { lines: [line], hops: hops, all: [pt(a)].concat(line, [pt(b)]) };
     }
 
-    // opts: { color, weight, opacity, casing (bool), dash (for the whole line, e.g. merch) }
+    // opts: { color, weight, opacity, casing (false = none, or an outline colour; default white), dash (for the whole line, e.g. merch) }
     function draw(s, group, opts) {
       opts = opts || {};
       var solid = L.featureGroup();
@@ -125,7 +125,7 @@
         L.polyline(h, { color: '#fff', weight: 2.5, opacity: 0.95, dashArray: '2 6', lineCap: 'round', interactive: false }).addTo(group);
       });
       s.lines.forEach(function (line) {
-        if (opts.casing !== false) L.polyline(line, { color: '#fff', weight: (opts.weight || 5) + 4, opacity: 0.9, interactive: false }).addTo(group);
+        if (opts.casing !== false) L.polyline(line, { color: typeof opts.casing === 'string' ? opts.casing : '#fff', weight: (opts.weight || 5) + 4, opacity: 0.9, interactive: false }).addTo(group);
         L.polyline(line, { color: opts.color || '#542e91', weight: opts.weight || 5, opacity: opts.opacity || 0.95,
                            dashArray: opts.dash || null, lineJoin: 'round' }).addTo(solid);
       });
