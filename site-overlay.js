@@ -36,8 +36,8 @@
   var DEFAULT_LAYERS = { streets: true, zones: true, features: true, labels: true, legend: false, logo: false };
 
   function msg(key, vars) { return window.I18N ? I18N.t(key, vars) : key; }
-  function recallJSON(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function recallJSON(k, d) { return FILStore.get(k, d); }   // embed.js
+  function store(k, v) { FILStore.set(k, v); }
 
   function create(el, ui) {
     ui = ui || {};

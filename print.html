@@ -175,6 +175,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,400;0,500;0,600;0,700;1,700&family=Saira+Condensed:wght@500;700;800&family=Yellowtail&display=swap">
 <link rel="stylesheet" href="brand.css">
 <link rel="icon" href="assets/swirl.png">
+<!-- First, before anything is drawn or saved: where picks are kept, and embedded mode (see embed.js) -->
+<script src="embed.js"></script>
 <meta name="i18n-title" content="pr_title">
 </head>
 <body>
@@ -247,7 +249,8 @@ FIL.ready(function () {
       .format(new Date(date + 'T12:00:00Z'));
     return s.charAt(0).toLocaleUpperCase(I18N.locale) + s.slice(1);
   }
-  var siteUrl = location.host + location.pathname.replace(/[^\/]*$/, '');
+  // Where to change the plan: the festival web page when the planner is embedded there (embed.js)
+  var siteUrl = FIL.embed ? FIL.embed.page.replace(/^https?:\/\//, '') : location.host + location.pathname.replace(/[^\/]*$/, '');
   function num(n, digits) { return new Intl.NumberFormat(I18N.locale, { minimumFractionDigits: digits || 0, maximumFractionDigits: digits || 0 }).format(n); }
   // Feet for English (US festival), metres otherwise, as on My Day
   function feet(meters) { return num(Math.round(meters * 3.28084 / 10) * 10); }
@@ -558,7 +561,7 @@ FIL.ready(function () {
     var u = new URL(location.href);
     u.searchParams.set('day', state.day);
     if (state.view === 'mine') u.searchParams.set('view', 'mine'); else u.searchParams.delete('view');
-    history.replaceState(null, '', u.pathname + u.search);
+    history.replaceState(null, '', u.pathname + u.search + u.hash);   // a print copy keeps its picks after '#' (embed.js)
     // The title is also the file name the browser suggests for "Save as PDF"
     var all = state.day === 'all';
     document.title = (state.view === 'mine'
