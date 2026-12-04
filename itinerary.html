@@ -119,6 +119,7 @@
   }
   .stop .decided svg { flex: none; width: 16px; height: 16px; }
   .stop .decided .what { flex: 1; }
+  .stop .decided[data-leg] { cursor: pointer; }
   .stop .decided .fold-btn { flex: none; min-height: 30px; padding: 3px 10px; font-size: .76rem; }
   .stop .decided b { font-variant-numeric: tabular-nums; }
 
@@ -315,7 +316,10 @@ FIL.ready(function () {
   var byId = {}; perfs.forEach(function (p) { byId[p.id] = p; });
   var picks = new Set(loadJSON('fil-picks', []).filter(function (id) { return byId[id]; }));
   var legModes = loadJSON('fil-legmodes', {});   // per pair of picks: 'early' | 'split' | 'end'
-  var legFolds = loadJSON('fil-legfold', {});     // overlap boxes the patron has folded away after choosing (same keys)
+  // Walk boxes between sets, folded onto the set card above: 1 = folded, 0 = opened by the patron (same keys).
+  // Plain walks start folded; overlaps start open until the patron picks an option and presses Done.
+  var legFolds = loadJSON('fil-legfold', {});
+  function isFolded(leg) { return !leg.merch && (legFolds[leg.key] === 1 || (!leg.tight && legFolds[leg.key] !== 0)); }
 
   // "Arrive early by" and shopping time. The settings panel is gone for now (everyone gets 5 and 15 minutes);
   // anyone who changed them before keeps their saved choice, the same as print.html.
@@ -585,14 +589,17 @@ FIL.ready(function () {
       '<span class="nw">' + last + FIL.artist.icon + '</span></button>';
   }
 
-  // The choice made for the overlap after this set, once its box is folded away ("Done"): the overlap box
-  // disappears and this one line on the set card takes its place, with "Change" to bring the box back.
+  // The walk after this set, folded onto the set card: one line ("Leave at 7:00 PM · 10 min walk to Fais Do Do",
+  // or the choice made for an overlap) with a button that brings the full box back ("Details" / "Change").
   var ICON_GO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
-  function decidedHTML(leg) {
-    if (!leg || !leg.tight || !legFolds[leg.key]) return '';
-    return '<div class="decided">' + ICON_GO + '<span class="what">' +
-      T('it_plan_' + leg.mode, { time: '<b>' + esc(fmt(leg.leave)) + '</b>', act: esc(leg.to.p.act) }) + '</span>' +
-      '<button type="button" class="fold-btn" data-fold="' + leg.key + '" aria-expanded="false">' + esc(T('it_change')) + '</button></div>';
+  function decidedHTML(leg, i) {
+    if (!leg || !isFolded(leg)) return '';
+    var time = '<b>' + esc(fmt(leg.leave)) + '</b>', what;
+    if (leg.tight) what = T('it_plan_' + leg.mode, { time: time, act: esc(leg.to.p.act) });
+    else if (!leg.route.path.length) what = esc(T('it_stay_at', { stage: stageName(leg.to.p.stage) }));
+    else what = T('it_plan_go', { time: time, n: Math.round(leg.walk), stage: esc(stageName(leg.to.p.stage)) });
+    return '<div class="decided" data-leg="' + i + '">' + ICON_GO + '<span class="what">' + what + '</span>' +
+      '<button type="button" class="fold-btn" data-fold="' + leg.key + '" aria-expanded="false">' + esc(T(leg.tight ? 'it_change' : 'it_details')) + '</button></div>';
   }
   function stopHTML(st, i, outLeg) {
     var p = st.p, c = stageColor(p.stage), name = stageName(p.stage);
@@ -608,8 +615,8 @@ FIL.ready(function () {
       catchTxt = T('it_catch', { a: dur(st.watched), b: dur(st.length), bits: bits.join(', ') });
     }
     // Once the patron has settled the overlap after this set, the decision line says it all: no "miss the last …"
-    var decided = decidedHTML(outLeg);
-    var catchLine = decided && cls !== 'none' ? '' : '<div class="catch ' + cls + '">' + esc(catchTxt) + '</div>';
+    var decided = decidedHTML(outLeg, i);
+    var catchLine = decided && outLeg.tight && cls !== 'none' ? '' : '<div class="catch ' + cls + '">' + esc(catchTxt) + '</div>';
     var arrive = i === 0
       ? '<div class="arrive">' + T('it_be_at', { stage: esc(name), time: '<b>' + esc(fmt(st.arrive)) + '</b>' }) + '</div>'
       : '';
@@ -624,7 +631,7 @@ FIL.ready(function () {
     return m === 'early' ? T('it_opt_early', { act: esc(leg.to.p.act) }) : m === 'split' ? T('it_opt_split') : T('it_opt_end', { act: esc(leg.from.p.act) });
   }
   function legHTML(leg, i) {
-    var toName = stageName(leg.to.p.stage), h = '', folded = leg.tight && legFolds[leg.key];
+    var toName = stageName(leg.to.p.stage), h = '', folded = isFolded(leg);
     if (leg.merch) {
       var m = leg.merch, shopStart = leg.leave + m.w1;
       h = '<div class="leg-main"><span class="leave">' + esc(T('it_leave', { time: fmt(leg.leave) })) + '</span><span class="walk">' +
@@ -654,6 +661,8 @@ FIL.ready(function () {
         '<div class="choice-foot"><button type="button" class="fold-btn" data-fold="' + leg.key + '" data-cur="' + leg.mode + '" aria-expanded="true">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>' +
           esc(T('it_done')) + '</button></div>';
+    } else if (!leg.merch) {
+      h += '<div class="choice-foot"><button type="button" class="fold-btn" data-fold="' + leg.key + '" aria-expanded="true">' + esc(T('it_hide')) + '</button></div>';
     }
     return '<div class="leg" data-leg="' + i + '"><div class="leg-card">' + h + '</div></div>';
   }
@@ -919,15 +928,15 @@ FIL.ready(function () {
       var k = f.dataset.fold;
       if (f.getAttribute('aria-expanded') === 'true') {
         legFolds[k] = 1;
-        if (!legModes[k]) { legModes[k] = f.dataset.cur; if (!preview) saveJSON('fil-legmodes', legModes); }
-      } else delete legFolds[k];
+        if (f.dataset.cur && !legModes[k]) { legModes[k] = f.dataset.cur; if (!preview) saveJSON('fil-legmodes', legModes); }
+      } else legFolds[k] = 0;
       saveJSON('fil-legfold', legFolds);
       render();
       var again = Array.prototype.find.call(tl.querySelectorAll('[data-fold]'), function (x) { return x.dataset.fold === k; });
       if (again) again.focus();
       return;
     }
-    var leg = e.target.closest('.leg[data-leg]');
+    var leg = e.target.closest('.leg[data-leg], .decided[data-leg]');   // show that walk on the map
     if (leg) highlight(+leg.dataset.leg);
   });
   document.getElementById('summary').addEventListener('click', function (e) {
