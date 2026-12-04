@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embed test: the planner inside a festival-style web page</title>
+<!--
+  Stand-in for the festival's Squarespace page, to try embed/squarespace-code-block.html on this computer
+  before pasting it into Squarespace. Open it through python serve.py:
+
+      http://localhost:8765/tools/embed-test.html
+
+  The planner then loads from http://127.0.0.1:8765 (or the other way round), a different site, as it is
+  from GitHub Pages on the real page, so the browser treats the frame the same way. Add ?sitelang=fr to
+  pretend the visitor switched the site to French (as Weglot does on the real site).
+  Used by tests/embed.spec.js.
+-->
+<style>
+  /* Roughly a Squarespace 7.1 page: dark header, a section with margins, a footer */
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1d1d1f; background: #fff; }
+  #header { display: flex; align-items: center; gap: 24px; padding: 22px 4vw; background: #1f1a3d; color: #fff; }
+  #header .site-title { font-weight: 800; font-size: 1.3rem; letter-spacing: .02em; margin-right: auto; }
+  #header nav { display: flex; gap: 18px; font-size: .95rem; }
+  #header a { color: #fff; text-decoration: none; }
+  #header .lang button { background: none; border: 1px solid #fff6; color: #fff; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+  #header .lang button[aria-pressed="true"] { background: #fff; color: #1f1a3d; }
+  .page-section { padding: 24px 4vw; }
+  .content-wrapper { max-width: 1400px; margin: 0 auto; }
+  .note { margin: 0 0 12px; color: #6e6e73; font-size: .85rem; }
+  footer { padding: 40px 4vw; background: #f2f2f2; color: #6e6e73; }
+  @media (max-width: 767px) {
+    #header { padding: 16px 6vw; }
+    #header nav { display: none; }
+    .page-section { padding: 16px 6vw; }
+  }
+</style>
+</head>
+<body>
+<header id="header">
+  <span class="site-title">FESTIVAL INTERNATIONAL</span>
+  <nav><a href="#">Music</a><a href="#">Schedule</a><a href="#">Visit</a><a href="#">Support</a></nav>
+  <span class="lang" id="langs" hidden></span>
+</header>
+<main>
+  <section class="page-section">
+    <div class="content-wrapper">
+      <p class="note" id="note">Test page standing in for the festival website. The planner below is the code block from embed/squarespace-code-block.html.</p>
+      <div class="code-block" id="block"></div>
+    </div>
+  </section>
+</main>
+<footer>Footer of the festival website</footer>
+<script>
+(function () {
+  var host = location.hostname, port = location.port ? ':' + location.port : '';
+  var other = host === 'localhost' ? '127.0.0.1' : host === '127.0.0.1' ? 'localhost' : null;
+  var block = document.getElementById('block');
+  if (!other) { block.textContent = 'Open this page from python serve.py (http://localhost:8765/tools/embed-test.html).'; return; }
+  var planner = location.protocol + '//' + other + port + '/';
+
+  // Pretend Weglot: ?sitelang=fr starts the site in French; the buttons switch it like Weglot's menu does
+  var params = new URLSearchParams(location.search), siteLang = params.get('sitelang') || 'en', handlers = [];
+  window.Weglot = {
+    options: { language_from: 'en' },
+    getCurrentLang: function () { return siteLang; },
+    on: function (ev, fn) { if (ev === 'languageChanged') handlers.push(fn); }
+  };
+  var langs = document.getElementById('langs');
+  ['en', 'fr'].forEach(function (l) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = l.toUpperCase(); b.dataset.lang = l;
+    b.setAttribute('aria-pressed', String(l === siteLang));
+    b.addEventListener('click', function () {
+      var was = siteLang; siteLang = l;
+      langs.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.lang === l)); });
+      handlers.forEach(function (fn) { fn(l, was); });
+    });
+    langs.appendChild(b);
+  });
+  langs.hidden = false;
+
+  // The code block, exactly as pasted into Squarespace, pointed at this computer's planner
+  var LIVE = "var PLANNER = 'https://marceneaux98.github.io/fest-like-the-best/';";
+  fetch('../embed/squarespace-code-block.html', { cache: 'no-cache' }).then(function (r) { return r.text(); }).then(function (html) {
+    if (html.indexOf(LIVE) < 0) { block.textContent = 'embed/squarespace-code-block.html no longer has the line ' + LIVE; return; }
+    block.innerHTML = html.replace(LIVE, "var PLANNER = '" + planner + "';");
+    // Scripts added with innerHTML don't run: replace each with a fresh copy
+    block.querySelectorAll('script').forEach(function (old) {
+      var s = document.createElement('script');
+      s.textContent = old.textContent;
+      old.parentNode.replaceChild(s, old);
+    });
+  });
+})();
+</script>
+</body>
+</html>

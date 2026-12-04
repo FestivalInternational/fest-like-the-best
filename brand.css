@@ -91,6 +91,16 @@ button, select { font: inherit; color: inherit; }
 /* On the two-column pages (planner, itinerary) the bar spans the full width above both columns */
 body > .brand-bar { grid-column: 1 / -1; }
 
+/* Embedded in the festival website (embed.js puts .fil-embed on <html>): the site's own header already
+   shows the festival logo, so the bar keeps the product name, the page links and the language menu
+   (on phones just the links and the menu, one row; see the phone sizes below). */
+.fil-embed .brand-logo { display: none; }
+.fil-embed .brand-bar { padding-top: 8px; padding-bottom: 8px; min-height: 85px; }
+.fil-embed .preview-note { margin-top: -8px; }
+/* A print copy (the new tab "Print" opens from the embedded planner): page links would leave the
+   patron's picks behind, so the logo (back to the festival page) and the language menu stay */
+.fil-copy .brand-nav { display: none; }
+
 /* ---------- festival band (title + day tabs) ---------- */
 body { font-weight: 500; }
 header {
@@ -152,6 +162,10 @@ header h1 small {
   }
   .lang-pick { padding-left: 6px; }
   .lang-pick select { font-size: .8rem; max-width: 82px; }
+  /* embedded: page links + language menu on one row (the festival page names the planner) */
+  .fil-embed .brand-tag { display: none; }
+  .fil-embed .brand-bar { padding-top: 6px; padding-bottom: 6px; min-height: 78px; }
+  .fil-embed .preview-note { margin-top: -6px; }
 }
 
 /* ---------- "About this artist" (artist.js): a bottom sheet on phones, a dialog on wider screens ---------- */
@@ -265,3 +279,16 @@ header h1 small {
 @keyframes as-pop { from { opacity: 0; transform: translateY(14px) scale(.98); } }
 @keyframes as-up { from { transform: translateY(100%); } }
 .as-bio a { color: var(--fil-purple); overflow-wrap: anywhere; }
+
+/* ---------- previous / next day (bottom of Lineup and My Day) ---------- */
+.day-nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 20px 0 8px; }
+.day-nav:empty { display: none; }
+.day-nav .day-next, .day-nav .day-prev {
+  font: inherit; font-weight: 700; font-size: .92rem; border-radius: 999px; cursor: pointer; text-decoration: none;
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px;
+}
+.day-nav .day-next { margin-left: auto; background: var(--purple); color: #fff; border: 2px solid var(--purple); }
+.day-nav .day-next:hover { filter: brightness(1.12); }
+.day-nav .day-prev { background: #fff; color: var(--purple); border: 2px solid var(--line); padding: 0 14px; }
+.day-nav .day-prev:hover { border-color: var(--purple); }
+.day-nav :focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }

@@ -1,13 +1,14 @@
 // Fest like the Best — shared helpers for every page.
 //
-// Load order on each page: i18n.js, routes.js (and schedule.js where needed), then this file,
-// then the page's own script. Exposes window.FIL:
+// Load order on each page: embed.js (in <head>), then at the end of <body> i18n.js, routes.js (and
+// schedule.js where needed), then this file, then the page's own script. Exposes window.FIL:
 //
 //   FIL.esc(text)                 HTML-escape text before putting it in innerHTML
 //   FIL.toMin('19:45')            clock string -> minutes since midnight
-//   FIL.store.get(key, fallback)  JSON read from localStorage (never throws)
-//   FIL.store.set(key, value)     JSON write
-//   FIL.store.raw(key) / FIL.store.setRaw(key, value)   plain strings
+//   FIL.store.get(key, fallback)  JSON read of a saved value (never throws). FIL.store is embed.js's FILStore:
+//   FIL.store.set(key, value)     localStorage normally, the festival page's storage when the planner is
+//   FIL.store.raw(key) / FIL.store.setRaw(key, value)   embedded there. Always save through it, never localStorage.
+//   FIL.embed                     null, or { origin, page, copy } of the festival web page holding the planner (embed.js)
 //   FIL.stages                    stages in display order: { id, name, color, ink, lat, lng } from locations.json (via routes.js)
 //   FIL.stageById[id]
 //   FIL.stageColor(id)            colour for a stage id (falls back to brand purple)
@@ -16,14 +17,18 @@
 //   FIL.walk(a, b)                { meters, seconds } walking between two stages or a stage and a shop, or null:
 //                                 measured along the route drawn on the festival map (assets/poster-routes.json
 //                                 "metres", set by the route editor), else the street router's figure (routes.js).
-//                                 seconds at the router's walking pace (~5 km/h); pages apply the crowd factor.
+//                                 seconds at the router's walking pace (~4.5 km/h); pages apply FIL.crowd.
+//   FIL.crowd                     how much slower festival crowds make a walk (fixed, from locations.json; was a slider)
 //   FIL.ready(fn)                 loads data/schedule.json (data/preview/… with ?preview=1) into
 //                                 window.SCHEDULE_DATA and, on map pages, the traced map routes into
 //                                 window.POSTER_ROUTES, then calls fn(). Pages wrap their code in this.
 //   FIL.stamp(iso)                "Nov 16, 7:37 PM" in the current language, for "schedule updated" lines
 //   FIL.timeRange(s, e)           "4–5:15 PM" from minutes since midnight (English drops the first AM/PM when both match)
-//   FIL.plan.encode(edition, { picks, modes, merch, by }) / FIL.plan.decode(location.hash)
+//   FIL.plan.encode(edition, { picks, modes, shops, by }) / FIL.plan.decode(location.hash)
 //                                 a whole plan in a share link (see "share links" below)
+//   FIL.plan.loadShops()          the patron's shopping stops, once each over the festival:
+//                                 { merch|arts|monde: 'none' | { date, slot, booth } } (localStorage fil-shops;
+//                                 older saves kept one stop per day in fil-merch and are carried over)
 //
 // It also registers sw.js (offline support) on the public site; see "offline support" below.
 //
@@ -41,12 +46,8 @@
   }
   function toMin(t) { var a = t.split(':'); return +a[0] * 60 + +a[1]; }
 
-  var store = {
-    get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
-    raw: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    setRaw: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  };
+  var store = window.FILStore;   // embed.js
+  var EMBED = window.FILEmbed;
 
   // Poster colours like Fais Do Do orange are too light for small white text, so each stage also gets
   // an "ink" shade: the same hue, darkened step by step until white on it reaches 4.6:1.
@@ -119,6 +120,25 @@
     });
   }
   mountBrandBar();
+
+  // ---------- embedded in the festival website (embed.js) ----------
+  // In the frame, print links open a print copy in a new tab: printing from inside a frame is unreliable
+  // (Safari on iPhone prints the whole page around it), and a new tab of the planner's own site would not
+  // have the patron's picks, so they travel in its address. In a print copy, links back to the planner's
+  // pages go to the festival page that holds it.
+  if (EMBED) document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented) return;
+    var href = a.getAttribute('href');
+    if (!EMBED.copy && /^print\.html(?:[?#]|$)/.test(href)) {
+      e.preventDefault();
+      var url = new URL(href, location.href).href.split('#')[0] + EMBED.printHash();
+      if (!window.open(url, '_blank')) location.href = href;   // pop-ups blocked: print from the frame instead
+    } else if (EMBED.copy && /^(lineup|itinerary|planner)\.html(?:[?#]|$)/.test(href)) {
+      e.preventDefault();
+      location.href = EMBED.page;
+    }
+  });
 
   // ---------- schedule data ----------
   // The schedule is a JSON file written by build_feed.py, fetched at runtime so data and code can
@@ -207,8 +227,9 @@
   //   e  edition (year); set ids are '<year>-<MM>-<DD>-<stage>-<HHMM>', so only MMDD+stage+HHMM is kept
   //   p  picks, '.'-separated
   //   o  overlap choices: pick index ~ pick index ~ e (leave early) | h (split) | s (stay to the end)
-  //   m  shopping stop per day: MMDD~n (no thanks) | MMDD~b|a~shop (before first / after last set)
-  //      | MMDD~i_j~shop (between picks i and j)
+  //   s  shopping stops, once each over the festival: kind~n (no thanks) | kind~MMDD~b|a~shop (before
+  //      first / after last set that day) | kind~MMDD~i_j~shop (between picks i and j). kind: merch, arts, monde
+  //   m  (older links) one shopping stop per day: MMDD~n | MMDD~b|a~shop | MMDD~i_j~shop
   //   by optional first name, shown to whoever opens the link
   // Only unreserved URL characters are used, so mail and chat apps keep the link in one piece.
   var MODE_CODE = { early: 'e', split: 'h', end: 's' }, CODE_MODE = { e: 'early', h: 'split', s: 'end' };
@@ -224,23 +245,24 @@
       if (idx[ab[0]] != null && idx[ab[1]] != null && MODE_CODE[plan.modes[k]]) o.push(idx[ab[0]] + '~' + idx[ab[1]] + '~' + MODE_CODE[plan.modes[k]]);
     });
     var days = {}; ids.forEach(function (id) { days[id.slice(0, 10)] = 1; });
-    var m = [];
-    Object.keys(plan.merch || {}).forEach(function (date) {
-      var c = plan.merch[date];
-      if (!days[date] || !c) return;
-      if (c === 'none') { m.push(mmdd(date) + '~n'); return; }
+    var s = [];
+    Object.keys(plan.shops || {}).forEach(function (kind) {
+      var c = plan.shops[kind];
+      if (!/^[a-z]+$/.test(kind) || !c) return;
+      if (c === 'none') { s.push(kind + '~n'); return; }
+      if (!days[c.date]) return;
       var slot = SLOT_CODE[c.slot];
       if (!slot) { var ab = c.slot.split('>'); if (idx[ab[0]] == null || idx[ab[1]] == null) return; slot = idx[ab[0]] + '_' + idx[ab[1]]; }
-      m.push(mmdd(date) + '~' + slot + '~' + c.booth);
+      s.push(kind + '~' + mmdd(c.date) + '~' + slot + '~' + c.booth);
     });
     var h = 'e=' + edition + '&p=' + p.join('.');
     if (o.length) h += '&o=' + o.join('.');
-    if (m.length) h += '&m=' + m.join('.');
+    if (s.length) h += '&s=' + s.join('.');
     var by = (plan.by || '').trim().slice(0, 30);
     if (by) h += '&by=' + encodeURIComponent(by);
     return h;
   }
-  // -> null if the text isn't a plan link, else { edition, picks, modes, merch, by }
+  // -> null if the text isn't a plan link, else { edition, picks, modes, shops, by }
   function decodePlan(hash) {
     var q = {};
     String(hash || '').replace(/^#/, '').split('&').forEach(function (kv) {
@@ -268,11 +290,39 @@
       if (!slot) { var ij = a[1].split('_'); if (!picks[ij[0]] || !picks[ij[1]]) return; slot = picks[ij[0]] + '>' + picks[ij[1]]; }
       merch[date] = { slot: slot, booth: a[2] };
     });
+    var shops = {};
+    (q.s || '').split('.').forEach(function (t) {
+      var a = t.split('~');
+      if (!/^[a-z]+$/.test(a[0] || '')) return;
+      if (a.length === 2 && a[1] === 'n') { shops[a[0]] = 'none'; return; }
+      if (a.length !== 4 || !/^\d{4}$/.test(a[1]) || !a[3]) return;
+      var slot = CODE_SLOT[a[2]];
+      if (!slot) { var ij = a[2].split('_'); if (!picks[ij[0]] || !picks[ij[1]]) return; slot = picks[ij[0]] + '>' + picks[ij[1]]; }
+      shops[a[0]] = { date: e + '-' + a[1].slice(0, 2) + '-' + a[1].slice(2), slot: slot, booth: a[3] };
+    });
+    if (q.s == null) shops = shopsFromMerch(merch);
     var by = '';
     try { by = decodeURIComponent(q.by || '').trim().slice(0, 30); } catch (err) {}
-    return { edition: e, picks: picks, modes: modes, merch: merch, by: by };
+    return { edition: e, picks: picks, modes: modes, shops: shops, by: by };
+  }
+  // Older saves and links kept one shopping stop per day ({ date: 'none' | { slot, booth } }); now each kind
+  // of shop is planned once over the festival. The kind is the start of the shop's id (merch-1, arts-2…).
+  function shopsFromMerch(merch) {
+    var out = {};
+    Object.keys(merch || {}).sort().forEach(function (date) {
+      var c = merch[date];
+      if (!c || c === 'none' || !c.booth) return;
+      var kind = String(c.booth).split('-')[0];
+      if (!out[kind]) out[kind] = { date: date, slot: c.slot, booth: c.booth };
+    });
+    return out;
+  }
+  function loadShops() {
+    var s = store.get('fil-shops', null);
+    return s && typeof s === 'object' ? s : shopsFromMerch(store.get('fil-merch', {}));
   }
 
-  window.FIL = { esc: esc, toMin: toMin, store: store, stages: stages, stageById: stageById, stageColor: stageColor, stageInk: stageInk, walk: walk,
-                 ready: ready, stamp: stamp, timeRange: timeRange, plan: { encode: encodePlan, decode: decodePlan } };
+  var crowd = (R && R.crowd_factor_default) || 1.3;
+  window.FIL = { esc: esc, toMin: toMin, store: store, embed: EMBED, stages: stages, stageById: stageById, stageColor: stageColor, stageInk: stageInk, walk: walk, crowd: crowd,
+                 ready: ready, stamp: stamp, timeRange: timeRange, plan: { encode: encodePlan, decode: decodePlan, loadShops: loadShops, shopsFromMerch: shopsFromMerch } };
 })();

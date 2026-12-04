@@ -110,7 +110,7 @@
   .sh-set .t { font-weight: 700; font-size: .9em; font-variant-numeric: tabular-nums; margin-bottom: 1pt; white-space: nowrap; }
   .sh-set .a { font-weight: 700; }
   .sh-set .o { font-weight: 500; font-size: .86em; margin-top: .5pt; }
-  .sh-set .bx { display: inline-block; width: .82em; height: .82em; margin-right: .3em; vertical-align: -.08em; border: .75pt solid #000; }   /* tick box */
+  .sh-set .bx { display: inline-block; width: 1.05em; height: 1.05em; margin-right: .35em; vertical-align: -.2em; border: 1.25pt solid #000; border-radius: 1.5pt; }   /* tick box */
   /* very short slots: time and name on one line, no origin */
   .sh-set.one { display: block; }
   .sh-set.one .t { display: inline; }
@@ -175,6 +175,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,400;0,500;0,600;0,700;1,700&family=Saira+Condensed:wght@500;700;800&family=Yellowtail&display=swap">
 <link rel="stylesheet" href="brand.css">
 <link rel="icon" href="assets/swirl.png">
+<!-- First, before anything is drawn or saved: where picks are kept, and embedded mode (see embed.js) -->
+<script src="embed.js"></script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#542e91">
@@ -221,7 +223,7 @@ FIL.ready(function () {
   var params = new URLSearchParams(location.search);
   var state = { view: params.get('view') === 'mine' ? 'mine' : 'full', day: params.get('day') };
   function defaultDay(view) {
-    if (view === 'mine') { var withPicks = S.days.filter(function (d) { return dayPicks(d.date).length; })[0]; return withPicks ? withPicks.date : 'all'; }
+    if (view === 'mine') return 'all';            // a patron's own plan: every day with picks
     var last = store.get('fil-day', null);        // the day last open on the Lineup page
     return isDay(last) ? last : S.days[0].date;
   }
@@ -251,7 +253,8 @@ FIL.ready(function () {
       .format(new Date(date + 'T12:00:00Z'));
     return s.charAt(0).toLocaleUpperCase(I18N.locale) + s.slice(1);
   }
-  var siteUrl = location.host + location.pathname.replace(/[^\/]*$/, '');
+  // Where to change the plan: the festival web page when the planner is embedded there (embed.js)
+  var siteUrl = FIL.embed ? FIL.embed.page.replace(/^https?:\/\//, '') : location.host + location.pathname.replace(/[^\/]*$/, '');
   function num(n, digits) { return new Intl.NumberFormat(I18N.locale, { minimumFractionDigits: digits || 0, maximumFractionDigits: digits || 0 }).format(n); }
   // Feet for English (US festival), metres otherwise, as on My Day
   function feet(meters) { return num(Math.round(meters * 3.28084 / 10) * 10); }
@@ -334,9 +337,9 @@ FIL.ready(function () {
   // factor, "arrive early by", the leave-early / split / stay-to-the-end choice per overlap, and the merch
   // stop if the patron added one (merch booth, Marché des Arts or Marché du Monde). Keep the two in step when the
   // plan rules change.
-  var cf = parseFloat(store.raw('crowdFactor')) || R.crowd_factor_default || 1.3;
+  var cf = FIL.crowd;                            // festival-crowd pace, the same everywhere (common.js)
   var buf = +(store.raw('fil-buffer') || 5), shop = +(store.raw('fil-shop') || 15);
-  var legModes = store.get('fil-legmodes', {}), merchChoices = store.get('fil-merch', {});
+  var legModes = store.get('fil-legmodes', {}), shopChoices = FIL.plan.loadShops();
   // Shops come from the festival map's route file; older route files only know the three merch booths at their stages.
   var PRS = window.POSTER_ROUTES || {};
   var booths = PRS.shops
@@ -349,7 +352,8 @@ FIL.ready(function () {
     return FIL.walk(a, b) || { meters: 0, seconds: 0 };
   }
   function stageName(id) { return stageById[id] ? stageById[id].name : id; }
-  function buildPlan(date, merch) {
+  function buildPlan(date, shopStops) {
+    var bySlot = {}; (shopStops || []).forEach(function (s) { if (boothById[s.booth]) bySlot[s.slot] = boothById[s.booth]; });
     var stops = dayPicks(date).map(function (p) { return { p: p }; }), legs = [];
     var plan = { stops: stops, legs: legs, pre: null, post: null };
     if (!stops.length) return plan;
@@ -360,7 +364,7 @@ FIL.ready(function () {
       if (!next) { cur.leave = cur.p.e; break; }
       var key = cur.p.id + '>' + next.p.id;
       var r = route(cur.p.stage, next.p.stage), walk = r.seconds * cf / 60, merchInfo = null;
-      var mb = merch && merch.slot === key ? boothById[merch.booth] : null;
+      var mb = bySlot[key] || null;
       if (mb) {
         var r1 = route(cur.p.stage, mb.at), r2 = route(mb.at, next.p.stage);
         var w1 = r1.seconds * cf / 60, w2 = r2.seconds * cf / 60;
@@ -385,24 +389,29 @@ FIL.ready(function () {
       st.watchFrom = Math.max(st.arrive, st.p.s); st.watchTo = Math.min(st.leave, st.p.e);
       st.watched = Math.max(0, st.watchTo - st.watchFrom); st.length = st.p.e - st.p.s;
     });
-    var b = merch && boothById[merch.booth];
-    if (b && merch.slot === 'before') {
+    var b = bySlot.before;
+    if (b) {
       var first = stops[0].p, rb = route(b.at, first.stage), wb = rb.seconds * cf / 60, shopEnd = first.s - buf - wb;
       plan.pre = { booth: b, start: shopEnd - shop, end: shopEnd, walk: wb, meters: rb.meters, to: first };
     }
-    if (b && merch.slot === 'after') {
+    b = bySlot.after;
+    if (b) {
       var last = stops[stops.length - 1], ra = route(last.p.stage, b.at), wa = ra.seconds * cf / 60, startShop = last.leave + wa;
       plan.post = { booth: b, start: startShop, end: startShop + shop, walk: wa, meters: ra.meters };
     }
     return plan;
   }
+  // That day's shopping stops (each kind planned once over the festival; same checks as My Day): skipped when the
+  // picks changed since, and one shop per break.
   function planFor(date) {
-    var base = buildPlan(date, null), choice = merchChoices[date];
-    if (choice && choice !== 'none' && !(choice.slot === 'before' || choice.slot === 'after' ||
-        base.legs.some(function (l) { return l.from.p.id + '>' + l.to.p.id === choice.slot; })) || (choice && choice.booth && !boothById[choice.booth])) {
-      choice = undefined;   // picks changed since this was chosen (My Day does the same)
-    }
-    return (choice && choice !== 'none' && booths.length) ? buildPlan(date, choice) : base;
+    var base = buildPlan(date, null), seen = {}, list = [];
+    ['merch', 'arts', 'monde'].forEach(function (k) {
+      var c = shopChoices[k];
+      if (!c || c === 'none' || c.date !== date || !boothById[c.booth] || seen[c.slot]) return;
+      if (!(c.slot === 'before' || c.slot === 'after' || base.legs.some(function (l) { return l.from.p.id + '>' + l.to.p.id === c.slot; }))) return;
+      seen[c.slot] = true; list.push({ kind: k, slot: c.slot, booth: c.booth });
+    });
+    return list.length && base.stops.length ? buildPlan(date, list) : base;
   }
 
   var BAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>';
@@ -476,7 +485,7 @@ FIL.ready(function () {
   }
   function mineSheets(date) {
     var plan = planFor(date), items = agendaItems(plan);
-    var footLeft = (hasRoutes ? esc(T('pr_foot_walk', { cf: num(cf, 2) + '×', buf: T('min', { n: buf }) })) + ' ' : '') +
+    var footLeft = (hasRoutes ? esc(T('pr_foot_walk', { buf: T('min', { n: buf }) })) + ' ' : '') +
       esc(T('pr_foot_change', { url: siteUrl }));
     function newSheet() {
       return sheet('mine', head(date, T('lu_my_day', { weekday: I18N.weekday(date) }), longDate(date), TN('sets', plan.stops.length)) +
@@ -556,7 +565,7 @@ FIL.ready(function () {
     var u = new URL(location.href);
     u.searchParams.set('day', state.day);
     if (state.view === 'mine') u.searchParams.set('view', 'mine'); else u.searchParams.delete('view');
-    history.replaceState(null, '', u.pathname + u.search);
+    history.replaceState(null, '', u.pathname + u.search + u.hash);   // a print copy keeps its picks after '#' (embed.js)
     // The title is also the file name the browser suggests for "Save as PDF"
     var all = state.day === 'all';
     document.title = (state.view === 'mine'
@@ -592,7 +601,7 @@ FIL.ready(function () {
   document.getElementById('viewMine').addEventListener('click', function () {
     if (state.view === 'mine') return;
     state.view = 'mine';
-    if (state.day !== 'all' && !dayPicks(state.day).length) state.day = defaultDay('mine');
+    state.day = defaultDay('mine');
     render();
   });
   document.getElementById('days').addEventListener('click', function (e) {

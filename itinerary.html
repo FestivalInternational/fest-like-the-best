@@ -48,14 +48,6 @@
   .alert.warn { background: #fff4e6; color: #7a4100; border: 1px solid #f7d2a6; }
   .alert.ok { background: #ecf7f0; color: #1d5e38; border: 1px solid #c3e5cf; }
 
-  details.settings { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 16px; }
-  details.settings summary { cursor: pointer; font-size: .85rem; font-weight: 600; color: var(--purple); }
-  .set-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: .85rem; }
-  .set-row label { flex: 0 0 130px; color: var(--muted); }
-  .set-row input[type=range] { flex: 1; accent-color: var(--orange); }
-  .set-row output, .set-row .val { min-width: 3.4em; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .set-row select { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
-  .set-row.off { opacity: .4; pointer-events: none; }
   .tiny { font-size: .75rem; color: var(--muted); margin-top: 6px; }
 
   /* ---------- timeline ---------- */
@@ -109,6 +101,27 @@
   .choice button:last-child { border-right: none; }
   .choice button[aria-pressed="true"] { background: var(--purple); color: #fff; font-weight: 600; }
   .choice-why { font-size: .75rem; color: var(--warn); margin-top: 6px; font-weight: 600; }
+  /* Once a choice is made the box folds down to one line ("Done"); "Change" opens it again.
+     The choice itself then shows on the set card above ("Leave at 6:39 PM to catch the start of …"). */
+  .choice-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .fold-btn {
+    display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 4px 12px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--purple); background: #fff; color: var(--purple); font: inherit; font-size: .8rem; font-weight: 700;
+  }
+  .fold-btn:hover { background: color-mix(in srgb, var(--purple) 10%, #fff); }
+  .fold-btn:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .fold-btn svg { width: 14px; height: 14px; }
+  .leg.folded { padding: 6px 0; }
+  .stop .decided {
+    display: flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 9px; border-radius: 8px;
+    background: color-mix(in srgb, var(--purple) 8%, #fff); border: 1px solid color-mix(in srgb, var(--purple) 25%, #fff);
+    font-size: .82rem; font-weight: 600; color: var(--purple);
+  }
+  .stop .decided svg { flex: none; width: 16px; height: 16px; }
+  .stop .decided .what { flex: 1; }
+  .stop .decided[data-leg] { cursor: pointer; }
+  .stop .decided .fold-btn { flex: none; min-height: 30px; padding: 3px 10px; font-size: .76rem; }
+  .stop .decided b { font-variant-numeric: tabular-nums; }
 
   .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
   .empty a { color: var(--purple); font-weight: 600; }
@@ -153,6 +166,26 @@
   .mopt span { color: var(--muted); }
   .merch-line { color: var(--orange); font-weight: 700; margin-top: 6px; display: flex; gap: 6px; align-items: center; }
   .merch-sub { color: var(--muted); margin-top: 4px; }
+  /* shopping checklist: one card per kind of shop, each planned once over the festival */
+  .shops-head { display: flex; align-items: center; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; }
+  .shops-count { font-size: .8rem; font-weight: 700; color: var(--muted); }
+  .shops-count.done { color: #1f7a45; }          /* --ok darkened to pass AA (5.3:1 on white) for small text */
+  .shops .shops-intro { margin: 2px 0 0; font-size: .8rem; color: var(--muted); }
+  .shops > summary { list-style: none; cursor: pointer; }
+  .shops > summary::-webkit-details-marker { display: none; }
+  .shops > summary::after { content: ''; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: -4px 4px 0 0; transition: transform .15s; }
+  .shops[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+  .shops > summary .shops-count { margin-left: auto; }
+  .shops:not([open]) > summary { margin-bottom: 0; }
+  .shop-card { --kind: #f26631; border: 1px solid var(--line); border-left: 4px solid var(--kind); border-radius: 10px; padding: 9px 11px; margin-top: 9px; }
+  .shop-card.arts { --kind: #c2187a; }
+  .shop-card.monde { --kind: #11867a; }
+  .shop-card.other, .shop-card.skipped { background: var(--bg); }
+  .shop-head { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 8px; flex-wrap: wrap; }
+  .shop-head h4 { margin: 0; font-size: .92rem; }
+  .shop-head .badge { font-size: .76rem; font-weight: 700; color: var(--muted); }
+  .shop-card.today .badge, .shop-card.other .badge { color: #1f7a45; }
+  .merch .shop-card p { margin: 4px 0 8px; font-size: .85rem; }
   .stop.merchstop { --stage: var(--orange); border-style: dashed; border-left-style: solid; }
   .stop.merchstop .act { color: var(--orange); }
   .merch-pin {
@@ -216,6 +249,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,400;0,500;0,600;0,700;1,700&family=Saira+Condensed:wght@500;700;800&family=Yellowtail&display=swap">
 <link rel="stylesheet" href="brand.css">
 <link rel="icon" href="assets/swirl.png">
+<!-- First, before anything is drawn or saved: where picks are kept, and embedded mode (see embed.js) -->
+<script src="embed.js"></script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#542e91">
@@ -235,34 +270,16 @@
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg>
         <span data-i18n="share_title">Share my plan</span>
       </button>
-      <!-- print.html?view=mine: this day's plan in black and white -->
-      <a class="act-btn print-btn" href="print.html?view=mine" onclick="var d = new URLSearchParams(location.search).get('day'); if (d) this.href = 'print.html?view=mine&amp;day=' + encodeURIComponent(d);"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span data-i18n="pr_myday_btn">Print my day</span></a>
+      <!-- print.html?view=mine: the patron's plan in black and white, every day with picks -->
+      <a class="act-btn print-btn" href="print.html?view=mine&amp;day=all"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span data-i18n="pr_myday_btn">Print my day</span></a>
     </div>
     <nav class="days" id="days" role="tablist" data-i18n-aria="it_days_aria" aria-label="Days with picks"></nav>
   </header>
   <div id="shared" aria-live="polite"></div>
   <div class="scroll">
     <div id="summary"></div>
-    <details class="settings">
-      <summary data-i18n="it_settings">Walking &amp; map settings</summary>
-      <div class="set-row">
-        <label for="crowd" data-i18n="crowd_factor">Crowd factor</label>
-        <input id="crowd" type="range" min="1" max="2.5" step="0.05">
-        <output id="crowdVal"></output>
-      </div>
-      <div class="set-row">
-        <label for="buffer" data-i18n="it_buffer">Arrive early by</label>
-        <select id="buffer" data-minutes="0,5,10,15"></select>
-      </div>
-      <div class="set-row">
-        <label for="shop" data-i18n="it_shop">Merch shopping time</label>
-        <select id="shop" data-minutes="10,15,20,30"></select>
-      </div>
-      <div class="set-row"><label data-i18n="map_layers">Show on the festival map</label></div>
-      <div id="mapLayers" role="group" data-i18n-aria="map_layers" aria-label="Show on the festival map"></div>
-      <div class="tiny" id="overlayStatus" data-i18n="it_settings_note">Walk times assume ~5 km/h × the crowd factor. Barriers and closures aren’t included.</div>
-    </details>
     <div class="timeline" id="timeline"></div>
+    <nav class="day-nav" id="dayNav" data-i18n-aria="day_nav_aria" aria-label="Other days"></nav>
   </div>
 </aside>
 <div id="map"></div>
@@ -305,14 +322,14 @@ FIL.ready(function () {
   var byId = {}; perfs.forEach(function (p) { byId[p.id] = p; });
   var picks = new Set(loadJSON('fil-picks', []).filter(function (id) { return byId[id]; }));
   var legModes = loadJSON('fil-legmodes', {});   // per pair of picks: 'early' | 'split' | 'end'
+  // Walk boxes between sets, folded onto the set card above: 1 = folded, 0 = opened by the patron (same keys).
+  // Plain walks start folded; overlaps start open until the patron picks an option and presses Done.
+  var legFolds = loadJSON('fil-legfold', {});
+  function isFolded(leg) { return !leg.merch && (legFolds[leg.key] === 1 || (!leg.tight && legFolds[leg.key] !== 0)); }
 
-  var crowd = document.getElementById('crowd'), buffer = document.getElementById('buffer'), shopSel = document.getElementById('shop');
-  [buffer, shopSel].forEach(function (sel) {
-    sel.dataset.minutes.split(',').forEach(function (n) { sel.add(new Option(T('min', { n: n }), n)); });
-  });
-  crowd.value = parseFloat(loadRaw('crowdFactor')) || R.crowd_factor_default || 1.3;
-  buffer.value = loadRaw('fil-buffer') || '5';
-  shopSel.value = loadRaw('fil-shop') || '15';
+  // "Arrive early by" and shopping time. The settings panel is gone for now (everyone gets 5 and 15 minutes);
+  // anyone who changed them before keeps their saved choice, the same as print.html.
+  var buffer = { value: loadRaw('fil-buffer') || '5' }, shopSel = { value: loadRaw('fil-shop') || '15' };
 
   // Shops: merch booths, Marché des Arts and Marché du Monde, placed on the festival map in the route
   // editor (assets/poster-routes.json). "at" is the place routes are measured to; "near" the closest stage.
@@ -323,13 +340,15 @@ FIL.ready(function () {
     : (R.merch_booths || []).filter(function (b) { return locs[b.at]; }).map(function (b) { return { id: b.id, kind: 'merch', at: b.at, near: b.at }; });
   var boothById = {}; booths.forEach(function (b) { boothById[b.id] = b; });
   var KINDS = ['merch', 'arts', 'monde'].filter(function (k) { return booths.some(function (b) { return b.kind === k; }); });
-  var shopKind = loadRaw('fil-shopkind');
-  if (KINDS.indexOf(shopKind) < 0) shopKind = KINDS[0];
-  function kindBooths() { return booths.filter(function (b) { return b.kind === shopKind; }); }
-  // Per day: undefined = show a suggestion, 'none' = patron said no thanks, {slot, booth} = chosen.
+  function boothsOf(kind) { return booths.filter(function (b) { return b.kind === kind; }); }
+  // Shopping stops, each kind once over the whole festival (FIL.plan.loadShops in common.js):
+  // kind -> undefined (not planned yet: My Day suggests a time), 'none' (no thanks) or { date, slot, booth }.
   // slot is 'before', 'after', or the key of the walk between two picks.
-  var merchChoices = loadJSON('fil-merch', {});
-  var showMerchOptions = false;
+  var shopChoices = FIL.plan.loadShops();
+  var openOpts = null;   // the kind of shop whose list of times is open
+  // The Shopping section starts folded (its heading still says "1 of 3 planned"); it stays open once the
+  // patron opens it, and folded again once they fold it (remembered on this device).
+  var shopsOpen = (function () { var v = loadRaw('fil-shops-open'); return v === '1' ? true : v === '0' ? false : null; })();
   var BAG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>';
 
   // ---------- share links (see FIL.plan in common.js) ----------
@@ -339,11 +358,11 @@ FIL.ready(function () {
   var own = null;       // your own plan while previewing
   var undo = null;      // your plan before "use"/"add", for Undo
   var sharedMsg = null; // banner above the summary: { kind, ... }
-  function current() { return { picks: Array.from(picks), modes: Object.assign({}, legModes), merch: Object.assign({}, merchChoices) }; }
-  function usePlan(pl) { picks = new Set(pl.picks); legModes = Object.assign({}, pl.modes); merchChoices = Object.assign({}, pl.merch); }
+  function current() { return { picks: Array.from(picks), modes: Object.assign({}, legModes), shops: Object.assign({}, shopChoices) }; }
+  function usePlan(pl) { picks = new Set(pl.picks); legModes = Object.assign({}, pl.modes); shopChoices = Object.assign({}, pl.shops); }
   function savePlan() {
     if (preview) return;
-    saveJSON('fil-picks', Array.from(picks)); saveJSON('fil-legmodes', legModes); saveJSON('fil-merch', merchChoices);
+    saveJSON('fil-picks', Array.from(picks)); saveJSON('fil-legmodes', legModes); saveJSON('fil-shops', shopChoices);
   }
   var incoming = FIL.plan.decode(location.hash);
   if (incoming) {
@@ -352,7 +371,7 @@ FIL.ready(function () {
     if (incoming.edition !== String(S.edition)) sharedMsg = { kind: 'old', year: incoming.edition };
     else {
       var found = incoming.picks.filter(function (id) { return byId[id]; });
-      var shared = { picks: found, modes: incoming.modes, merch: incoming.merch, by: incoming.by, lost: incoming.picks.length - found.length };
+      var shared = { picks: found, modes: incoming.modes, shops: incoming.shops, by: incoming.by, lost: incoming.picks.length - found.length };
       var mine = Array.from(picks).sort().join();
       if (!found.length) sharedMsg = { kind: 'nothing', lost: shared.lost };
       else if (!picks.size || mine === found.slice().sort().join()) {
@@ -401,11 +420,12 @@ FIL.ready(function () {
   // For each pair of consecutive picks, work out when to leave. If there's not enough time
   // to see all of the current set AND reach the next one by its start (minus the buffer),
   // the patron chooses: leave early, split the difference, or stay to the end and arrive late.
-  function walkMin(a, b) { return route(a, b).seconds * parseFloat(crowd.value) / 60; }
+  function walkMin(a, b) { return route(a, b).seconds * FIL.crowd / 60; }
 
-  // merch: null, or { slot, booth } — a merch stop folded into the plan.
-  function buildPlan(merch) {
-    var cf = parseFloat(crowd.value), buf = +buffer.value, shop = +shopSel.value;
+  // shopStops: null, or today's shopping stops [{ kind, slot, booth }] (at most one per slot), folded into the plan.
+  function buildPlan(shopStops) {
+    var cf = FIL.crowd, buf = +buffer.value, shop = +shopSel.value;
+    var bySlot = {}; (shopStops || []).forEach(function (s) { if (boothById[s.booth]) bySlot[s.slot] = boothById[s.booth]; });
     var list = perfs.filter(function (p) { return p.date === day && picks.has(p.id); }).sort(function (a, b) { return a.s - b.s || a.e - b.e; });
     var stops = list.map(function (p) { return { p: p }; }), legs = [];
     if (!stops.length) return { stops: stops, legs: legs };
@@ -420,7 +440,7 @@ FIL.ready(function () {
       var when = { date: day, at: next.p.s - buf };   // the walk happens just before the next set
       var r = route(cur.p.stage, next.p.stage, when);
       var walk = r.seconds * cf / 60, walkOnly = walk, merchInfo = null;
-      var mb = merch && merch.slot === key ? boothById[merch.booth] : null;
+      var mb = bySlot[key] || null;
       if (mb) {
         // Detour: current stage -> booth -> shop -> next stage. Counts as "travel time" for this leg.
         var r1 = route(cur.p.stage, mb.at, when), r2 = route(mb.at, next.p.stage, when);
@@ -459,13 +479,14 @@ FIL.ready(function () {
 
     // Merch before the first set or after the last one.
     var plan = { stops: stops, legs: legs, pre: null, post: null };
-    var b = merch && boothById[merch.booth];
-    if (b && merch.slot === 'before') {
+    var b = bySlot.before;
+    if (b) {
       var first = stops[0].p, rb = route(b.at, first.stage), wb = rb.seconds * cf / 60;
       var shopEnd = first.s - buf - wb;
       plan.pre = { booth: b, start: shopEnd - shop, end: shopEnd, walk: wb, meters: rb.meters, path: rb.path, shape: rb.shape, to: first };
     }
-    if (b && merch.slot === 'after') {
+    b = bySlot.after;
+    if (b) {
       var last = stops[stops.length - 1], ra = route(last.p.stage, b.at), wa = ra.seconds * cf / 60;
       var startShop = last.leave + wa;
       plan.post = { booth: b, start: startShop, end: startShop + shop, walk: wa, meters: ra.meters, path: ra.path, shape: ra.shape, from: last.p };
@@ -476,8 +497,9 @@ FIL.ready(function () {
   // Every sensible merch stop for the day, best booth per slot, in time order.
   // In-between options only count if the detour + shopping fits in the free time without cutting a set.
   var MIN_SPARE = 3; // minutes of slack a break must leave after the merch detour
-  function merchOptions(base) {
-    var shop = +shopSel.value, out = [], booths = kindBooths();
+  // kind: which kind of shop; taken: { slot: true } breaks other shops already use today (one stop per break).
+  function merchOptions(base, kind, taken) {
+    var shop = +shopSel.value, out = [], booths = boothsOf(kind);
     if (!booths.length || !base.stops.length) return out;
     function nearest(fn) { return booths.map(fn).sort(function (a, b) { return a.walk - b.walk; })[0]; }
     var first = base.stops[0].p, last = base.stops[base.stops.length - 1];
@@ -500,7 +522,7 @@ FIL.ready(function () {
     var post = nearest(function (b) { return { booth: b, walk: walkMin(last.p.stage, b.at) }; });
     out.push({ slot: 'after', booth: post.booth.id, start: last.leave + post.walk, slack: null,
                where: T('it_where_after', { act: last.p.act }) });
-    return out;
+    return out.filter(function (o) { return !taken[o.slot]; });
   }
   // Suggestion: the in-between slot with the most spare time; otherwise before the first set.
   function bestMerch(opts) {
@@ -510,17 +532,16 @@ FIL.ready(function () {
 
   // ---------- map ----------
   // The festival's own illustrated map, upright (see site-overlay.js)
-  var sm = SiteMap.create('map', { layersBox: document.getElementById('mapLayers') });
+  var sm = SiteMap.create('map', {});
   var map = sm.map;
   var mapLayer = L.layerGroup().addTo(map), legLines = [];
   var LINE = '#542e91', LINE_HI = '#f26631';
 
-  function drawMap(plan, chosenBooth, keepView) {
+  function drawMap(plan, chosen, keepView) {
     mapLayer.clearLayers(); legLines = [];
-    // Shops of the kind the patron is shopping for (plus the chosen one); the chosen one stays bright.
+    // Every shop; once some are in today's plan, the others fade.
     booths.forEach(function (b) {
-      if (b.kind !== shopKind && b.id !== chosenBooth) return;
-      var cls = (PRS.shops ? 'shop-pin ' + b.kind : 'merch-pin') + (chosenBooth && chosenBooth !== b.id ? ' off' : '');
+      var cls = (PRS.shops ? 'shop-pin ' + b.kind : 'merch-pin') + (chosen.length && chosen.indexOf(b.id) < 0 ? ' off' : '');
       L.marker(sm.pt(b.at), { icon: L.divIcon({ className: '', html: '<span class="' + cls + '">' + esc(T('shop_tag_' + b.kind)) + '</span>', iconSize: null }),
         zIndexOffset: 1500, interactive: false }).addTo(mapLayer);
     });
@@ -574,7 +595,19 @@ FIL.ready(function () {
       '<span class="nw">' + last + FIL.artist.icon + '</span></button>';
   }
 
-  function stopHTML(st, i) {
+  // The walk after this set, folded onto the set card: one line ("Leave at 7:00 PM · 10 min walk to Fais Do Do",
+  // or the choice made for an overlap) with a button that brings the full box back ("Details" / "Change").
+  var ICON_GO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
+  function decidedHTML(leg, i) {
+    if (!leg || !isFolded(leg)) return '';
+    var time = '<b>' + esc(fmt(leg.leave)) + '</b>', what;
+    if (leg.tight) what = T('it_plan_' + leg.mode, { time: time, act: esc(leg.to.p.act) });
+    else if (!leg.route.path.length) what = esc(T('it_stay_at', { stage: stageName(leg.to.p.stage) }));
+    else what = T('it_plan_go', { time: time, n: Math.round(leg.walk), stage: esc(stageName(leg.to.p.stage)) });
+    return '<div class="decided" data-leg="' + i + '">' + ICON_GO + '<span class="what">' + what + '</span>' +
+      '<button type="button" class="fold-btn" data-fold="' + leg.key + '" aria-expanded="false">' + esc(T(leg.tight ? 'it_change' : 'it_details')) + '</button></div>';
+  }
+  function stopHTML(st, i, outLeg) {
     var p = st.p, c = stageColor(p.stage), name = stageName(p.stage);
     var pct = function (m) { return Math.max(0, Math.min(100, (m - p.s) / st.length * 100)); };
     var catchTxt, cls;
@@ -587,6 +620,9 @@ FIL.ready(function () {
       if (st.watchTo < p.e - 0.5) bits.push(T('it_miss_last', { dur: dur(p.e - st.watchTo) }));
       catchTxt = T('it_catch', { a: dur(st.watched), b: dur(st.length), bits: bits.join(', ') });
     }
+    // Once the patron has settled the overlap after this set, the decision line says it all: no "miss the last …"
+    var decided = decidedHTML(outLeg, i);
+    var catchLine = decided && outLeg.tight && cls !== 'none' ? '' : '<div class="catch ' + cls + '">' + esc(catchTxt) + '</div>';
     var arrive = i === 0
       ? '<div class="arrive">' + T('it_be_at', { stage: esc(name), time: '<b>' + esc(fmt(st.arrive)) + '</b>' }) + '</div>'
       : '';
@@ -594,11 +630,14 @@ FIL.ready(function () {
       '<div class="when"><span>' + esc(fmt(p.s)) + ' – ' + esc(fmt(p.e)) + '</span><span>' + esc(p.origin || '') + '</span></div>' +
       '<div class="act">' + actHTML(p) + '</div><div class="where">' + esc(name) + '</div>' +
       '<div class="bar"><i style="left:' + pct(st.watchFrom) + '%;width:' + Math.max(0, pct(st.watchTo) - pct(st.watchFrom)) + '%"></i></div>' +
-      '<div class="catch ' + cls + '">' + esc(catchTxt) + '</div>' + arrive + '</div>';
+      catchLine + arrive + decided + '</div>';
   }
 
+  function optLabel(leg, m) {   // HTML (the labels break onto two lines with <br>)
+    return m === 'early' ? T('it_opt_early', { act: esc(leg.to.p.act) }) : m === 'split' ? T('it_opt_split') : T('it_opt_end', { act: esc(leg.from.p.act) });
+  }
   function legHTML(leg, i) {
-    var toName = stageName(leg.to.p.stage), h = '';
+    var toName = stageName(leg.to.p.stage), h = '', folded = isFolded(leg);
     if (leg.merch) {
       var m = leg.merch, shopStart = leg.leave + m.w1;
       h = '<div class="leg-main"><span class="leave">' + esc(T('it_leave', { time: fmt(leg.leave) })) + '</span><span class="walk">' +
@@ -612,6 +651,7 @@ FIL.ready(function () {
       h = '<div class="leg-main"><span class="leave">' + esc(T('it_leave', { time: fmt(leg.leave) })) + '</span>' +
         '<span class="walk">' + esc(T('it_walk_arrive', { n: Math.round(leg.walk), m: leg.route.meters, ft: feet(leg.route.meters), time: fmt(leg.arrive) })) + '</span></div>';
     }
+    if (folded) return '<div class="leg folded" data-leg="' + i + '"></div>';   // just the dotted line; the set card above has the plan
     if (leg.route.alt) h += '<div class="alt-route">' + esc(T('it_alt_used', { label: leg.route.alt.label, when: SiteMap.whenText(leg.route.alt) })) + '</div>';
     if (leg.route.tip && !leg.merch) h += '<div class="tip">' + esc(T('it_tip', { tip: leg.route.tip })) + '</div>';
     if (leg.late > 0.5) h += '<div class="late">' + esc(T('it_late', { dur: dur(leg.late), act: leg.to.p.act })) + '</div>';
@@ -622,9 +662,13 @@ FIL.ready(function () {
       h += '<div class="choice-why">' + esc((leg.overlap ? T('it_why_overlap') : T('it_why_tight', { act: leg.from.p.act })) + ' ' + T('it_choose')) + '</div>' +
         '<div class="choice" role="group">' +
         ['early', 'split', 'end'].map(function (m) {
-          var label = m === 'early' ? T('it_opt_early', { act: esc(leg.to.p.act) }) : m === 'split' ? T('it_opt_split') : T('it_opt_end', { act: esc(leg.from.p.act) });
-          return '<button type="button" data-key="' + leg.key + '" data-mode="' + m + '" aria-pressed="' + (leg.mode === m) + '">' + label + '</button>';
-        }).join('') + '</div>';
+          return '<button type="button" data-key="' + leg.key + '" data-mode="' + m + '" aria-pressed="' + (leg.mode === m) + '">' + optLabel(leg, m) + '</button>';
+        }).join('') + '</div>' +
+        '<div class="choice-foot"><button type="button" class="fold-btn" data-fold="' + leg.key + '" data-cur="' + leg.mode + '" aria-expanded="true">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>' +
+          esc(T('it_done')) + '</button></div>';
+    } else if (!leg.merch) {
+      h += '<div class="choice-foot"><button type="button" class="fold-btn" data-fold="' + leg.key + '" aria-expanded="true">' + esc(T('it_hide')) + '</button></div>';
     }
     return '<div class="leg" data-leg="' + i + '"><div class="leg-card">' + h + '</div></div>';
   }
@@ -663,29 +707,27 @@ FIL.ready(function () {
     renderDays();
     document.getElementById('shared').innerHTML = sharedHTML();
     document.getElementById('shareBtn').hidden = !picks.size || !!preview;
-    document.getElementById('crowdVal').textContent = new Intl.NumberFormat(I18N.locale, { minimumFractionDigits: 2 }).format(parseFloat(crowd.value)) + '×';
     if (!day) {
       document.getElementById('summary').innerHTML = '';
       tl.innerHTML = '<div class="empty">' + esc(T('it_empty')) + '<br><a href="lineup.html">' + esc(T('it_empty_link')) + '</a></div>';
+      document.getElementById('dayNav').innerHTML = '';
       mapLayer.clearLayers();
       return;
     }
     document.getElementById('title').textContent = T('it_title_day', { weekday: I18N.weekday(day) });
 
-    // Merch: work out the options from the plan without a merch stop, then fold in the patron's choice.
-    var base = buildPlan(null), opts = merchOptions(base), choice = merchChoices[day];
-    if (choice && choice !== 'none' && !(choice.slot === 'before' || choice.slot === 'after' ||
-        base.legs.some(function (l) { return l.key === choice.slot; })) || (choice && choice.booth && !boothById[choice.booth])) {
-      choice = undefined; // picks changed since this was chosen
-    }
-    var plan = (choice && choice !== 'none') ? buildPlan(choice) : base;
+    // Shopping: the plan without stops gives the free time; then fold in the stops planned for today.
+    document.getElementById('dayNav').innerHTML = dayNavHTML();
+    var base = buildPlan(null), todayStops = stopsOn(day);
+    var plan = todayStops.length ? buildPlan(todayStops) : base;
 
     var walkMinutes = plan.legs.reduce(function (a, l) { return a + l.walkOnly; }, 0) +
                   (plan.pre ? plan.pre.walk : 0) + (plan.post ? plan.post.walk : 0);
     var meters = plan.legs.reduce(function (a, l) { return a + l.route.meters; }, 0) +
                  (plan.pre ? plan.pre.meters : 0) + (plan.post ? plan.post.meters : 0);
     var music = plan.stops.reduce(function (a, s) { return a + s.watched; }, 0);
-    var unresolved = plan.legs.filter(function (l) { return l.tight; }).length;
+    var tightLegs = plan.legs.filter(function (l) { return l.tight; });
+    var unresolved = tightLegs.filter(function (l) { return !legModes[l.key]; }).length;   // not chosen yet
     var missed = plan.stops.filter(function (s) { return s.watched <= 0; }).length;
     var h = '<div class="summary">' +
       '<div class="stat"><b>' + plan.stops.length + '</b><span>' + esc(T('it_stat_sets')) + '</span></div>' +
@@ -693,8 +735,8 @@ FIL.ready(function () {
       '<div class="stat"><b>' + esc(T('min', { n: Math.round(walkMinutes) })) + '</b><span>' + esc(T('it_stat_walk', { dist: distance(meters) })) + '</span></div></div>';
     if (missed) h += '<div class="alert warn">' + esc(TN('it_missed', missed)) + '</div>';
     else if (unresolved) h += '<div class="alert warn">' + esc(TN('it_tight', unresolved)) + '</div>';
-    else if (plan.stops.length > 1) h += '<div class="alert ok">' + esc(T('it_all_fits')) + '</div>';
-    h += merchHTML(opts, choice, plan);
+    else if (!tightLegs.length && plan.stops.length > 1) h += '<div class="alert ok">' + esc(T('it_all_fits')) + '</div>';
+    h += shopsHTML(base, plan, todayStops);
     document.getElementById('summary').innerHTML = h;
 
     var out = '';
@@ -703,7 +745,7 @@ FIL.ready(function () {
         '<span class="walk">' + esc(plan.pre.meters ? T('it_walk_to', { n: Math.round(plan.pre.walk), stage: stageName(plan.pre.to.stage) }) : T('it_stage_here')) + '</span></div></div></div>';
     }
     plan.stops.forEach(function (st, i) {
-      out += stopHTML(st, i);
+      out += stopHTML(st, i, plan.legs[i]);
       if (plan.legs[i]) out += legHTML(plan.legs[i], i);
     });
     if (plan.post) {
@@ -712,8 +754,7 @@ FIL.ready(function () {
         merchStopHTML(plan.post);
     }
     tl.innerHTML = out;
-    var chosen = plan.pre || plan.post || (plan.legs.filter(function (l) { return l.merch; })[0] || {}).merch;
-    drawMap(plan, chosen ? chosen.booth.id : null, sameDay);
+    drawMap(plan, todayStops.map(function (s) { return s.booth; }), sameDay);
   }
 
   function merchStopHTML(m) {
@@ -734,37 +775,129 @@ FIL.ready(function () {
     var b = boothById[id];
     return b.kind === 'merch' ? T('it_booth', { stage: stageName(b.near || b.at) }) : T('shop_the', { name: boothName(b) });
   }
-  function optHTML(o, choice) {
-    var on = choice && choice !== 'none' && choice.slot === o.slot && choice.booth === o.booth;
-    return '<button type="button" class="mopt" data-merch-pick="' + o.slot + '|' + o.booth + '" aria-pressed="' + !!on + '">' +
+  function optHTML(o, kind) {
+    var c = shopChoices[kind], on = c && c !== 'none' && c.date === day && c.slot === o.slot && c.booth === o.booth;
+    return '<button type="button" class="mopt" data-shop-pick="' + kind + '|' + o.slot + '|' + o.booth + '" aria-pressed="' + !!on + '">' +
       '<b>' + esc(fmt(o.start)) + '</b><div>' + esc(boothName(boothById[o.booth])) + '</div>' +
       '<span>' + esc(o.where + (o.slack !== null ? ' · ' + T('it_spare', { n: Math.floor(o.slack) }) : '')) + '</span></button>';
   }
-  function merchHTML(opts, choice, plan) {
-    if (!booths.length) return '';
-    var h = '<div class="merch"><h3>' + BAG + esc(T(KINDS.length > 1 ? 'shop_title' : 'it_merch_title')) + '</h3>';
-    if (KINDS.length > 1) h += '<div class="kinds" role="group" aria-label="' + esc(T('shop_pick')) + '"><span>' + esc(T('shop_pick')) + '</span>' +
-      KINDS.map(function (k) { return '<button type="button" class="kind" data-shopkind="' + k + '" aria-pressed="' + (k === shopKind) + '">' + esc(T('shop_kind_' + k)) + '</button>'; }).join('') + '</div>';
-    if (!opts.length) return h + '</div>';
-    if (choice === 'none') {
-      h += '<p>' + esc(T('it_shop_none')) + '</p><div class="btns"><button type="button" class="mbtn link" data-merch="options">' + esc(T('it_merch_find')) + '</button></div>';
-    } else if (choice) {
-      var at = plan.pre ? plan.pre.start : plan.post ? plan.post.start :
-        (function () { var l = plan.legs.filter(function (x) { return x.merch; })[0]; return l ? l.leave + l.merch.w1 : null; })();
-      var o = opts.filter(function (x) { return x.slot === choice.slot; })[0];
-      h += '<p>' + T('it_shop_set', { time: '<b>' + esc(fmt(at)) + '</b>', booth: esc(boothText(choice.booth)), where: esc(o ? o.where : '') }) + '</p>' +
-        '<div class="btns"><button type="button" class="mbtn" data-merch="options">' + esc(T('it_merch_change')) + '</button>' +
-        '<button type="button" class="mbtn link" data-merch="none">' + esc(T('it_merch_remove')) + '</button></div>';
-    } else {
-      var best = bestMerch(opts);
-      var vars = { time: '<b>' + esc(fmt(best.start)) + '</b>', booth: esc(boothText(best.booth)), where: esc(best.where), n: best.slack !== null ? Math.floor(best.slack) : '' };
-      h += '<p>' + T(best.slack !== null ? 'it_merch_best_fit' : 'it_merch_best_nofit', vars) + '</p>' +
-        '<div class="btns"><button type="button" class="mbtn primary" data-merch-pick="' + best.slot + '|' + best.booth + '">' + esc(T('it_merch_add')) + '</button>' +
-        '<button type="button" class="mbtn" data-merch="options">' + esc(T('it_merch_other')) + '</button>' +
-        '<button type="button" class="mbtn link" data-merch="none">' + esc(T('it_merch_no')) + '</button></div>';
-    }
-    if (showMerchOptions) h += '<div class="mopts">' + opts.map(function (o) { return optHTML(o, choice); }).join('') + '</div>';
-    return h + '</div>';
+  // ---------- other days ----------
+  // At the end of the plan: the previous and next day with picks, or (after the last one) the next festival
+  // day's lineup to pick more.
+  function dayNavHTML() {
+    var i = -1; daysWithPicks.forEach(function (d, j) { if (d.date === day) i = j; });
+    var prev = daysWithPicks[i - 1], next = daysWithPicks[i + 1];
+    var later = !next && S.days.filter(function (d) { return d.date > day; })[0];
+    return (prev ? '<button type="button" class="day-prev" data-goday="' + prev.date + '">' + esc(T('day_prev', { weekday: I18N.weekday(prev.date) })) + '</button>' : '') +
+      (next ? '<button type="button" class="day-next" data-goday="' + next.date + '">' + esc(T('day_next', { weekday: I18N.weekday(next.date) })) + '</button>'
+            : later ? '<a class="day-next" href="lineup.html?day=' + later.date + '">' + esc(T('it_pick_day', { weekday: I18N.weekday(later.date) })) + '</a>' : '');
+  }
+  document.getElementById('dayNav').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-goday]'); if (!b) return;
+    day = b.dataset.goday; openOpts = null;
+    history.replaceState(null, '', '?day=' + day);
+    render();
+    // Start the new day from the top, with its tab in view and focused
+    document.querySelector('.scroll').scrollTop = 0; window.scrollTo(0, 0);
+    var tab = document.querySelector('#days [aria-selected="true"]');
+    if (tab) { tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); tab.focus({ preventScroll: true }); }
+  });
+
+  // ---------- shopping checklist ----------
+  // Each kind of shop (festival merch first, then Marché des Arts and Marché du Monde) is planned once over
+  // the festival. Each gets a card: planned today, planned on another day, skipped, or not planned yet
+  // (with a suggested time today). Suggestions never share a break, and a break holds one shop.
+  function dayList(date) {
+    return perfs.filter(function (p) { return p.date === date && picks.has(p.id); }).sort(function (a, b) { return a.s - b.s || a.e - b.e; });
+  }
+  function stopValid(c) {                       // still fits that day's picks (they may have changed since)
+    if (!c || c === 'none' || !boothById[c.booth]) return false;
+    var list = dayList(c.date);
+    if (!list.length) return false;
+    if (c.slot === 'before' || c.slot === 'after') return true;
+    for (var i = 0; i + 1 < list.length; i++) if (list[i].id + '>' + list[i + 1].id === c.slot) return true;
+    return false;
+  }
+  function stopsOn(date) {                      // that day's stops; if two kinds share a break, the first kind keeps it
+    var seen = {}, out = [];
+    KINDS.forEach(function (k) {
+      var c = shopChoices[k];
+      if (!stopValid(c) || c.date !== date || seen[c.slot]) return;
+      seen[c.slot] = true; out.push({ kind: k, slot: c.slot, booth: c.booth });
+    });
+    return out;
+  }
+  function stopStart(plan, st) {
+    if (st.slot === 'before') return plan.pre && plan.pre.start;
+    if (st.slot === 'after') return plan.post && plan.post.start;
+    var l = plan.legs.filter(function (x) { return x.key === st.slot; })[0];
+    return l && l.merch ? l.leave + l.merch.w1 : null;
+  }
+  function whereOf(base, slot) {
+    if (slot === 'before') return T('it_where_before', { act: base.stops[0].p.act });
+    if (slot === 'after') return T('it_where_after', { act: base.stops[base.stops.length - 1].p.act });
+    var l = base.legs.filter(function (x) { return x.key === slot; })[0];
+    return l ? T('it_where_between', { a: l.from.p.act, b: l.to.p.act }) : '';
+  }
+  function shopBtn(cls, act, kind, label, extra) {
+    return '<button type="button" class="mbtn' + (cls ? ' ' + cls : '') + '" data-shop-act="' + act + '" data-kind="' + kind + '"' + (extra || '') + '>' + esc(label) + '</button>';
+  }
+  function shopsHTML(base, plan, todayStops) {
+    if (!booths.length || !base.stops.length) return '';
+    var taken = {}; todayStops.forEach(function (st) { taken[st.slot] = st.kind; });
+    var reserved = Object.assign({}, taken), states = {}, planned = 0, skipped = 0;
+    KINDS.forEach(function (k) {
+      var c = shopChoices[k];
+      states[k] = c === 'none' ? 'skipped' : todayStops.some(function (st) { return st.kind === k; }) ? 'today' :
+                  stopValid(c) && c.date !== day ? 'other' : 'open';
+      if (states[k] === 'today' || states[k] === 'other') planned++;
+      if (states[k] === 'skipped') skipped++;
+    });
+    var many = KINDS.length > 1, total = KINDS.length;
+    var count = !many ? '' : planned === total ? T('shop_all') : planned + skipped === total ? T('shop_all_set', { n: planned, s: skipped }) :
+      T('shop_count', { n: planned, total: total });
+    var allSet = planned + skipped === total, open = shopsOpen === true;
+    var h = '<details class="merch shops"' + (open ? ' open' : '') + '><summary class="shops-head"><h3>' + BAG + esc(T(many ? 'shop_title' : 'it_merch_title')) + '</h3>' +
+      (count ? '<span class="shops-count' + (allSet ? ' done' : '') + '">' + esc(count) + '</span>' : '') + '</summary>' +
+      (many ? '<p class="shops-intro">' + esc(T('shop_intro')) + '</p>' : '');
+    KINDS.forEach(function (k) {
+      var c = shopChoices[k], st = states[k], others = {};
+      Object.keys(taken).forEach(function (sl) { if (taken[sl] !== k) others[sl] = true; });
+      var opts = merchOptions(base, k, others), body = '', badge;
+      if (st === 'today') {
+        var at = stopStart(plan, todayStops.filter(function (x) { return x.kind === k; })[0]);
+        badge = '✓ ' + T('shop_badge_today', { time: fmt(at) });
+        body = '<p>' + T('it_shop_set', { time: '<b>' + esc(fmt(at)) + '</b>', booth: esc(boothText(c.booth)), where: esc(whereOf(base, c.slot)) }) + '</p>' +
+          '<div class="btns">' + shopBtn('', 'options', k, T('it_merch_change')) + shopBtn('link', 'none', k, T('it_merch_remove')) + '</div>';
+      } else if (st === 'other') {
+        var wd = I18N.weekday(c.date);
+        badge = '✓ ' + wd;
+        body = '<p>' + esc(T('shop_other_day', { weekday: wd, booth: boothText(c.booth) })) + '</p>' +
+          '<div class="btns">' + shopBtn('', 'goto', k, T('shop_go_day', { weekday: wd }), ' data-date="' + c.date + '"') +
+          (opts.length ? shopBtn('link', 'options', k, T('shop_today_instead')) : '') + '</div>';
+      } else if (st === 'skipped') {
+        badge = T('shop_badge_skipped');
+        body = '<p>' + esc(T('shop_skipped')) + '</p>' +
+          (opts.length ? '<div class="btns">' + shopBtn('link', 'options', k, T('shop_find_today')) + '</div>' : '');
+      } else {
+        badge = T('shop_badge_open');
+        var best = bestMerch(opts.filter(function (o) { return !reserved[o.slot]; }));
+        if (best) {
+          reserved[best.slot] = k;
+          var vars = { time: '<b>' + esc(fmt(best.start)) + '</b>', booth: esc(boothText(best.booth)), where: esc(best.where), n: best.slack !== null ? Math.floor(best.slack) : '' };
+          body = '<p>' + T(best.slack !== null ? 'it_merch_best_fit' : 'it_merch_best_nofit', vars) + '</p>' +
+            '<div class="btns"><button type="button" class="mbtn primary" data-shop-pick="' + k + '|' + best.slot + '|' + best.booth + '">' + esc(T('it_merch_add')) + '</button>' +
+            (opts.length > 1 ? shopBtn('', 'options', k, T('it_merch_other')) : '') + shopBtn('link', 'none', k, T('it_merch_no')) + '</div>';
+        } else {
+          body = '<p>' + esc(T('shop_no_slot')) + '</p><div class="btns">' +
+            (opts.length ? shopBtn('', 'options', k, T('it_merch_other')) : '') + shopBtn('link', 'none', k, T('it_merch_no')) + '</div>';
+        }
+      }
+      if (openOpts === k && opts.length) body += '<div class="mopts">' + opts.map(function (o) { return optHTML(o, k); }).join('') + '</div>';
+      h += '<div class="shop-card ' + k + ' ' + st + '"><div class="shop-head">' + (many ? '<h4>' + esc(T('shop_kind_' + k)) + '</h4>' : '') +
+        '<span class="badge">' + esc(badge) + '</span></div>' + body + '</div>';
+    });
+    return h + '</details>';
   }
 
   // "About this artist" sheet (artist.js): its button adds or removes the show from the plan.
@@ -796,29 +929,41 @@ FIL.ready(function () {
   tl.addEventListener('click', function (e) {
     var b = e.target.closest('[data-mode]');
     if (b) { legModes[b.dataset.key] = b.dataset.mode; if (!preview) saveJSON('fil-legmodes', legModes); render(); return; }
-    var leg = e.target.closest('.leg[data-leg]');
+    var f = e.target.closest('[data-fold]');
+    if (f) {   // "Done" folds the box (and keeps the option shown as the choice), "Change" opens it again
+      var k = f.dataset.fold;
+      if (f.getAttribute('aria-expanded') === 'true') {
+        legFolds[k] = 1;
+        if (f.dataset.cur && !legModes[k]) { legModes[k] = f.dataset.cur; if (!preview) saveJSON('fil-legmodes', legModes); }
+      } else legFolds[k] = 0;
+      saveJSON('fil-legfold', legFolds);
+      render();
+      var again = Array.prototype.find.call(tl.querySelectorAll('[data-fold]'), function (x) { return x.dataset.fold === k; });
+      if (again) again.focus();
+      return;
+    }
+    var leg = e.target.closest('.leg[data-leg], .decided[data-leg]');   // show that walk on the map
     if (leg) highlight(+leg.dataset.leg);
   });
   document.getElementById('summary').addEventListener('click', function (e) {
-    var pick = e.target.closest('[data-merch-pick]'), act = e.target.closest('[data-merch]'), kind = e.target.closest('[data-shopkind]');
-    if (kind) {
-      // A different kind of shopping: drop today's stop of the old kind and suggest one of the new kind.
-      shopKind = kind.dataset.shopkind; saveRaw('fil-shopkind', shopKind);
-      var c = merchChoices[day];
-      if (c && c !== 'none' && boothById[c.booth] && boothById[c.booth].kind !== shopKind) delete merchChoices[day];
-      if (c === 'none') delete merchChoices[day];
-      showMerchOptions = false;
-    } else if (pick) {
-      var parts = pick.dataset.merchPick.split('|');
-      merchChoices[day] = { slot: parts[0], booth: parts[1] };
-      showMerchOptions = false;
-    } else if (act && act.dataset.merch === 'options') {
-      showMerchOptions = !showMerchOptions;
-    } else if (act && act.dataset.merch === 'none') {
-      merchChoices[day] = 'none';
-      showMerchOptions = false;
+    var fold = e.target.closest('.shops > summary');
+    if (fold) { shopsOpen = !fold.parentNode.open; saveRaw('fil-shops-open', shopsOpen ? '1' : '0'); return; }  // the browser opens/folds it
+    var pick = e.target.closest('[data-shop-pick]'), act = e.target.closest('[data-shop-act]');
+    if (pick) {
+      var parts = pick.dataset.shopPick.split('|');   // kind | slot | booth: plan it today (moves it from another day)
+      shopChoices[parts[0]] = { date: day, slot: parts[1], booth: parts[2] };
+      openOpts = null;
+    } else if (act && act.dataset.shopAct === 'options') {
+      openOpts = openOpts === act.dataset.kind ? null : act.dataset.kind;
+    } else if (act && act.dataset.shopAct === 'none') {
+      shopChoices[act.dataset.kind] = 'none';
+      openOpts = null;
+    } else if (act && act.dataset.shopAct === 'goto') {
+      day = act.dataset.date; openOpts = null;
+      history.replaceState(null, '', '?day=' + day);
+      render(); return;
     } else return;
-    if (!preview) saveJSON('fil-merch', merchChoices);
+    if (!preview) saveJSON('fil-shops', shopChoices);
     render();
   });
 
@@ -833,13 +978,13 @@ FIL.ready(function () {
       var theirs = current();
       undo = own;
       usePlan({ picks: own.picks.concat(theirs.picks.filter(function (id) { return own.picks.indexOf(id) < 0; })),
-                modes: Object.assign({}, theirs.modes, own.modes), merch: Object.assign({}, theirs.merch, own.merch) });
+                modes: Object.assign({}, theirs.modes, own.modes), shops: Object.assign({}, theirs.shops, own.shops) });
       preview = own = null; savePlan(); sharedMsg = { kind: 'added' };
     }
     else if (act === 'mine') { usePlan(own); preview = own = null; sharedMsg = null; }
     else if (act === 'undo') { usePlan(undo); undo = null; savePlan(); sharedMsg = null; }
     else return;
-    refreshDays(day); lastDay = null; showMerchOptions = false;
+    refreshDays(day); lastDay = null; openOpts = null;
     render();
   });
 
@@ -848,8 +993,9 @@ FIL.ready(function () {
   var copyBtn = document.getElementById('shareCopy'), nativeBtn = document.getElementById('shareNative'), emailA = document.getElementById('shareEmail');
   nativeBtn.hidden = !navigator.share;
   function shareURL() {
-    var base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '') + 'itinerary.html';
-    return base + '#' + FIL.plan.encode(S.edition, { picks: Array.from(picks), modes: legModes, merch: merchChoices, by: nameIn.value });
+    // Embedded in the festival website: the link opens that page, which shows the planner on the shared plan.
+    var base = FIL.embed ? FIL.embed.page : location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '') + 'itinerary.html';
+    return base + '#' + FIL.plan.encode(S.edition, { picks: Array.from(picks), modes: legModes, shops: shopChoices, by: nameIn.value });
   }
   function shareText() {
     var by = nameIn.value.trim();
@@ -881,9 +1027,6 @@ FIL.ready(function () {
     else fallback();
     function fallback() { linkIn.focus(); linkIn.select(); try { if (document.execCommand('copy')) done(); } catch (err) {} }
   });
-  shopSel.addEventListener('change', function () { saveRaw('fil-shop', shopSel.value); render(); });
-  crowd.addEventListener('input', function () { saveRaw('crowdFactor', crowd.value); render(); });
-  buffer.addEventListener('change', function () { saveRaw('fil-buffer', buffer.value); render(); });
 
   render();
 });

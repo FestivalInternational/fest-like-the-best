@@ -1,0 +1,92 @@
+<!--
+  Fest like the Best, inside a page of the festival website.
+  Paste ALL of this into a Squarespace Code Block (Business, Core or higher plan; JavaScript and frames
+  in Code Blocks don't run on the Basic plan). Leave "Display Source" off. Put the block at the top of
+  the page: the planner fills the screen from there down. README.md → "Embedding in the festival
+  website" has the click-by-click steps.
+
+  Patrons' picks are saved by this page, in the browser's storage for the festival site (keys starting
+  "fil-embed:"), because browsers don't let a page shown in a frame keep its own: Safari on iPhone
+  deletes it when Safari closes. Nothing is sent to any server.
+-->
+<div id="fest-like-the-best" class="fest-like-the-best"></div>
+<style>
+  .fest-like-the-best iframe {
+    display: block; width: 100%; border: 0; min-height: 420px;
+    height: calc(100vh - var(--fltb-top, 0px));
+    height: calc(100svh - var(--fltb-top, 0px));   /* the screen's height with the browser bars showing */
+  }
+  /* phones: edge to edge, past the page's side margins */
+  @media (max-width: 767px) { .fest-like-the-best { width: 100vw; margin-left: calc(50% - 50vw); } }
+</style>
+<script>
+(function () {
+  var PLANNER = 'https://marceneaux98.github.io/fest-like-the-best/';   // where the planner is published
+  var PLANNER_ORIGIN = PLANNER.match(/^https?:\/\/[^\/]+/)[0];
+  var LANGS = ['en', 'fr', 'es', 'vi'];   // the planner's languages
+  var KEY = 'fil-embed:';                 // this site's storage keys for the planner
+  var box = document.getElementById('fest-like-the-best');
+  if (!box || box.firstChild) return;     // already set up
+
+  function saved() {
+    var s = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(KEY) === 0) s[k.slice(KEY.length)] = localStorage.getItem(k);
+      }
+    } catch (e) {}
+    return s;
+  }
+  // The language the visitor switched this site to (Weglot), if the planner has it
+  function siteLang() {
+    try {
+      var W = window.Weglot, cur = W && W.getCurrentLang && W.getCurrentLang();
+      var from = W && W.options && W.options.language_from;
+      if (cur && cur !== from && LANGS.indexOf(cur) >= 0) return cur;
+    } catch (e) {}
+    return null;
+  }
+
+  // A shared plan (this page's address + #e=2026&p=…) opens on "My day"; the address is then tidied up
+  var hash = location.hash, shared = /^#e=\d{4}&/.test(hash);
+  if (shared) history.replaceState(history.state, '', location.pathname + location.search);
+  var lang = siteLang();
+
+  var frame = document.createElement('iframe');
+  frame.title = 'Fest like the Best: plan your festival';
+  frame.allow = 'clipboard-write; web-share';
+  // What the planner saved here before, handed over in the frame's name (read by the planner's embed.js)
+  frame.name = 'fil-embed:' + JSON.stringify({ v: 1, origin: location.origin, page: location.origin + location.pathname, store: saved() });
+  frame.src = PLANNER + (shared ? 'itinerary.html' : 'lineup.html') + (lang ? '?lang=' + lang : '') + (shared ? hash : '');
+  box.appendChild(frame);
+
+  // Fill the screen from the top of the planner to the bottom of the screen
+  function fit() {
+    var top = box.getBoundingClientRect().top + (window.pageYOffset || 0);
+    box.style.setProperty('--fltb-top', Math.max(0, Math.round(top)) + 'px');
+  }
+  fit();
+  window.addEventListener('load', fit);
+  var width = window.innerWidth;
+  window.addEventListener('resize', function () { if (window.innerWidth !== width) { width = window.innerWidth; fit(); } });
+
+  // Save what the planner sends: only from the planner's frame, only its own keys
+  window.addEventListener('message', function (e) {
+    var m = e.data;
+    if (e.origin !== PLANNER_ORIGIN || e.source !== frame.contentWindow || !m || m.fil !== 1) return;
+    if (typeof m.key !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(m.key)) return;
+    try {
+      if (m.type === 'set' && typeof m.value === 'string' && m.value.length <= 100000) localStorage.setItem(KEY + m.key, m.value);
+      else if (m.type === 'remove') localStorage.removeItem(KEY + m.key);
+    } catch (err) {}
+  });
+
+  // The visitor switches this site's language (Weglot): the planner follows
+  try {
+    if (window.Weglot && Weglot.on) Weglot.on('languageChanged', function (l) {
+      if (LANGS.indexOf(l) >= 0 && frame.contentWindow) frame.contentWindow.postMessage({ fil: 1, type: 'lang', lang: l }, PLANNER_ORIGIN);
+    });
+  } catch (e) {}
+})();
+</script>

@@ -9,7 +9,8 @@
 const { defineConfig, devices } = require('@playwright/test');
 const path = require('path');
 
-const PORT = 8765;
+// FIL_PORT=8772 npx playwright test   runs against another copy of the site (e.g. a worktree) on that port
+const PORT = +(process.env.FIL_PORT || 8765);
 const BASE = 'http://127.0.0.1:' + PORT;
 
 module.exports = defineConfig({

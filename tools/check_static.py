@@ -12,6 +12,9 @@ What it checks (each line of output says OK or FAIL):
   3. Every data-i18n* key used in the pages exists in the English dictionary in i18n.js
      (English is the fallback, so a key missing there shows up to patrons as the raw key).
      Keys that other languages have but English lacks are reported as warnings.
+  4. Saving goes through embed.js: every page loads it in <head>, and no other file of the planner
+     touches localStorage directly (otherwise picks made in the planner embedded in the festival
+     website would be lost: there the festival page keeps them, see embed.js).
 
 Exit code 1 if any check fails, so GitHub Actions marks the run red.
 """
@@ -227,11 +230,43 @@ def check_offline():
         ok("offline: all %d files sw.js saves and %d app icons exist" % (len(local), len(icons)))
 
 
+# ---------- 4. saving goes through embed.js ----------
+APP_PAGES = ["lineup.html", "itinerary.html", "planner.html", "print.html"]
+STORAGE_OK = {"embed.js", "phones.html"}  # phones.html: developer preview, remembers its own phone size
+
+
+def check_storage():
+    before = len(failures)
+    for rel in APP_PAGES:
+        html = read(rel)
+        head = html.split("</head>", 1)[0]
+        first = html.find('<script src="embed.js"></script>')
+        if first < 0 or first > len(head):
+            fail("%s does not load embed.js in <head>" % rel)
+        elif re.search(r"<script\b", html[:first]):
+            fail("%s runs a script before embed.js (it must come first, so everything saves through it)" % rel)
+    if len(failures) == before:
+        ok("every page loads embed.js first, in <head>")
+    before, count = len(failures), 0
+    for name in sorted(os.listdir(ROOT)):
+        if not (name.endswith(".js") or name.endswith(".html")) or name in STORAGE_OK:
+            continue
+        count += 1
+        for n, line in enumerate(read(name).splitlines(), 1):
+            if line.lstrip().startswith(("//", "*", "/*")):   # comments may talk about it
+                continue
+            if re.search(r"\blocalStorage\s*[.\[]", line):
+                fail("%s:%d uses localStorage directly; save through FIL.store / FILStore (embed.js) instead" % (name, n))
+    if len(failures) == before:
+        ok("%d planner files save through embed.js only" % count)
+
+
 def main():
     check_python()
     check_json()
     check_i18n()
     check_offline()
+    check_storage()
     lines = ["## Static checks", ""]
     if failures:
         lines += ["**%d problem(s):**" % len(failures), ""] + ["- " + f for f in failures]

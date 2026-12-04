@@ -328,6 +328,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,400;0,500;0,600;0,700;1,700&family=Saira+Condensed:wght@500;700;800&family=Yellowtail&display=swap">
 <link rel="stylesheet" href="brand.css">
 <link rel="icon" href="assets/swirl.png">
+<!-- First, before anything is drawn or saved: where picks are kept, and embedded mode (see embed.js) -->
+<script src="embed.js"></script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#542e91">
@@ -358,6 +360,7 @@
   <section class="board">
     <div class="legend" id="legend"></div>
     <div id="view"></div>
+    <nav class="day-nav" id="dayNav" data-i18n-aria="day_nav_aria" aria-label="Other days"></nav>
   </section>
   <aside class="panel" aria-live="polite">
     <h2 id="panelTitle">&nbsp;</h2>
@@ -415,13 +418,15 @@ FIL.ready(function () {
 
   // ---------- state (remembered in this browser) ----------
   var picks = new Set(load('fil-picks', []).filter(function (id) { return byId[id]; }));
+  var urlDay = new URLSearchParams(location.search).get('day');   // lineup.html?day=2026-04-25 (My Day links here)
   var state = {
-    day: load('fil-day', S.days[0].date),
+    day: urlDay || load('fil-day', S.days[0].date),
     view: load('fil-view', window.innerWidth < 760 ? 'list' : 'grid'),
     q: '',
     only: false
   };
   if (!S.days.some(function (d) { return d.date === state.day; })) state.day = S.days[0].date;
+  if (urlDay === state.day) save('fil-day', urlDay);
 
   // ---------- helpers ----------
   function fmt(m) { return I18N.time(m, true); }
@@ -608,9 +613,14 @@ FIL.ready(function () {
       view.innerHTML = '<div class="empty">' + esc(T(state.only ? 'lu_empty_picks' : 'lu_empty_search')) + '</div>';
       return;
     }
+    // One heading per hour ("3 PM" holds 3:00 and 3:15 starts); each card shows its exact time.
+    // Inside an hour: by start time, then stage order.
+    var stageOrder = {}; STAGES.forEach(function (s, i) { stageOrder[s.id] = i; });
+    shown.sort(function (a, b) { return a.s - b.s || stageOrder[a.stage] - stageOrder[b.stage]; });
     var groups = [], cur = null;
     shown.forEach(function (p) {
-      if (!cur || cur.s !== p.s) { cur = { s: p.s, items: [] }; groups.push(cur); }
+      var hour = Math.floor(p.s / 60) * 60;
+      if (!cur || cur.s !== hour) { cur = { s: hour, items: [] }; groups.push(cur); }
       cur.items.push(p);
     });
     view.innerHTML = groups.map(function (g) {
@@ -674,6 +684,7 @@ FIL.ready(function () {
     renderLegend(dayPerfs);
     if (state.view === 'grid') renderGrid(dayPerfs); else renderList(dayPerfs);
     renderPanel();
+    renderDayNav();
     document.getElementById('viewGrid').setAttribute('aria-pressed', state.view === 'grid');
     document.getElementById('viewList').setAttribute('aria-pressed', state.view === 'list');
 
@@ -690,6 +701,24 @@ FIL.ready(function () {
     lastKey = key;
     FIL.artist.refresh();
   }
+
+  // Under the day's schedule: the previous and next festival day; after the last day, My Day.
+  function renderDayNav() {
+    var i = -1; S.days.forEach(function (d, j) { if (d.date === state.day) i = j; });
+    var prev = S.days[i - 1], next = S.days[i + 1];
+    document.getElementById('dayNav').innerHTML =
+      (prev ? '<button type="button" class="day-prev" data-goday="' + prev.date + '">' + esc(T('day_prev', { weekday: I18N.weekday(prev.date) })) + '</button>' : '') +
+      (next ? '<button type="button" class="day-next" data-goday="' + next.date + '">' + esc(T('day_next', { weekday: I18N.weekday(next.date) })) + '</button>'
+            : picks.size ? '<a class="day-next" href="itinerary.html">' + esc(T('lu_go_myday')) + '</a>' : '');
+  }
+  document.getElementById('dayNav').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-goday]'); if (!b) return;
+    state.day = b.dataset.goday; save('fil-day', state.day); render();
+    // Start the new day from the top, with its tab in view and focused
+    window.scrollTo(0, 0);
+    var tab = document.querySelector('#days [aria-selected="true"]');
+    if (tab) { tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); tab.focus({ preventScroll: true }); }
+  });
 
   // ---------- events ----------
   document.getElementById('days').addEventListener('click', function (e) {
