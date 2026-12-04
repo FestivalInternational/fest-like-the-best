@@ -53,13 +53,22 @@
     padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--bg);
     position: sticky; top: 0; z-index: 20;
   }
-  .search {
-    flex: 1 1 220px; min-width: 0; padding: 9px 12px; font-size: .95rem; border: 1px solid var(--line);
-    border-radius: 8px; background: #fff; color: var(--ink);
+  /* Grid / List leads the row and is the biggest control; the search box stays compact beside it */
+  .seg { display: inline-flex; flex: none; border: 2px solid var(--purple); border-radius: 10px; overflow: hidden; background: #fff; }
+  .seg button {
+    display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 18px; border: none; background: none; cursor: pointer;
+    font: inherit; font-size: .95rem; font-weight: 700; color: var(--purple);
   }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
-  .seg button { border: none; background: none; padding: 8px 14px; cursor: pointer; font-size: .88rem; color: var(--muted); }
+  .seg button + button { border-left: 2px solid var(--purple); }
+  .seg button:hover { background: color-mix(in srgb, var(--purple) 8%, #fff); }
   .seg button[aria-pressed="true"] { background: var(--purple); color: #fff; }
+  .seg button:focus-visible { outline: 3px solid var(--orange); outline-offset: -3px; }
+  .seg svg { width: 18px; height: 18px; flex: none; }
+  .search {
+    flex: 0 1 260px; min-width: 0; height: 38px; padding: 0 10px 0 32px; font: inherit; font-size: .9rem; border: 1px solid var(--line);
+    border-radius: 8px; color: var(--ink);
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b6880' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E") no-repeat 10px 50% / 16px;
+  }
   .chk { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
   .chk input { accent-color: var(--purple); width: 16px; height: 16px; }
   /* Opens print.html (black-and-white schedule to print or save as PDF) on the day shown here */
@@ -315,6 +324,7 @@
     body { padding-bottom: 80px; }
     header { padding: 14px 16px 0; }
     .toolbar { padding: 10px 16px; }
+    .search { flex: 1 1 120px; }
     main { grid-template-columns: 1fr; }
     .board { padding: 12px 16px 24px; }
     .panel { position: static; margin: 0 16px 24px; max-height: none; }
@@ -341,11 +351,11 @@
 </header>
 
 <div class="toolbar">
-  <input class="search" id="search" type="search" data-i18n-ph="lu_search_ph" data-i18n-aria="lu_search_aria" placeholder="Search artists, countries, stages…" aria-label="Search">
   <div class="seg" role="group" data-i18n-aria="lu_view_aria" aria-label="View">
-    <button type="button" id="viewGrid" aria-pressed="true" data-i18n="lu_grid">Grid</button>
-    <button type="button" id="viewList" aria-pressed="false" data-i18n="lu_list">List</button>
+    <button type="button" id="viewGrid" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span data-i18n="lu_grid">Grid</span></button>
+    <button type="button" id="viewList" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg><span data-i18n="lu_list">List</span></button>
   </div>
+  <input class="search" id="search" type="search" data-i18n-ph="lu_search_ph" data-i18n-aria="lu_search_aria" placeholder="Search artists, countries, stages…" aria-label="Search">
   <label class="chk"><input type="checkbox" id="onlyPicked"> <span data-i18n="lu_only">Only my picks</span></label>
   <a class="print-link" href="print.html"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span data-i18n="pr_btn">Print / Save as PDF</span></a>
 </div>

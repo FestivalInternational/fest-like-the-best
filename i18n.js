@@ -117,8 +117,8 @@
     pr_extra: 'Also this day: {list}',
     pr_notes: 'Notes',
     pr_foot_full: 'Tick the box of each set you want to see.',
-    pr_foot_change: 'Times can change. Latest schedule: {url}',
-    pr_foot_walk: 'Leave-by times use your My Day settings: arrive {buf} early; walk times allow for festival crowds.',
+    pr_foot_change: 'Times can change.',
+    pr_foot_walk: 'Leave-by times include arriving {buf} early and walking at festival-crowd pace.',
     pr_page: 'Page {n} of {total}',
 
     it_doc_title: 'My Day',
@@ -326,8 +326,8 @@
     pr_extra: 'Aussi ce jour-là : {list}',
     pr_notes: 'Notes',
     pr_foot_full: 'Cochez la case des concerts que vous voulez voir.',
-    pr_foot_change: 'Les heures peuvent changer. Horaire à jour : {url}',
-    pr_foot_walk: 'Heures de départ selon vos réglages de Ma journée : arriver {buf} en avance ; les temps de marche tiennent compte de la foule.',
+    pr_foot_change: 'Les heures peuvent changer.',
+    pr_foot_walk: 'Les heures de départ prévoient d’arriver {buf} en avance et de marcher au rythme de la foule.',
     pr_page: 'Page {n} sur {total}',
 
     it_doc_title: 'Ma journée',
@@ -535,8 +535,8 @@
     pr_extra: 'También este día: {list}',
     pr_notes: 'Notas',
     pr_foot_full: 'Marca la casilla de cada concierto que quieras ver.',
-    pr_foot_change: 'Los horarios pueden cambiar. Horario actualizado: {url}',
-    pr_foot_walk: 'Las horas de salida usan tus ajustes de Mi día: llegar {buf} antes; los tiempos a pie tienen en cuenta las multitudes.',
+    pr_foot_change: 'Los horarios pueden cambiar.',
+    pr_foot_walk: 'Las horas de salida incluyen llegar {buf} antes y caminar al ritmo de la multitud.',
     pr_page: 'Página {n} de {total}',
 
     it_doc_title: 'Mi día',
@@ -744,8 +744,8 @@
     pr_extra: 'Cũng trong ngày: {list}',
     pr_notes: 'Ghi chú',
     pr_foot_full: 'Đánh dấu vào ô của mỗi buổi diễn bạn muốn xem.',
-    pr_foot_change: 'Giờ diễn có thể thay đổi. Lịch mới nhất: {url}',
-    pr_foot_walk: 'Giờ rời đi theo cài đặt Ngày của tôi: đến sớm {buf}; thời gian đi bộ đã tính đến đông người.',
+    pr_foot_change: 'Giờ diễn có thể thay đổi.',
+    pr_foot_walk: 'Giờ rời đi đã tính việc đến sớm {buf} và đi bộ theo tốc độ đông người.',
     pr_page: 'Trang {n}/{total}',
 
     it_doc_title: 'Ngày của tôi',
