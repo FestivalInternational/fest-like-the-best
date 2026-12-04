@@ -60,14 +60,16 @@ Every push to `main` and every pull request runs three automatic checks on GitHu
 
 | Check | What it does | If it fails |
 |---|---|---|
-| **Static checks** | Makes sure every Python script still compiles, that `data/schedule.json`, `data/artists.json`, `locations.json` and `feed.config.json` are valid JSON, that every set in the schedule is on a known stage with an end time after its start, that every piece of translatable text in the pages has an English entry in `i18n.js`, and that the 2027 edition is still embargoed. | The Summary lists each problem with the file and key or set involved. Usually a typo in a data file or a translation key. Run `python tools/check_static.py` locally to see the same report. |
-| **Smoke test** | Opens the site in a real browser (Playwright + Chromium), picks two Thursday sets on different stages, opens *My day* and confirms the plan shows both stops and a "Leave …" time, with no JavaScript errors. Then opens the printable schedule and checks every set is on it, no text is cut off, it prints one page per day, and *Print my day* lists the picks with leave-by times. Runs once at desktop size and once at phone size. | Something in the pick → plan → print flow is broken for patrons. The run's *playwright-report* artifact (bottom of the run page) has a screenshot and a step-by-step trace of where it stopped. |
+| **Static checks** | Makes sure every Python script still compiles, that `data/schedule.json`, `data/artists.json`, `locations.json` and `feed.config.json` are valid JSON, that every set in the schedule is on a known stage with an end time after its start, that every piece of translatable text in the pages has an English entry in `i18n.js`, that the 2027 edition is still embargoed, and that every page saves through `embed.js` (so picks made on the festival website are kept). | The Summary lists each problem with the file and key or set involved. Usually a typo in a data file or a translation key. Run `python tools/check_static.py` locally to see the same report. |
+| **Smoke test** | Opens the site in a real browser (Playwright + Chromium), picks two Thursday sets on different stages, opens *My day* and confirms the plan shows both stops and a "Leave …" time, with no JavaScript errors. Then opens the printable schedule and checks every set is on it, no text is cut off, it prints one page per day, and *Print my day* lists the picks with leave-by times. Then does the same inside a stand-in for the festival's Squarespace page (see *Embedding*): picks are kept by that page and survive a reload, and My day, the share link, printing and the site's language switch work there. Runs once at desktop size and once at phone size. | Something in the pick → plan → print flow is broken for patrons. The run's *playwright-report* artifact (bottom of the run page) has a screenshot and a step-by-step trace of where it stopped. |
 | **Lighthouse (mobile)** | Google's page-quality audit on `lineup.html` and `itinerary.html` as a phone would load them. The Summary shows four scores out of 100: performance, accessibility, best practices and PWA (how close the site is to an installable app). | Only **accessibility below 90** fails the check; the other three are shown for information. The *lighthouse-reports* artifact holds the full HTML reports, each with the list of things to fix. |
 
 The test code lives in `tests/` (Playwright needs Node, but only on GitHub; the app itself still has no build step) and `tools/`. The Monday sync workflow is separate and still runs only when someone presses *Run workflow*.
 
 ## Files
 
+- `embed.js`: where picks are saved (this browser, or the festival web page when the planner is embedded there; see *Embedding*); loaded first on every page
+- `embed/squarespace-code-block.html`: the code to paste into a Squarespace Code Block; `tools/embed-test.html` tries it on this computer
 - `i18n.js`: all interface text in four languages, plus date/time formatting and the language menu
 - `common.js`: shared helpers (`FIL.*`): HTML escaping, time parsing, saved-state access, the share-link format (`FIL.plan`, kept after the `#` so it never reaches a server), the stage list with colours, and the brand bar that every page shows
 - `brand.css`: brand colours (#1984C7 / #542E91 / #F26631), page colour tokens, fonts, base styles, logo bar, title band. Each page's own `<style>` holds only what is specific to that page.
@@ -91,7 +93,7 @@ The test code lives in `tests/` (Playwright needs Node, but only on GitHub; the 
 - Translations are a first draft and need native-speaker review before launch.
 - Futura, Ando and Thirsty Script are licensed fonts; free look-alikes (Jost, Saira Condensed, Yellowtail) load unless the real fonts are installed or web-licensed.
 - Walking routes use OpenStreetMap streets and don't know about festival fencing or closed gates.
-- Picks are saved in each browser (localStorage), so they don't move between devices.
+- Picks are saved in each browser (localStorage; on the festival website, by that page), so they don't move between devices.
 
 ## Reviewing routes (route editor)
 
@@ -109,6 +111,31 @@ Automatic routes follow the streets' centre lines and are then pulled taut (as s
 **Walking distances** (and so walking times in My Day, the Stage Map and print) are measured along each drawn line, including the dotted hops from the pins, on the map fitted to real streets. The editor lines the poster's streets up with OpenStreetMap's (`tools/osm-streets.json`) and saves that fit with the routes, so new entrances, shortcuts, shops and alternates all change the distances as soon as you Save. As a check, `python build_routes.py` asks the OpenStreetMap street router for the same walks between the same entrances (writes `routes.js`); *Check all routes* flags big differences, and says when that check is out of date. Run it after saving routes, before publishing. For a new year's map: place the pins, then *Fit the map to real streets again* (and `python tools/fetch_osm_streets.py` if the festival footprint moves).
 
 Save, then ask Claude to publish. Labels in the route list: ✓ reviewed, ⚠ changed since review, ✎ drawn by hand, ⇄ has alternates.
+
+## Embedding in the festival website (Squarespace)
+
+The planner can sit inside a page of festivalinternational.org, so patrons use it without leaving the festival site.
+
+**Put it on a page** (Squarespace admin, a few minutes):
+
+1. Open the page (keep it hidden while testing), **Edit**, add a block, choose **Code**.
+2. Open [`embed/squarespace-code-block.html`](embed/squarespace-code-block.html) (on GitHub: open the file, then **Raw**), copy all of it and paste it into the Code Block. Leave **Display Source** off. Save.
+3. Put the block at the top of the page, stretched to the full width of its section, with nothing above it: the planner fills the screen from there down to the bottom (edge to edge on phones).
+4. Look at the page logged out (or in a private window): code blocks don't always run inside the Squarespace editor.
+
+This needs the Business, Core or a higher plan (Squarespace doesn't run JavaScript or frames in Code Blocks on Basic). The festival site is on Squarespace 7.1, so there is no "Ajax loading" setting to switch off.
+
+**How it works**
+
+- The page shows the planner from GitHub Pages in a frame, so planner updates (merged into `main`) reach the festival page within a minute. The code block itself rarely needs to change.
+- **Picks are kept by the festival page**: in the browser's storage for festivalinternational.org (keys starting `fil-embed:`), not in the frame. Browsers keep a framed page's own storage apart from everything else, and Safari on iPhone deletes it when Safari closes. Nothing is sent to any server. The planner's own address (marceneaux98.github.io) keeps its own picks, so someone who used it there starts with an empty plan on the festival page.
+- **Share** links point to the festival page (`…/your-page#e=2026&p=…`); opening one shows that plan in the planner there.
+- **Print** opens the printable schedule in a new tab with the picks in its address (after `#fil-embed=`), and the printout points people back to the festival page.
+- If the visitor switched the site's language with Weglot, the planner opens in that language (when it has it) and follows later switches.
+- Only the festival's own site (any `….festivalinternational.org`), its `….squarespace.com` address and this computer can hold the planner this way (`EMBED_ORIGINS` in `embed.js`). Anywhere else it is the normal planner.
+- If the planner ever moves (for example to plan.festivalinternational.org), change the `PLANNER` line in the code block and paste it again. Picks kept by the festival page stay.
+
+**Try it on this computer**: with `python serve.py` running, open **http://localhost:8765/tools/embed-test.html**, a stand-in for the festival page that runs the same code block (the planner loads from 127.0.0.1, a different site, as on the real page). Add `?sitelang=fr` to start the "site" in French. The checks run the same page (`tests/embed.spec.js`). Developer details are at the top of `embed.js`.
 
 ## Feedback and sharing
 

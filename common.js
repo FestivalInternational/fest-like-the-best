@@ -1,13 +1,14 @@
 // Fest like the Best — shared helpers for every page.
 //
-// Load order on each page: i18n.js, routes.js (and schedule.js where needed), then this file,
-// then the page's own script. Exposes window.FIL:
+// Load order on each page: embed.js (in <head>), then at the end of <body> i18n.js, routes.js (and
+// schedule.js where needed), then this file, then the page's own script. Exposes window.FIL:
 //
 //   FIL.esc(text)                 HTML-escape text before putting it in innerHTML
 //   FIL.toMin('19:45')            clock string -> minutes since midnight
-//   FIL.store.get(key, fallback)  JSON read from localStorage (never throws)
-//   FIL.store.set(key, value)     JSON write
-//   FIL.store.raw(key) / FIL.store.setRaw(key, value)   plain strings
+//   FIL.store.get(key, fallback)  JSON read of a saved value (never throws). FIL.store is embed.js's FILStore:
+//   FIL.store.set(key, value)     localStorage normally, the festival page's storage when the planner is
+//   FIL.store.raw(key) / FIL.store.setRaw(key, value)   embedded there. Always save through it, never localStorage.
+//   FIL.embed                     null, or { origin, page, copy } of the festival web page holding the planner (embed.js)
 //   FIL.stages                    stages in display order: { id, name, color, ink, lat, lng } from locations.json (via routes.js)
 //   FIL.stageById[id]
 //   FIL.stageColor(id)            colour for a stage id (falls back to brand purple)
@@ -43,12 +44,8 @@
   }
   function toMin(t) { var a = t.split(':'); return +a[0] * 60 + +a[1]; }
 
-  var store = {
-    get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
-    raw: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    setRaw: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  };
+  var store = window.FILStore;   // embed.js
+  var EMBED = window.FILEmbed;
 
   // Poster colours like Fais Do Do orange are too light for small white text, so each stage also gets
   // an "ink" shade: the same hue, darkened step by step until white on it reaches 4.6:1.
@@ -121,6 +118,25 @@
     });
   }
   mountBrandBar();
+
+  // ---------- embedded in the festival website (embed.js) ----------
+  // In the frame, print links open a print copy in a new tab: printing from inside a frame is unreliable
+  // (Safari on iPhone prints the whole page around it), and a new tab of the planner's own site would not
+  // have the patron's picks, so they travel in its address. In a print copy, links back to the planner's
+  // pages go to the festival page that holds it.
+  if (EMBED) document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented) return;
+    var href = a.getAttribute('href');
+    if (!EMBED.copy && /^print\.html(?:[?#]|$)/.test(href)) {
+      e.preventDefault();
+      var url = new URL(href, location.href).href.split('#')[0] + EMBED.printHash();
+      if (!window.open(url, '_blank')) location.href = href;   // pop-ups blocked: print from the frame instead
+    } else if (EMBED.copy && /^(lineup|itinerary|planner)\.html(?:[?#]|$)/.test(href)) {
+      e.preventDefault();
+      location.href = EMBED.page;
+    }
+  });
 
   // ---------- schedule data ----------
   // The schedule is a JSON file written by build_feed.py, fetched at runtime so data and code can
@@ -263,6 +279,6 @@
   }
 
   var crowd = (R && R.crowd_factor_default) || 1.3;
-  window.FIL = { esc: esc, toMin: toMin, store: store, stages: stages, stageById: stageById, stageColor: stageColor, stageInk: stageInk, walk: walk, crowd: crowd,
+  window.FIL = { esc: esc, toMin: toMin, store: store, embed: EMBED, stages: stages, stageById: stageById, stageColor: stageColor, stageInk: stageInk, walk: walk, crowd: crowd,
                  ready: ready, stamp: stamp, timeRange: timeRange, plan: { encode: encodePlan, decode: decodePlan, loadShops: loadShops, shopsFromMerch: shopsFromMerch } };
 })();

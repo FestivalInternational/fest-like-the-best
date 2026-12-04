@@ -236,6 +236,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,400;0,500;0,600;0,700;1,700&family=Saira+Condensed:wght@500;700;800&family=Yellowtail&display=swap">
 <link rel="stylesheet" href="brand.css">
 <link rel="icon" href="assets/swirl.png">
+<!-- First, before anything is drawn or saved: where picks are kept, and embedded mode (see embed.js) -->
+<script src="embed.js"></script>
 <meta name="i18n-title" content="it_doc_title">
 </head>
 <body>
@@ -948,7 +950,8 @@ FIL.ready(function () {
   var copyBtn = document.getElementById('shareCopy'), nativeBtn = document.getElementById('shareNative'), emailA = document.getElementById('shareEmail');
   nativeBtn.hidden = !navigator.share;
   function shareURL() {
-    var base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '') + 'itinerary.html';
+    // Embedded in the festival website: the link opens that page, which shows the planner on the shared plan.
+    var base = FIL.embed ? FIL.embed.page : location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '') + 'itinerary.html';
     return base + '#' + FIL.plan.encode(S.edition, { picks: Array.from(picks), modes: legModes, shops: shopChoices, by: nameIn.value });
   }
   function shareText() {

@@ -828,8 +828,8 @@
   };
 
   // ---------- current language ----------
-  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  function recall(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function store(k, v) { FILStore.setRaw(k, v); }   // embed.js: this browser, or the festival page holding the planner
+  function recall(k) { return FILStore.raw(k); }
   function known(c) { return LANGS.some(function (l) { return l.code === c; }); }
   var fromUrl = new URLSearchParams(location.search).get('lang');
   var lang = known(fromUrl) ? fromUrl : (known(recall('fil-lang')) ? recall('fil-lang') : DEFAULT);
