@@ -82,7 +82,7 @@ test('embedded: the festival page keeps the picks; My day, share link and print 
 
   // --- print: a new tab of the planner's site that has the picks (a "print copy") ---
   const [popup] = await Promise.all([page.waitForEvent('popup'), planner.locator('a.print-btn').click()]);
-  await expect(popup).toHaveURL(/\/print\.html\?view=mine&day=\d{4}-\d{2}-\d{2}#fil-embed=/);
+  await expect(popup).toHaveURL(/\/print\.html\?view=mine&day=(all|\d{4}-\d{2}-\d{2})#fil-embed=/);   // "Print my plan": every day with picks
   await expect(popup.locator('#sheets')).toHaveAttribute('data-ready', '1');
   await expect(popup.locator('html')).toHaveClass(/fil-copy/);
   await expect(popup.locator('.ag-stop')).toHaveCount(2);
