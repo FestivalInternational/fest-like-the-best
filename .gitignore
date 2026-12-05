@@ -13,6 +13,7 @@ Thumbs.db
 
 # Quality checks (GitHub Actions): Node packages and reports stay out of git
 node_modules/
+dist/
 tests/playwright-report/
 tests/test-results/
 .lighthouseci/
