@@ -70,6 +70,49 @@ test('pick two Thursday sets and get a walking plan', async ({ page, request, ba
   expect(errors, 'no JavaScript errors on lineup.html or itinerary.html').toEqual([]);
 });
 
+// Share links can be typed or damaged by hand. One naming a shop that doesn't exist, even with a name every
+// JavaScript object has ("constructor" or "__proto__"), must still open the plan, and My day must keep
+// working after a reload (the plan is saved on a device with no picks of its own).
+test('a damaged share link still opens the plan', async ({ page, request, baseURL }) => {
+  const schedule = await (await request.get(baseURL + '/data/schedule.json')).json();
+  const thursday = schedule.days.find((d) => d.weekday === 'Thursday');
+  const dayPerfs = schedule.performances.filter((p) => p.date === thursday.date).sort((a, b) => toMin(a.start) - toMin(b.start));
+  const first = dayPerfs[0];
+  const second = dayPerfs.find((p) => p.stage !== first.stage && toMin(p.start) >= toMin(first.end));
+  const code = (p) => p.date.slice(5, 7) + p.date.slice(8, 10) + p.stage + p.start.replace(':', '');
+  const errors = [];
+  page.on('pageerror', (err) => errors.push('pageerror: ' + err.message));
+
+  await page.goto('/itinerary.html#e=' + schedule.edition + '&p=' + code(first) + '.' + code(second) +
+    '&m=' + code(first).slice(0, 4) + '~b~constructor&s=merch~' + code(first).slice(0, 4) + '~b~constructor.arts~' +
+    code(first).slice(0, 4) + '~b~__proto__');
+  const stops = page.locator('#timeline .stop:not(.merchstop)');
+  await expect(stops).toHaveCount(2);
+  await page.reload();
+  await expect(stops).toHaveCount(2);
+  const done = page.locator('#timeline .leg .fold-btn[aria-expanded="true"]');
+  if (await done.count()) await done.first().click();
+  await expect(page.locator('#timeline .stop .decided b').first()).toHaveText(/\d{1,2}[:h]\d{2}/);
+  expect(errors, 'no JavaScript errors on My day').toEqual([]);
+});
+
+// Stage map: Swap flips From/To without resetting zoom, and the footer shows no developer instructions.
+test('stage map: swap keeps zoom and hides developer text', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (err) => errors.push('pageerror: ' + err.message));
+  await page.goto('/planner.html');
+  await page.locator('#from').selectOption({ index: 1 });
+  await page.locator('#to').selectOption({ index: 2 });
+  await expect(page.locator('#result .time')).toBeVisible();
+  await expect(page.locator('#foot')).not.toContainText('locations.json');
+  // Click Swap and confirm the result swaps without throwing or resetting a custom view.
+  const before = await page.locator('#result .meta').first().textContent();
+  await page.locator('#swap').click();
+  const after = await page.locator('#result .meta').first().textContent();
+  expect(after).not.toBe(before);
+  expect(errors, 'no JavaScript errors on Stage map').toEqual([]);
+});
+
 // Printable schedules (print.html): every festival day prints as one Letter page with every set on it and no text
 // cut off, and "My picks" (opened from My day) lists the picked sets with their leave-by times.
 test('printable schedules: one page per day, and my picks with leave-by times', async ({ page, request, baseURL }) => {

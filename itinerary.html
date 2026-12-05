@@ -325,12 +325,13 @@
 <script src="overlay.js"></script>
 <script src="site-overlay.js"></script>
 <script src="common.js"></script>
+<script src="plan.js"></script>
 <script src="artist.js"></script>
 <script>
 FIL.ready(function () {
   var S = window.SCHEDULE_DATA, R = window.ROUTE_DATA, T = I18N.t, TN = I18N.tn;
   var tl = document.getElementById('timeline');
-  if (!S || !R) { tl.innerHTML = '<div class="empty">Could not load the schedule or routes (' + FIL.esc(window.SCHEDULE_ERROR || 'routes.js missing') + '). Run python build_feed.py and python build_routes.py, and open the site through python serve.py.</div>'; return; }
+  if (!S || !R) { tl.innerHTML = '<div class="empty">' + FIL.esc(FIL.loadError(window.SCHEDULE_ERROR || 'routes.js missing')) + '</div>'; return; }
 
   // Stage names and colours come from locations.json via routes.js (see common.js)
   var esc = FIL.esc, toMin = FIL.toMin, stageColor = FIL.stageColor;
@@ -356,11 +357,8 @@ FIL.ready(function () {
   // editor (assets/poster-routes.json). "at" is the place routes are measured to; "near" the closest stage.
   // Older route files only know the three merch booths, which sit at their stages.
   var PRS = window.POSTER_ROUTES || {};
-  var booths = PRS.shops
-    ? PRS.shops.map(function (s) { return { id: s.id, kind: s.kind, at: s.id, near: s.near }; })
-    : (R.merch_booths || []).filter(function (b) { return locs[b.at]; }).map(function (b) { return { id: b.id, kind: 'merch', at: b.at, near: b.at }; });
-  var boothById = {}; booths.forEach(function (b) { boothById[b.id] = b; });
-  var KINDS = ['merch', 'arts', 'monde'].filter(function (k) { return booths.some(function (b) { return b.kind === k; }); });
+  var shopData = FIL.plan.shops(PRS, R, locs);
+  var booths = shopData.booths, boothById = shopData.boothById, KINDS = shopData.kinds;
   function boothsOf(kind) { return booths.filter(function (b) { return b.kind === kind; }); }
   // Shopping stops, each kind once over the whole festival (FIL.plan.loadShops in common.js):
   // kind -> undefined (not planned yet: My Day suggests a time), 'none' (no thanks) or { date, slot, booth }.
@@ -438,81 +436,17 @@ FIL.ready(function () {
   }
 
   // ---------- the plan ----------
-  // For each pair of consecutive picks, work out when to leave. If there's not enough time
-  // to see all of the current set AND reach the next one by its start (minus the buffer),
-  // the patron chooses: leave early, split the difference, or stay to the end and arrive late.
-  function walkMin(a, b) { return route(a, b).seconds * FIL.crowd / 60; }
+  // Shared planning engine in plan.js so My Day and Print always match.
+  // Infinity when the route file has no distance for the pair, so that shop is never suggested.
+  function walkMin(a, b) { var r = route(a, b); return r ? r.seconds * FIL.crowd / 60 : Infinity; }
 
   // shopStops: null, or today's shopping stops [{ kind, slot, booth }] (at most one per slot), folded into the plan.
   function buildPlan(shopStops) {
-    var cf = FIL.crowd, buf = +buffer.value, shop = +shopSel.value;
-    var bySlot = {}; (shopStops || []).forEach(function (s) { if (boothById[s.booth]) bySlot[s.slot] = boothById[s.booth]; });
-    var list = perfs.filter(function (p) { return p.date === day && picks.has(p.id); }).sort(function (a, b) { return a.s - b.s || a.e - b.e; });
-    var stops = list.map(function (p) { return { p: p }; }), legs = [];
-    if (!stops.length) return { stops: stops, legs: legs };
-    stops[0].arrive = stops[0].p.s - buf;
-
-    for (var i = 0; i < stops.length; i++) {
-      var cur = stops[i], next = stops[i + 1];
-      var watchFrom = Math.max(cur.arrive, cur.p.s);
-      if (!next) { cur.leave = cur.p.e; break; }
-
-      var key = cur.p.id + '>' + next.p.id;
-      var when = { date: day, at: next.p.s - buf };   // the walk happens just before the next set
-      var r = route(cur.p.stage, next.p.stage, when);
-      var walk = r.seconds * cf / 60, walkOnly = walk, merchInfo = null;
-      var mb = bySlot[key] || null;
-      if (mb) {
-        // Detour: current stage -> booth -> shop -> next stage. Counts as "travel time" for this leg.
-        var r1 = route(cur.p.stage, mb.at, when), r2 = route(mb.at, next.p.stage, when);
-        var w1 = r1.seconds * cf / 60, w2 = r2.seconds * cf / 60;
-        walk = w1 + shop + w2; walkOnly = w1 + w2;
-        r = { meters: r1.meters + r2.meters, seconds: r1.seconds + r2.seconds, path: r1.path.concat(r2.path), shape: SiteMap.join(r1.shape, r2.shape) };
-        merchInfo = { booth: mb, w1: w1, w2: w2, shop: shop, m1: r1.meters, m2: r2.meters };
-      }
-      var needArrive = next.p.s - buf;
-      var leaveEarly = needArrive - walk;          // latest departure to make the next start
-      var stayEnd = cur.p.e;
-      var tight = stayEnd > leaveEarly + 0.5;
-      var overlap = next.p.s < cur.p.e;
-      var mode = tight ? (legModes[key] || (overlap ? 'split' : 'early')) : 'free';
-      var leave = mode === 'early' ? leaveEarly : mode === 'split' ? (leaveEarly + stayEnd) / 2 : stayEnd;
-      leave = Math.floor(Math.min(leave, stayEnd));
-      if (leave < watchFrom) leave = Math.max(watchFrom, Math.floor(leaveEarly)); // can't leave before you arrive
-      leave = Math.max(leave, Math.floor(cur.arrive));
-      cur.leave = leave;
-
-      var arrive = leave + walk;
-      next.arrive = arrive;
-      legs.push({
-        from: cur, to: next, route: r, walk: walk, walkOnly: walkOnly, merch: merchInfo, leave: leave, arrive: arrive, key: key,
-        tight: tight, overlap: overlap, mode: mode,
-        free: Math.max(0, needArrive - arrive),      // spare time before you need to be at the next stage
-        late: Math.max(0, arrive - next.p.s)
-      });
-    }
-    stops.forEach(function (st) {
-      var from = Math.max(st.arrive, st.p.s), to = Math.min(st.leave, st.p.e);
-      st.watchFrom = from; st.watchTo = to;
-      st.watched = Math.max(0, to - from);
-      st.length = st.p.e - st.p.s;
+    return FIL.plan.build({
+      date: day, list: dayList(day), legModes: legModes, shopStops: shopStops,
+      buffer: +buffer.value, shopMin: +shopSel.value, crowd: FIL.crowd,
+      boothById: boothById, resolveRoute: route, joinShape: SiteMap.join
     });
-
-    // Merch before the first set or after the last one.
-    var plan = { stops: stops, legs: legs, pre: null, post: null };
-    var b = bySlot.before;
-    if (b) {
-      var first = stops[0].p, rb = route(b.at, first.stage), wb = rb.seconds * cf / 60;
-      var shopEnd = first.s - buf - wb;
-      plan.pre = { booth: b, start: shopEnd - shop, end: shopEnd, walk: wb, meters: rb.meters, path: rb.path, shape: rb.shape, to: first };
-    }
-    b = bySlot.after;
-    if (b) {
-      var last = stops[stops.length - 1], ra = route(last.p.stage, b.at), wa = ra.seconds * cf / 60;
-      var startShop = last.leave + wa;
-      plan.post = { booth: b, start: startShop, end: startShop + shop, walk: wa, meters: ra.meters, path: ra.path, shape: ra.shape, from: last.p };
-    }
-    return plan;
   }
 
   // Every sensible merch stop for the day, best booth per slot, in time order.
@@ -522,16 +456,17 @@ FIL.ready(function () {
   function merchOptions(base, kind, taken) {
     var shop = +shopSel.value, out = [], booths = boothsOf(kind);
     if (!booths.length || !base.stops.length) return out;
-    function nearest(fn) { return booths.map(fn).sort(function (a, b) { return a.walk - b.walk; })[0]; }
+    function nearest(fn) { return booths.map(fn).filter(function (o) { return isFinite(o.walk); }).sort(function (a, b) { return a.walk - b.walk; })[0]; }
     var first = base.stops[0].p, last = base.stops[base.stops.length - 1];
     var pre = nearest(function (b) { return { booth: b, walk: walkMin(b.at, first.stage) }; });
-    out.push({ slot: 'before', booth: pre.booth.id, start: first.s - +buffer.value - pre.walk - shop, slack: null,
-               where: T('it_where_before', { act: first.act }) });
+    if (pre) out.push({ slot: 'before', booth: pre.booth.id, start: first.s - +buffer.value - pre.walk - shop, slack: null,
+                        where: T('it_where_before', { act: first.act }) });
     base.legs.forEach(function (leg) {
       if (leg.tight) return;
       var best = null;
       booths.forEach(function (b) {
         var w1 = walkMin(leg.from.p.stage, b.at), w2 = walkMin(b.at, leg.to.p.stage);
+        if (!isFinite(w1) || !isFinite(w2)) return;
         var extra = w1 + shop + w2 - leg.walk;
         if (extra > leg.free - MIN_SPARE) return; // keep a little slack so a slow line doesn't make you late
         var opt = { slot: leg.key, booth: b.id, start: leg.leave + w1, slack: leg.free - extra,
@@ -541,8 +476,8 @@ FIL.ready(function () {
       if (best) out.push(best);
     });
     var post = nearest(function (b) { return { booth: b, walk: walkMin(last.p.stage, b.at) }; });
-    out.push({ slot: 'after', booth: post.booth.id, start: last.leave + post.walk, slack: null,
-               where: T('it_where_after', { act: last.p.act }) });
+    if (post) out.push({ slot: 'after', booth: post.booth.id, start: last.leave + post.walk, slack: null,
+                         where: T('it_where_after', { act: last.p.act }) });
     return out.filter(function (o) { return !taken[o.slot]; });
   }
   // Suggestion: the in-between slot with the most spare time; otherwise before the first set.
@@ -809,6 +744,7 @@ FIL.ready(function () {
   }
   function boothText(id) {
     var b = boothById[id];
+    if (!b) return '';
     return b.kind === 'merch' ? T('it_booth', { stage: stageName(b.near || b.at) }) : T('shop_the', { name: boothName(b) });
   }
   function optHTML(o, kind) {
@@ -846,22 +782,13 @@ FIL.ready(function () {
   function dayList(date) {
     return perfs.filter(function (p) { return p.date === date && picks.has(p.id); }).sort(function (a, b) { return a.s - b.s || a.e - b.e; });
   }
-  function stopValid(c) {                       // still fits that day's picks (they may have changed since)
+  function stopValid(c) {                       // still fits that day's picks and is reachable in the route file
     if (!c || c === 'none' || !boothById[c.booth]) return false;
     var list = dayList(c.date);
-    if (!list.length) return false;
-    if (c.slot === 'before' || c.slot === 'after') return true;
-    for (var i = 0; i + 1 < list.length; i++) if (list[i].id + '>' + list[i + 1].id === c.slot) return true;
-    return false;
+    return FIL.plan.slotValid(c.slot, list) && FIL.plan.stopReachable(c.slot, boothById[c.booth], list, route);
   }
   function stopsOn(date) {                      // that day's stops; if two kinds share a break, the first kind keeps it
-    var seen = {}, out = [];
-    KINDS.forEach(function (k) {
-      var c = shopChoices[k];
-      if (!stopValid(c) || c.date !== date || seen[c.slot]) return;
-      seen[c.slot] = true; out.push({ kind: k, slot: c.slot, booth: c.booth });
-    });
-    return out;
+    return FIL.plan.dayStops(dayList(date), shopChoices, date, KINDS, boothById, route);
   }
   function stopStart(plan, st) {
     if (st.slot === 'before') return plan.pre && plan.pre.start;
@@ -880,8 +807,8 @@ FIL.ready(function () {
   }
   function shopsHTML(base, plan, todayStops) {
     if (!booths.length || !base.stops.length) return '';
-    var taken = {}; todayStops.forEach(function (st) { taken[st.slot] = st.kind; });
-    var reserved = Object.assign({}, taken), states = {}, planned = 0, skipped = 0;
+    var taken = Object.create(null); todayStops.forEach(function (st) { taken[st.slot] = st.kind; });
+    var reserved = Object.assign(Object.create(null), taken), states = Object.create(null), planned = 0, skipped = 0;
     KINDS.forEach(function (k) {
       var c = shopChoices[k];
       states[k] = c === 'none' ? 'skipped' : todayStops.some(function (st) { return st.kind === k; }) ? 'today' :
@@ -897,7 +824,7 @@ FIL.ready(function () {
       (count ? '<span class="shops-count' + (allSet ? ' done' : '') + '">' + esc(count) + '</span>' : '') + '</summary>' +
       (many ? '<p class="shops-intro">' + esc(T('shop_intro')) + '</p>' : '');
     KINDS.forEach(function (k) {
-      var c = shopChoices[k], st = states[k], others = {};
+      var c = shopChoices[k], st = states[k], others = Object.create(null);
       Object.keys(taken).forEach(function (sl) { if (taken[sl] !== k) others[sl] = true; });
       var opts = merchOptions(base, k, others), body = '', badge;
       if (st === 'today') {

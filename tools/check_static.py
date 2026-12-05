@@ -25,8 +25,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-JSON_FILES = ["data/schedule.json", "data/artists.json", "locations.json", "feed.config.json"]
-PAGES = ["lineup.html", "itinerary.html", "planner.html", "print.html", "common.js", "artist.js"]  # common.js injects the brand bar
+JSON_FILES = ["data/schedule.json", "data/artists.json", "locations.json", "feed.config.json", "assets/poster-routes.json"]
+PAGES = ["lineup.html", "itinerary.html", "planner.html", "print.html", "common.js", "plan.js", "artist.js"]  # common.js injects the brand bar
 PHOTO_MAX_BYTES = 250 * 1024  # artist photos are resized to ~150 KB by build_feed.py; warn well above that
 EMBARGOED_EDITIONS = ["2027"]  # must keep public_from = null until the lineup is announced
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".lighthouseci"}
@@ -143,6 +143,55 @@ def check_json():
             warn("artists: photo larger than %d KB, slow on phones: %s" % (PHOTO_MAX_BYTES // 1024, msg))
         if not problems:
             ok("artists: %d artists, %d photos present in assets/artists/, all links http(s)" % (len(arts.get("artists") or {}), photos))
+
+    pr = docs.get("assets/poster-routes.json")
+    if isinstance(pr, dict) and isinstance(locs, dict):
+        stage_ids = [l.get("id") for l in locs.get("locations", []) if l.get("id")]
+        stage_set = set(stage_ids)
+        routes_map = pr.get("routes") or {}
+        metres_map = pr.get("metres") or {}
+        problems, undrawn = [], []
+        for i, a in enumerate(stage_ids):
+            for b in stage_ids[i + 1:]:
+                has_line = (a + "|" + b) in routes_map or (b + "|" + a) in routes_map
+                m = metres_map.get(a + "|" + b, metres_map.get(b + "|" + a))
+                if not has_line:
+                    problems.append("missing stage route %s <-> %s" % (a, b))
+                if not isinstance(m, (int, float)) or m <= 0:
+                    problems.append("missing/invalid metres for %s <-> %s" % (a, b))
+        for s in pr.get("shops") or []:
+            sid, kind, near = s.get("id"), s.get("kind"), s.get("near")
+            if not sid or not re.match(r"^[a-z0-9]+(?:-[a-z0-9]+)*$", str(sid)):
+                problems.append("invalid shop id %r" % (sid,))
+            if kind not in ("merch", "arts", "monde"):
+                problems.append("shop %s has unknown kind %r" % (sid, kind))
+            if near not in stage_set:
+                problems.append("shop %s near unknown stage %r" % (sid, near))
+            for st in stage_ids:
+                if (st + "|" + str(sid)) not in metres_map and (str(sid) + "|" + st) not in metres_map:
+                    problems.append("missing walk distance %s <-> %s" % (st, sid))
+        for pair, alts in (pr.get("alts") or {}).items():
+            for alt in alts or []:
+                pts = alt.get("points")
+                if not pts or len(pts) < 2:
+                    undrawn.append("%s (%s)" % (pair, alt.get("label") or alt.get("id") or "unnamed"))
+        if problems:
+            for msg in problems[:20]:
+                fail("poster-routes: " + msg)
+            if len(problems) > 20:
+                fail("poster-routes: ... and %d more" % (len(problems) - 20))
+        else:
+            ok("poster-routes: all %d stage pairs and %d shops have routes and distances" % (
+                len(stage_ids) * (len(stage_ids) - 1) // 2, len(pr.get("shops") or [])))
+        for msg in undrawn:
+            warn("poster-routes: alternate route not drawn yet: %s" % msg)
+        try:
+            rjs = read("routes.js")
+            rm = re.search(r'"built"\s*:\s*"([^"]+)"', rjs)
+            if rm and pr.get("built") and rm.group(1) < pr["built"]:
+                warn("routes.js (%s) is older than assets/poster-routes.json (%s) — run python build_routes.py" % (rm.group(1), pr["built"]))
+        except OSError:
+            fail("routes.js is missing")
 
     if isinstance(cfg, dict):
         for ed in EMBARGOED_EDITIONS:
