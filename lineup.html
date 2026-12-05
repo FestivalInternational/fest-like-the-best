@@ -183,31 +183,43 @@
   .set.short .origin, .set.short .also-days { display: none; }
 
   /* ---------- list view ---------- */
-  .slot { margin-bottom: 18px; }
-  .slot h3 { margin: 0 0 8px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+  /* "Group by: Time | Stage" above the list */
+  .group-by { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: .82rem; font-weight: 600; color: var(--muted); }
+  .group-by .seg { border-width: 1.5px; border-radius: 8px; }
+  .group-by .seg button { min-height: 32px; padding: 0 12px; font-size: .82rem; }
+  .group-by .seg button + button { border-left-width: 1.5px; }
+  .slot { margin-bottom: 12px; }
+  .slot h3 { margin: 0 0 6px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  /* Grouped by stage: the heading carries the stage colour (the cards then skip the stage name) */
+  .slot h3.stage-h {
+    display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; letter-spacing: .04em;
+    background: var(--stage-ink); color: #fff; font-family: var(--font-display); font-size: .95rem;
+  }
+  /* One column on every screen: a schedule reads top to bottom (the grid is the side-by-side view) */
+  .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  #view:has(.cards) { max-width: 720px; }
   .card {
     position: relative;
     background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--stage); border-radius: 10px;
   }
   .card-hit {
-    display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; text-align: left; cursor: pointer;
-    width: 100%; height: 100%; padding: 10px 12px; border: none; background: none; color: inherit; border-radius: inherit; font: inherit;
+    display: grid; grid-template-columns: auto 1fr; gap: 9px; align-items: start; text-align: left; cursor: pointer;
+    width: 100%; height: 100%; padding: 7px 10px; border: none; background: none; color: inherit; border-radius: inherit; font: inherit;
   }
   .card:hover { border-color: color-mix(in srgb, var(--stage) 50%, var(--line)); border-left-color: var(--stage); }
   .card:has(.card-hit:focus-visible) { outline: 3px solid var(--orange); outline-offset: 1px; }
   .card-hit:focus-visible { outline: none; }
   /* "Bio" pill, top right, beside the time line (which leaves room for it) */
   .card .info-btn {
-    position: absolute; top: 8px; right: 8px; height: 30px; padding: 0 11px 0 8px;
+    position: absolute; top: 6px; right: 6px; height: 28px; padding: 0 10px 0 7px;
     background: color-mix(in srgb, var(--stage) 12%, #fff); color: var(--stage-ink);
     border: 1px solid color-mix(in srgb, var(--stage) 35%, #fff);
   }
   .card .info-btn .lbl { display: inline; }
   .card .info-btn:hover { background: color-mix(in srgb, var(--stage) 22%, #fff); }
-  .card .when-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 26px; padding-right: 84px; }
+  .card .when-row { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-height: 24px; padding-right: 76px; }
   .card .when {
-    display: inline-block; padding: 3px 8px; border-radius: 6px; background: var(--stage-ink); color: #fff;
+    display: inline-block; padding: 2px 7px; border-radius: 6px; background: var(--stage-ink); color: #fff;
     font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
   }
   .card .stg { font-size: .8rem; font-weight: 700; color: var(--stage-ink); }
@@ -217,10 +229,11 @@
   }
   .card.picked { background: color-mix(in srgb, var(--stage) 9%, #fff); }
   .card.picked .tick { background: var(--stage); border-color: var(--stage); }
-  .card .act { font-weight: 700; font-size: 1rem; margin-top: 6px; line-height: 1.2; }
-  .card .meta { font-size: .82rem; font-weight: 600; color: color-mix(in srgb, var(--stage-ink) 70%, var(--ink)); margin-top: 2px; }
-  .card .also { font-size: .75rem; color: var(--purple); margin-top: 4px; }
-  .card .warn, .pick .warn { font-size: .75rem; color: var(--danger); font-weight: 600; margin-top: 4px; }
+  /* Name and origin share a line when they fit ("Beauséjour · New Brunswick") */
+  .card .act { font-weight: 700; font-size: .98rem; margin-top: 3px; line-height: 1.2; }
+  .card .meta { display: inline; margin-left: 6px; font-size: .8rem; font-weight: 600; color: color-mix(in srgb, var(--stage-ink) 70%, var(--ink)); }
+  .card .also { font-size: .74rem; color: var(--purple); margin-top: 2px; }
+  .card .warn, .pick .warn { font-size: .75rem; color: var(--danger); font-weight: 600; margin-top: 2px; }
   .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
 
   /* ---------- picks panel ---------- */
@@ -323,7 +336,7 @@
     }
     body { padding-bottom: 80px; }
     header { padding: 14px 16px 0; }
-    .toolbar { padding: 10px 16px; }
+    .toolbar { padding: 10px 16px; position: static; }   /* phones: scrolls away instead of following (also in the festival-site embed) */
     .search { flex: 1 1 120px; }
     main { grid-template-columns: 1fr; }
     .board { padding: 12px 16px 24px; }
@@ -428,6 +441,7 @@ FIL.ready(function () {
   var state = {
     day: urlDay || load('fil-day', S.days[0].date),
     view: load('fil-view', window.innerWidth < 760 ? 'list' : 'grid'),
+    by: load('fil-listby', 'time'),      // list view: group by 'time' (the hour) or 'stage'
     q: '',
     only: false
   };
@@ -619,27 +633,35 @@ FIL.ready(function () {
       view.innerHTML = '<div class="empty">' + esc(T(state.only ? 'lu_empty_picks' : 'lu_empty_search')) + '</div>';
       return;
     }
-    // One heading per hour ("3 PM" holds 3:00 and 3:15 starts); each card shows its exact time.
-    // Inside an hour: by start time, then stage order.
+    // By time: one heading per hour ("3 PM" holds 3:00 and 3:15 starts), inside it by start time, then stage order.
+    // By stage: one heading per stage (stage order), inside it by start time.
+    var byStage = state.by === 'stage';
     var stageOrder = {}; STAGES.forEach(function (s, i) { stageOrder[s.id] = i; });
-    shown.sort(function (a, b) { return a.s - b.s || stageOrder[a.stage] - stageOrder[b.stage]; });
+    shown.sort(byStage
+      ? function (a, b) { return stageOrder[a.stage] - stageOrder[b.stage] || a.s - b.s; }
+      : function (a, b) { return a.s - b.s || stageOrder[a.stage] - stageOrder[b.stage]; });
     var groups = [], cur = null;
     shown.forEach(function (p) {
-      var hour = Math.floor(p.s / 60) * 60;
-      if (!cur || cur.s !== hour) { cur = { s: hour, items: [] }; groups.push(cur); }
+      var k = byStage ? p.stage : Math.floor(p.s / 60) * 60;
+      if (!cur || cur.k !== k) { cur = { k: k, items: [] }; groups.push(cur); }
       cur.items.push(p);
     });
-    view.innerHTML = groups.map(function (g) {
-      return '<div class="slot"><h3>' + esc(fmt(g.s)) + '</h3><div class="cards">' + g.items.map(function (p) {
+    var groupBy = '<div class="group-by"><span id="groupByLbl">' + esc(T('lu_group_by')) + '</span>' +
+      '<div class="seg" role="group" aria-labelledby="groupByLbl">' + ['time', 'stage'].map(function (k) {
+        return '<button type="button" data-group="' + k + '" aria-pressed="' + (state.by === k) + '">' + esc(T('lu_by_' + k)) + '</button>';
+      }).join('') + '</div></div>';
+    view.innerHTML = groupBy + groups.map(function (g) {
+      var gs = byStage && stageById[g.k];
+      var head = gs ? '<h3 class="stage-h" style="--stage-ink:' + gs.ink + '">' + esc(gs.name) + '</h3>' : '<h3>' + esc(fmt(g.k)) + '</h3>';
+      return '<div class="slot">' + head + '<div class="cards">' + g.items.map(function (p) {
         var s = stageById[p.stage], on = picks.has(p.id), c = conflictsOf(p);
         var twins = on ? [] : pickedTwins(p);
         var also = otherShows(p).filter(function (q) { return twins.indexOf(q) < 0; });
         return '<div class="card' + (on ? ' picked' : '') + (twins.length ? ' twin' : '') + '" style="--stage:' + s.color + ';--stage-ink:' + s.ink + '">' +
           '<button type="button" class="card-hit" data-id="' + p.id + '" aria-pressed="' + on + '">' +
           '<span class="tick">' + (on ? '✓' : '') + '</span><span>' +
-          '<div class="when-row"><span class="when">' + esc(fmtRange(p)) + '</span><span class="stg">' + esc(s.name) + '</span></div>' +
-          '<div class="act">' + esc(p.act) + '</div>' +
-          (p.origin ? '<div class="meta">' + esc(p.origin) + '</div>' : '') +
+          '<div class="when-row"><span class="when">' + esc(fmtRange(p)) + '</span>' + (byStage ? '' : '<span class="stg">' + esc(s.name) + '</span>') + '</div>' +
+          '<div class="act">' + esc(p.act) + (p.origin ? '<span class="meta">' + esc(p.origin) + '</span>' : '') + '</div>' +
           (twins.length ? '<div class="twin-tag">✓ ' + esc(T('dup_badge', { when: twins.map(when).join('; ') })) + '</div>' : '') +
           (c.length ? '<div class="warn">' + esc(T('lu_overlaps', { acts: c.map(function (q) { return q.act; }).join(', ') })) + '</div>' : '') +
           (also.length ? '<div class="also">' + esc(T('lu_also', { list: also.map(when).join('; ') })) + '</div>' : '') +
@@ -739,6 +761,11 @@ FIL.ready(function () {
   });
   document.getElementById('viewGrid').addEventListener('click', function () { state.view = 'grid'; save('fil-view', 'grid'); render(); });
   document.getElementById('viewList').addEventListener('click', function () { state.view = 'list'; save('fil-view', 'list'); render(); });
+  view.addEventListener('click', function (e) {   // list view: Group by Time / Stage (keeps the scroll position)
+    var g = e.target.closest('[data-group]'); if (!g) return;
+    state.by = g.dataset.group; save('fil-listby', state.by); render();
+    var again = view.querySelector('[data-group="' + state.by + '"]'); if (again) again.focus({ preventScroll: true });
+  });
   document.getElementById('search').addEventListener('input', function (e) { state.q = e.target.value.trim().toLowerCase(); render(); });
   document.getElementById('onlyPicked').addEventListener('change', function (e) { state.only = e.target.checked; render(); });
   function goPlan() { location.href = 'itinerary.html?day=' + encodeURIComponent(state.day); }
