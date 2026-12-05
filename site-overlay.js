@@ -51,8 +51,11 @@
                           attributionControl: false, maxBounds: bounds.pad(0.25), maxBoundsViscosity: 0.9 });
     map.getContainer().classList.add('site-map');
     map.createPane('sitemap');
-    map.getPane('sitemap').style.zIndex = 350;              // below routes (400) and pins (600)
+    map.getPane('sitemap').style.zIndex = 350;              // below icons (355), routes (400) and pins (600)
     map.getPane('sitemap').style.pointerEvents = 'none';
+    map.createPane('sitemap-icons');
+    map.getPane('sitemap-icons').style.zIndex = 355;        // filterable vector icons above the WebP base
+    map.getPane('sitemap-icons').style.pointerEvents = 'none';
     function fitAll() {
       map.fitBounds(bounds, { padding: [8, 8] });
       map.setMinZoom(map.getZoom() - 0.5);
@@ -60,7 +63,10 @@
     fitAll();
 
     // ---------- the illustration ----------
-    var svgEl = null;
+    // Patrons get the lightweight WebP base map plus a separate vector icons overlay (g.icon[data-kind],
+    // ready for filtering by type). Tools or pages with layer checkboxes keep the full vector SVG,
+    // which is also the fallback if the WebP fails to load.
+    var svgEl = null, iconsSvgEl = null;
     // Layer choices only apply where the page offers the toggles (none do now), so a layer someone hid
     // earlier can't stay hidden with no way to bring it back.
     var layersOn = (ui.layersBox && recallJSON('fil-maplayers', null)) || DEFAULT_LAYERS;
@@ -71,21 +77,50 @@
         if (g) g.style.display = layersOn[name] === false ? 'none' : '';
       });
     }
+    function filterIcons(allowedKinds) {
+      var root = iconsSvgEl || svgEl;
+      if (!root) return;
+      var allow = allowedKinds ? Object.create(null) : null;
+      if (allow) allowedKinds.forEach(function (k) { allow[k] = true; });
+      root.querySelectorAll('g.icon[data-kind]').forEach(function (g) {
+        g.style.display = (!allow || allow[g.getAttribute('data-kind')]) ? '' : 'none';
+      });
+    }
+    function loadVectorSvg() {
+      fetch(OC.svg).then(function (r) {
+        if (!r.ok) throw new Error(r.status + ' ' + r.statusText);
+        return r.text();
+      }).then(function (text) {
+        var doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+        if (!doc.documentElement || doc.documentElement.nodeName.toLowerCase() !== 'svg') throw new Error('not an SVG');
+        svgEl = document.importNode(doc.documentElement, true);
+        svgEl.setAttribute('preserveAspectRatio', 'none');
+        L.svgOverlay(svgEl, bounds, { pane: 'sitemap', interactive: false }).addTo(map);
+        applyLayers();
+        if (ui.status) ui.status.textContent = msg('overlay_note');
+      }).catch(function (err) {
+        if (ui.status) ui.status.textContent = msg('overlay_fail', { err: err && err.message || err });
+      });
+    }
     if (ui.status) ui.status.textContent = msg('overlay_loading');
-    fetch(OC.svg).then(function (r) {
-      if (!r.ok) throw new Error(r.status + ' ' + r.statusText);
-      return r.text();
-    }).then(function (text) {
-      var doc = new DOMParser().parseFromString(text, 'image/svg+xml');
-      if (!doc.documentElement || doc.documentElement.nodeName.toLowerCase() !== 'svg') throw new Error('not an SVG');
-      svgEl = document.importNode(doc.documentElement, true);
-      svgEl.setAttribute('preserveAspectRatio', 'none');
-      L.svgOverlay(svgEl, bounds, { pane: 'sitemap', interactive: false }).addTo(map);
-      applyLayers();
-      if (ui.status) ui.status.textContent = msg('overlay_note');
-    }).catch(function (err) {
-      if (ui.status) ui.status.textContent = msg('overlay_fail', { err: err && err.message || err });
-    });
+    if (!ui.layersBox && OC.mapImage) {
+      var imgOverlay = L.imageOverlay(OC.mapImage, bounds, { pane: 'sitemap', interactive: false });
+      imgOverlay.on('load', function () { if (ui.status) ui.status.textContent = msg('overlay_note'); });
+      imgOverlay.on('error', function () { map.removeLayer(imgOverlay); loadVectorSvg(); });
+      imgOverlay.addTo(map);
+      if (OC.mapIcons) {
+        fetch(OC.mapIcons).then(function (r) { return r.ok ? r.text() : null; }).then(function (text) {
+          if (!text) return;
+          var doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+          if (!doc.documentElement || doc.documentElement.nodeName.toLowerCase() !== 'svg') return;
+          iconsSvgEl = document.importNode(doc.documentElement, true);
+          iconsSvgEl.setAttribute('preserveAspectRatio', 'none');
+          L.svgOverlay(iconsSvgEl, bounds, { pane: 'sitemap-icons', interactive: false }).addTo(map);
+        }).catch(function () {});
+      }
+    } else {
+      loadVectorSvg();
+    }
 
     if (ui.layersBox) {
       ui.layersBox.classList.add('map-layers');
@@ -212,7 +247,7 @@
     }
 
     return { map: map, pt: pt, shape: shape, draw: draw, fitAll: fitAll, bounds: bounds, shops: shops,
-             alternates: alternates, variant: variant, tip: tip };
+             alternates: alternates, variant: variant, tip: tip, filterIcons: filterIcons };
   }
 
   // Day and time windows of alternate routes: days as 'wed'…'sun', times 'HH:MM' (to < from runs past midnight).

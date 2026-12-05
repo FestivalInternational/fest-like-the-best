@@ -17,6 +17,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SAVE_NAME = re.compile(r"^[A-Za-z0-9_-]{1,64}\.(svg|json|png)$")
+# The map pictures made by tools/map-images.html: assets/map/base.webp, icons.svg, info.json, tiles/<z>/<x>_<y>.webp
+SAVE_MAP = re.compile(r"^map/(base\.webp|icons\.svg|info\.json|tiles/[0-9]/[0-9]{1,3}_[0-9]{1,3}\.webp)$")
 SAVE_MAX = 64 * 1024 * 1024
 
 
@@ -27,7 +29,7 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
 
     def do_POST(self):
         name = self.path[len("/__save/"):] if self.path.startswith("/__save/") else ""
-        if not SAVE_NAME.match(name) or self.headers.get("X-FLTB-Save") != "1":
+        if not (SAVE_NAME.match(name) or SAVE_MAP.match(name)) or self.headers.get("X-FLTB-Save") != "1":
             self.send_error(404)
             return
         length = int(self.headers.get("Content-Length") or 0)
@@ -41,13 +43,17 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
         if name.endswith(".png") and not data.startswith(bytes([0x89]) + b"PNG"):
             self.send_error(400, "not a png")
             return
+        if name.endswith(".webp") and not (data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
+            self.send_error(400, "not a webp")
+            return
         if name.endswith(".json"):
             try:
                 json.loads(data.decode("utf-8"))
             except ValueError:
                 self.send_error(400, "not json")
                 return
-        out = os.path.join(HERE, "assets", name)
+        out = os.path.join(HERE, "assets", *name.split("/"))
+        os.makedirs(os.path.dirname(out), exist_ok=True)
         with open(out, "wb") as f:
             f.write(data)
         body = ("saved assets/%s (%d bytes)" % (name, length)).encode("utf-8")

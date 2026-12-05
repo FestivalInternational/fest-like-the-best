@@ -87,8 +87,11 @@
   }
   function photoHTML(a, name) {
     if (a && PHOTO_PATH.test(a.photo || '')) {
-      return '<div class="as-photo"><img src="' + esc(a.photo) + '" alt="' + esc(T('art_photo_alt', { name: a.name || name })) +
-        '" decoding="async"></div>';
+      var img = '<img src="' + esc(a.photo) + '" alt="' + esc(T('art_photo_alt', { name: a.name || name })) + '" decoding="async">';
+      if (PHOTO_PATH.test(a.photo_webp || '')) {
+        return '<div class="as-photo"><picture><source srcset="' + esc(a.photo_webp) + '" type="image/webp">' + img + '</picture></div>';
+      }
+      return '<div class="as-photo">' + img + '</div>';
     }
     return placeholder(name);
   }
@@ -164,7 +167,8 @@
     dlg.style.setProperty('--stage', FIL.stageColor(p.stage));
     var img = scroll.querySelector('.as-photo img');
     if (img) img.addEventListener('error', function () {   // a missing file looks like no photo, not a broken one
-      img.parentNode.outerHTML = placeholder(p.act);
+      var wrap = img.closest('.as-photo') || img.parentNode;
+      wrap.outerHTML = placeholder(p.act);
     });
     document.getElementById('asLive').textContent = '';
     shownPicked = null;

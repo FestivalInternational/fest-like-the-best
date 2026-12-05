@@ -46,7 +46,11 @@
     "columns": ["photo_preferred", "photo_resized", "photo_band"],
     "max_side": 800,
     "max_kb": 150,
-    "_note": "Artist photos: the first image found in these file columns, in this order (Preferred Photo, Re-sized Band Photo, Band Photo), is downloaded, resized to max_side pixels on its long side as a JPEG of at most max_kb, and saved as assets/artists/<artist id>.jpg (preview builds: data/preview/artists/, never committed). Unchanged photos are not downloaded again."
+    "webp_width": 800,
+    "webp_aspect": [3, 2],
+    "webp_focus": [0.5, 0.3],
+    "webp_max_kb": 100,
+    "_note": "Artist photos: the first image found in these file columns, in this order (Preferred Photo, Re-sized Band Photo, Band Photo), is downloaded, saved as an uncropped JPEG (<id>.jpg, max_side px / max_kb) plus a landscape-cropped WebP (<id>.webp, matching the 3:2 top-centre artist sheet frame) in assets/artists/ (preview builds: data/preview/artists/, never committed). Unchanged photos are not downloaded again."
   },
 
   "stage_ids": {

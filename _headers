@@ -1,0 +1,37 @@
+# Cloudflare Pages response headers for Fest like the Best.
+# (Ignored harmlessly by GitHub Pages; takes effect automatically on Cloudflare Pages.)
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'self' https://festivalinternational.org https://*.festivalinternational.org https://*.squarespace.com
+
+# Schedule and route data: stay fresh within 2 minutes for festival-day weather or time changes
+/data/*
+  Cache-Control: public, max-age=120, must-revalidate
+
+/assets/poster-routes.json
+  Cache-Control: public, max-age=120, must-revalidate
+
+# Service worker must always revalidate so deploys propagate promptly
+/sw.js
+  Cache-Control: no-cache, must-revalidate
+
+# Static media (map imagery, artist photos, app icons): cache aggressively for festival week
+/assets/map/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/assets/artists/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/assets/icons/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/assets/logo.png
+  Cache-Control: public, max-age=604800
+
+/assets/swirl.png
+  Cache-Control: public, max-age=604800
+
+/assets/og-image.png
+  Cache-Control: public, max-age=86400

@@ -1,5 +1,8 @@
 ﻿# Preview builds of an unannounced schedule stay on this machine only
 data/preview/
+# Local handoff and agent working notes stay off the public repository
+HANDOFF.md
+.agents/rules/local.md
 # Intermediate output of tools/pdf2svg.html (build_sitemap.py turns it into assets/sitemap.svg)
 assets/sitemap-raw.svg
 __pycache__/
@@ -10,6 +13,7 @@ Thumbs.db
 
 # Quality checks (GitHub Actions): Node packages and reports stay out of git
 node_modules/
+dist/
 tests/playwright-report/
 tests/test-results/
 .lighthouseci/
