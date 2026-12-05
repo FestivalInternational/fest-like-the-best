@@ -35,6 +35,9 @@ jobs:
       - name: Python, JSON, schedule and translation keys
         run: python3 tools/check_static.py
 
+      - name: Backend unit tests (Python)
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
   smoke:
     name: Smoke test (Playwright)
     runs-on: ubuntu-latest
@@ -61,6 +64,10 @@ jobs:
             sleep 1
           done
           curl -sf http://127.0.0.1:8765/data/schedule.json > /dev/null
+
+      - name: Planning engine & share-link unit tests (Node)
+        working-directory: tests
+        run: node test_plan.js
 
       - name: Pick two sets, check the plan
         working-directory: tests

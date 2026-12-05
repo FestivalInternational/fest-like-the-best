@@ -43,12 +43,14 @@ jobs:
         run: |
           python3 - <<'EOF'
           import datetime, json, os, sys
+          from zoneinfo import ZoneInfo
           ed = os.environ["EDITION"]
           pf = json.load(open("feed.config.json"))["editions"].get(ed, {}).get("public_from")
-          if not pf or pf > datetime.date.today().isoformat():
-              print("Edition %s is not public yet (public_from: %s). Nothing was read from Monday or changed." % (ed, pf))
+          today = datetime.datetime.now(ZoneInfo("America/Chicago")).date().isoformat()
+          if not pf or pf > today:
+              print("Edition %s is not public yet (public_from: %s, today CT: %s). Nothing was read from Monday or changed." % (ed, pf, today))
               sys.exit(1)
-          print("Edition %s is public since %s." % (ed, pf))
+          print("Edition %s is public since %s (today CT: %s)." % (ed, pf, today))
           EOF
 
       - uses: actions/setup-python@v7
@@ -62,6 +64,9 @@ jobs:
         env:
           MONDAY_TOKEN: ${{ secrets.MONDAY_TOKEN }}
         run: python build_feed.py --edition "$EDITION" --publish
+
+      - name: Verify published data passes static checks
+        run: python tools/check_static.py
 
       - name: Commit and publish if anything changed
         run: |
