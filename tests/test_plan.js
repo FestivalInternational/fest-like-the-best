@@ -27,7 +27,8 @@ function loadClient(routeData, posterRoutes) {
     Promise,
     URL,
     document: { querySelectorAll: () => [], addEventListener: () => {} },
-    location: { search: '', hash: '', href: 'http://127.0.0.1:8765/itinerary.html', pathname: '/itinerary.html' },
+    navigator: {},
+    location: { search: '', hash: '', href: 'http://127.0.0.1:8765/itinerary.html', pathname: '/itinerary.html', hostname: '127.0.0.1' },
     I18N: { lang: 'en', locale: 'en-US', t: (k) => k, time: (m) => String(m) },
     FILStore: {
       raw: (k) => (Object.prototype.hasOwnProperty.call(storeMem, k) ? storeMem[k] : null),

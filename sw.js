@@ -16,8 +16,8 @@
 var VERSION = 'fil-v1';
 var CORE = [
   './', 'index.html', 'lineup.html', 'itinerary.html', 'planner.html', 'print.html',
-  'brand.css', 'embed.js', 'i18n.js', 'routes.js', 'common.js', 'artist.js', 'overlay.js', 'site-overlay.js',
-  'data/schedule.json', 'data/artists.json', 'assets/poster-routes.json', 'assets/sitemap.svg',
+  'brand.css', 'embed.js', 'i18n.js', 'routes.js', 'common.js', 'plan.js', 'artist.js', 'overlay.js', 'site-overlay.js',
+  'data/schedule.json', 'data/artists.json', 'assets/poster-routes.json', 'assets/map/base.webp', 'assets/map/icons.svg',
   'assets/logo.png', 'assets/swirl.png', 'manifest.json', 'assets/icons/icon-192.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'
