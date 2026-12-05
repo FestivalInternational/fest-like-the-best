@@ -87,7 +87,7 @@ test('embedded: the festival page keeps the picks; My day, share link and print 
   await expect(popup.locator('html')).toHaveClass(/fil-copy/);
   await expect(popup.locator('.ag-stop')).toHaveCount(2);
   await expect(popup.locator('.ag-list')).toContainText(second.act);
-  await expect(popup.locator('#sheets'), 'the printout sends patrons back to the festival page').toContainText(PAGE.replace(/^https?:\/\//, ''));
+  await expect(popup.locator('#sheets'), 'no web address on the printout (saves clutter; Max, 2026-12-04)').not.toContainText(PAGE.replace(/^https?:\/\//, ''));
   expect(await popup.evaluate(() => localStorage.getItem('fil-picks')), 'nothing saved on the planner site itself').toBeNull();
   await popup.close();
 

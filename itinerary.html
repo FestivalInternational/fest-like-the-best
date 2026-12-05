@@ -117,7 +117,7 @@
     background: color-mix(in srgb, var(--purple) 8%, #fff); border: 1px solid color-mix(in srgb, var(--purple) 25%, #fff);
     font-size: .82rem; font-weight: 600; color: var(--purple);
   }
-  .stop .decided svg { flex: none; width: 16px; height: 16px; }
+  .stop .decided svg { flex: none; width: 18px; height: 18px; color: var(--to, var(--purple)); }
   .stop .decided .what { flex: 1; }
   .stop .decided[data-leg] { cursor: pointer; }
   .stop .decided .fold-btn { flex: none; min-height: 30px; padding: 3px 10px; font-size: .76rem; }
@@ -127,6 +127,20 @@
   .empty a { color: var(--purple); font-weight: 600; }
 
   #map { height: 100%; width: 100%; }
+  .map-wrap { position: relative; min-height: 0; min-width: 0; }
+  .map-toggle {
+    position: absolute; top: 12px; right: 12px; z-index: 1001; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 44px; padding: 8px 16px 8px 12px; border: 2px solid var(--purple); border-radius: 999px; cursor: pointer;
+    background: #fff; color: var(--purple); font: inherit; font-size: .9rem; font-weight: 700; box-shadow: 0 3px 12px rgba(0,0,0,.3);
+  }
+  .map-toggle:hover { background: color-mix(in srgb, var(--purple) 8%, #fff); }
+  .map-toggle:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .map-toggle svg { width: 20px; height: 20px; flex: none; }
+  /* Map hidden: the plan gets more room and the button waits at the top of the empty side */
+  body.map-off { grid-template-columns: minmax(380px, 720px) 1fr; }
+  body.map-off #map { display: none; }
+  body.map-off .map-toggle { position: static; margin: 16px; background: var(--purple); color: #fff; box-shadow: none; }
+  body.map-off .map-toggle:hover { background: color-mix(in srgb, var(--purple) 85%, #000); }
   /* Stop numbers on the map. The poster already names every stage, so the badge carries only the number(s). */
   .pin {
     color: #fff; border: 2px solid #fff; border-radius: 999px; min-width: 24px; height: 24px; box-sizing: border-box; padding: 0 6px;
@@ -234,13 +248,20 @@
 
   @media (max-width: 860px) {
     /* Phone: logo bar, day title + tabs, map, then the plan */
-    body { grid-template-columns: 1fr; grid-template-rows: none; height: auto; }
+    body, body.map-off { grid-template-columns: 1fr; grid-template-rows: none; height: auto; }
     aside { display: contents; }
     .brand-bar { order: 1; }
     header { order: 2; padding: 14px 16px 0; }
     #shared { order: 2; }                       /* a shared plan's banner sits above the map */
     #shared:not(:empty) { padding: 12px 16px; }
-    #map { order: 3; height: 40vh; }
+    .map-wrap { order: 3; }
+    #map { height: 40vh; }
+    /* Phones: a full-width bar right under the map, easy to hit with a thumb */
+    .map-toggle, body.map-off .map-toggle {
+      position: static; display: flex; width: 100%; margin: 0; min-height: 48px; border: none; border-radius: 0;
+      border-bottom: 1px solid var(--line); box-shadow: none; font-size: .95rem;
+    }
+    body.map-off .map-toggle { border-bottom: none; }
     .scroll { order: 4; overflow: visible; padding: 14px 16px 20px; }
   }
 </style>
@@ -282,7 +303,11 @@
     <nav class="day-nav" id="dayNav" data-i18n-aria="day_nav_aria" aria-label="Other days"></nav>
   </div>
 </aside>
-<div id="map"></div>
+<!-- The map, open by default, with a Hide map / Show map button (a full-width bar under it on phones) -->
+<div class="map-wrap" id="mapWrap">
+  <div id="map"></div>
+  <button type="button" class="map-toggle" id="mapToggle" aria-controls="map" aria-expanded="true"></button>
+</div>
 
 <dialog class="share" id="shareDlg" aria-labelledby="shareTitle">
   <button type="button" class="close" id="shareClose" data-i18n-aria="share_close" aria-label="Close">×</button>
@@ -534,8 +559,22 @@ FIL.ready(function () {
   // The festival's own illustrated map, upright (see site-overlay.js)
   var sm = SiteMap.create('map', {});
   var map = sm.map;
-  var mapLayer = L.layerGroup().addTo(map), legLines = [];
-  var LINE = '#542e91', LINE_HI = '#f26631';
+  var mapLayer = L.layerGroup().addTo(map), legLines = [], lastFit = null;
+  var LINE_HI = '#f26631';   // shopping detours (dashed); each walk is drawn in the colour of the stage it heads to
+
+  // Open by default; the patron can hide it (remembered on this device).
+  var ICON_HIDE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>';
+  var ICON_SHOW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>';
+  var mapToggle = document.getElementById('mapToggle');
+  function setMap(open, save) {
+    document.body.classList.toggle('map-off', !open);
+    mapToggle.setAttribute('aria-expanded', open);
+    mapToggle.innerHTML = (open ? ICON_HIDE : ICON_SHOW) + '<span>' + esc(T(open ? 'it_map_hide' : 'it_map_show')) + '</span>';
+    if (save) saveRaw('fil-map-open', open ? '1' : '0');
+    if (open) { map.invalidateSize(); if (lastFit) map.fitBounds(lastFit, { padding: [50, 50], maxZoom: 1 }); }
+  }
+  setMap(loadRaw('fil-map-open') !== '0', false);
+  mapToggle.addEventListener('click', function () { setMap(document.body.classList.contains('map-off'), true); });
 
   function drawMap(plan, chosen, keepView) {
     mapLayer.clearLayers(); legLines = [];
@@ -559,19 +598,20 @@ FIL.ready(function () {
     var all = [];
     plan.legs.forEach(function (leg, i) {
       if (!leg.route.path.length) { legLines.push(null); return; }
-      var line = sm.draw(leg.route.shape, mapLayer, { color: LINE, weight: 5, opacity: .85 });
+      var line = sm.draw(leg.route.shape, mapLayer, { color: stageColor(leg.to.p.stage), weight: 5, opacity: .95, casing: '#14123a' });
       line.on('click', function () { highlight(i); });
       legLines.push(line);
       all = all.concat(leg.route.path);
     });
     plan.stops.forEach(function (st) { all.push(sm.pt(st.p.stage)); });
-    if (all.length && !keepView) map.fitBounds(L.latLngBounds(all), { padding: [50, 50], maxZoom: 1 });
+    if (all.length) lastFit = L.latLngBounds(all);
+    if (all.length && !keepView) map.fitBounds(lastFit, { padding: [50, 50], maxZoom: 1 });
   }
 
   function highlight(i) {
     legLines.forEach(function (l, j) {
       if (!l) return;
-      l.setStyle(j === i ? { color: LINE_HI, weight: 7, opacity: 1 } : { color: LINE, weight: 5, opacity: i == null ? .85 : .35 });
+      l.setStyle(j === i ? { weight: 8, opacity: 1 } : { weight: 5, opacity: i == null ? .95 : .3 });   // keeps each walk's stage colour
       if (j === i) { l.bringToFront(); map.fitBounds(l.getBounds(), { padding: [70, 70], maxZoom: 1.5 }); }
     });
     document.querySelectorAll('.leg').forEach(function (el) { el.classList.toggle('active', +el.dataset.leg === i); });
@@ -604,7 +644,7 @@ FIL.ready(function () {
     if (leg.tight) what = T('it_plan_' + leg.mode, { time: time, act: esc(leg.to.p.act) });
     else if (!leg.route.path.length) what = esc(T('it_stay_at', { stage: stageName(leg.to.p.stage) }));
     else what = T('it_plan_go', { time: time, n: Math.round(leg.walk), stage: esc(stageName(leg.to.p.stage)) });
-    return '<div class="decided" data-leg="' + i + '">' + ICON_GO + '<span class="what">' + what + '</span>' +
+    return '<div class="decided" data-leg="' + i + '" style="--to:' + FIL.stageInk(leg.to.p.stage) + '">' + ICON_GO + '<span class="what">' + what + '</span>' +
       '<button type="button" class="fold-btn" data-fold="' + leg.key + '" aria-expanded="false">' + esc(T(leg.tight ? 'it_change' : 'it_details')) + '</button></div>';
   }
   function stopHTML(st, i, outLeg) {

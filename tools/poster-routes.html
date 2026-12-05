@@ -122,6 +122,7 @@
     <div class="row"><label><input type="checkbox" id="dim" checked> Dim icons and labels</label></div>
     <div class="row"><label><input type="checkbox" id="showAll" checked> Show all routes</label></div>
     <div class="row"><label><input type="checkbox" id="showNet"> Show walkable streets</label></div>
+    <div class="row"><label><input type="checkbox" id="showNames"> Show street names (routes leave a gap there)</label></div>
   </fieldset>
 
   <div class="row"><button id="save" class="primary" type="button" disabled>Save</button></div>
@@ -138,8 +139,15 @@
 //   Every street drawn on assets/sitemap.svg is walkable: the wide light-cyan festival streets and the
 //   thin dark-blue side streets. Side streets count as SIDE_COST times longer, so automatic routes keep
 //   to the festival streets unless a side street is clearly shorter. The streets are thinned to centre
-//   lines, routes are shortest paths along them, and then each route is pulled taut: as straight as the
-//   drawn street allows while keeping clear of its edges (centre lines jog at crossings; taut lines don't).
+//   lines and routes are shortest paths along them. The line patrons see runs down the middle of each
+//   street, straightened, turning where the two streets' centre lines cross. The walking distance is
+//   measured along the same path pulled taut (as straight as the drawn street allows, cutting corners the
+//   way people walk), so drawing the line down the middle doesn't make walks longer.
+//
+// Street names
+//   The street names printed on the map (the dark lettering on the streets) are found when the editor
+//   opens and saved as "labels" (each a box along its street). Where a route runs along a name, the app
+//   leaves a gap in the line so the name stays readable ("View: Show street names" marks them here).
 //
 // Places
 //   Stages (from locations.json) and shops: merch booths, Marché des Arts and Marché du Monde. Each has
@@ -178,7 +186,9 @@
 // edited again.
 var OC = window.OVERLAY_CONFIG, W = OC.width, H = OC.height, S = 2;
 var SIDE_STREETS = ['#1c68b8', '#1c67b7', '#1d69b9'], SIDE_COST = 1.6;
-var SIMPLIFY = 1.0, FT_PER_M = 3.28084;
+// Drawn lines: centre lines straightened to within SIMPLIFY poster points; a jog shorter than CORNER between
+// two turning stretches becomes one corner where the stretches' lines cross (if that corner is on the streets).
+var SIMPLIFY = 1.2, CORNER = 14, FT_PER_M = 3.28084;
 // Taut routes keep CLEAR poster points from the street's edge, or CLEAR_FRAC of the half-width where the
 // street is narrower than that (thin side streets), so the line stays well inside the drawn street.
 var CLEAR = 3, CLEAR_FRAC = 0.7;
@@ -201,11 +211,13 @@ var shops = [];                                // [{ id, kind }]
 var info = {}, alts = {}, altPts = {};       // info: key -> { reviewed, reviewedLen, reviewedAt, tip, tipPublic }; alts: key -> [{ id, label, days, from, to, tip, wps, endFollow }]
 var pins = {}, entHint = {}, manual = {};      // entHint: id -> [[x,y]…] placed by hand; manual: key -> { wps: [{p, follow}], endFollow }
 var entNodes = {}, entrances = {}, routes = {}, auto = {}, metres = {}, near = {};
+var walks = {}, altWalks = {};                 // the same lines pulled taut: what walking distances are measured along
+var labels = [];                               // street names on the map: [{ at, dir, half }] (findStreetNames)
 var mode = null, drawing = null, dirty = false;
 var mPerPt = 0.63, noLink = {};                // metres per poster point; routes with no street link
 var geo = null, osmStreets = null;             // the map's fit to real streets; OpenStreetMap street lines
 var checked = null, mark = null;               // findings of "Check all routes"; the finding circled on the map
-var over = null, graph = null;
+var over = null, graph = null, drawGraph = null;
 function asList(e) { return !e ? null : typeof e[0] === 'number' ? [e] : e; }
 function isShop(id) { return stageIds.indexOf(id) < 0; }
 function shopById(id) { return shops.filter(function (s) { return s.id === id; })[0]; }
@@ -270,6 +282,8 @@ Promise.all([
   });
 
   graph = buildGraph(svg);
+  drawGraph = buildGraph(svg, true);
+  labels = findStreetNames(svg);
   osmStreets = res[2];
   geo = saved.geo || (osmStreets ? fitGeo() : null);
   retrace();
@@ -277,16 +291,19 @@ Promise.all([
   // Lines traced by an older version of this editor: say so, and let Save keep the new ones.
   var savedAlt = {}; Object.keys(saved.alts || {}).forEach(function (k) { savedAlt[k] = saved.alts[k].map(function (a) { return a.points || null; }); });
   if (saved.routes && (JSON.stringify(saved.routes) !== JSON.stringify(routes) || JSON.stringify(savedAlt) !== JSON.stringify(altPts) ||
-                       JSON.stringify(saved.metres || {}) !== JSON.stringify(metres) || !saved.geo !== !geo)) {
+                       JSON.stringify(saved.metres || {}) !== JSON.stringify(metres) || !saved.geo !== !geo ||
+                       JSON.stringify(saved.labels || []) !== JSON.stringify(labels))) {
     setDirty(true);
-    $('status').textContent = 'This version of the editor re-traced the lines (smoother, same streets) and measures walking distances along them on the map fitted to real streets. Have a look, then Save to keep them.';
+    $('status').textContent = 'This version of the editor re-traced the lines (down the middle of the streets, same ways) and found the street names to keep clear. Have a look, then Save to keep them.';
   }
   window.EDITOR_READY = true;
 }).catch(function (err) { hint('Failed: ' + (err && err.stack || err)); });
 
 // ---------- street graph ----------
 // Paint the streets, thin them to centre lines, and keep only the centre-line pixels as graph nodes.
-function buildGraph(svg) {
+// Two graphs: graph (all streets thinned together) chooses each route's way and measures the walk;
+// drawGraph (apart = true) is what the line patrons see follows along that same way (see redraw).
+function buildGraph(svg, apart) {
   var cw = Math.round(W * S), ch = Math.round(H * S), N = cw * ch;
   function paint(filter) {
     var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
@@ -299,10 +316,61 @@ function buildGraph(svg) {
   }
   var mainPx = paint(function (f) { return SIDE_STREETS.indexOf(f) < 0; });
   var allPx = paint(function () { return true; });
-  var img = new Uint8Array(N), list = [];
-  for (var i = 0; i < N; i++) if (allPx[i * 4 + 3] > 127) { img[i] = 1; list.push(i); }
-  var dt = edgeDistance(img, cw, ch);          // before thinning changes img
-  // Zhang-Suen thinning
+  // apart: festival streets and side streets are thinned apart, so a wide side lane joining a festival street
+  // doesn't pull that street's centre line towards it; then the side streets are joined to the festival streets.
+  var img = new Uint8Array(N), mainImg = new Uint8Array(N), allList = [], mainList = [], sideList = [];
+  for (var i = 0; i < N; i++) {
+    if (allPx[i * 4 + 3] <= 127) continue;
+    img[i] = 1; allList.push(i);
+    if (mainPx[i * 4 + 3] > 127) { mainImg[i] = 1; mainList.push(i); } else sideList.push(i);
+  }
+  var dt = edgeDistance(img, cw, ch);          // distance to the edge of any street
+  var list;
+  if (apart) {
+    mainList = thin(mainImg.slice(), mainList, cw, ch);
+    var sideImg = new Uint8Array(N); sideList.forEach(function (p) { sideImg[p] = 1; });
+    sideList = thin(sideImg, sideList, cw, ch);
+    list = mainList.concat(sideList);
+  } else list = thin(img.slice(), allList, cw, ch);
+  var n = list.length, nodeOf = new Int32Array(N).fill(-1);
+  list.forEach(function (p, i) { nodeOf[p] = i; });
+  var xs = new Float32Array(n), ys = new Float32Array(n), cost = new Float32Array(n);
+  list.forEach(function (p, i) { var x = p % cw; xs[i] = x / S; ys[i] = (p - x) / cw / S; cost[i] = mainImg[p] ? 1 : SIDE_COST; });
+  var nb = [-cw - 1, -cw, -cw + 1, -1, 1, cw - 1, cw, cw + 1], step = [1.4142, 1, 1.4142, 1, 1, 1.4142, 1, 1.4142];
+  var adj = list.map(function (p, i) {
+    var out = [];
+    for (var k = 0; k < 8; k++) { var j = nodeOf[p + nb[k]]; if (j >= 0) out.push(j, step[k] * (cost[i] + cost[j]) / 2); }
+    return out;
+  });
+  // Joins: a side-street centre-line pixel within NEAR canvas px of a festival street links straight to every
+  // festival-street centre-line pixel within JOIN canvas px, where that straight link stays on the drawn
+  // streets. A link costs JOIN_COST times its length, so a route follows the side street's centre line as far as
+  // it goes and takes the shortest link across: it turns in the middle of the crossing instead of cutting the corner.
+  if (!apart) return { n: n, xs: xs, ys: ys, cost: cost, adj: adj, dt: dt, cw: cw };
+  var NEAR = 16, JOIN = 36, JOIN_COST = 2.5, G = 8, cells = {};
+  mainList.forEach(function (p) { var x = p % cw, y = (p - x) / cw, key = (x / G | 0) + ',' + (y / G | 0); (cells[key] = cells[key] || []).push(p); });
+  function onStreets(x0, y0, x1, y1) {
+    var n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+    for (var s = 1; s < n; s++) if (!img[Math.round(y0 + (y1 - y0) * s / n) * cw + Math.round(x0 + (x1 - x0) * s / n)]) return false;
+    return true;
+  }
+  sideList.forEach(function (p) {
+    var x = p % cw, y = (p - x) / cw, near = false;
+    for (var dx = -NEAR; dx <= NEAR && !near; dx += 2) for (var dy = -NEAR; dy <= NEAR && !near; dy += 2) {
+      var xx = x + dx, yy = y + dy; near = xx >= 0 && yy >= 0 && xx < cw && yy < ch && !!mainImg[yy * cw + xx];
+    }
+    if (!near) return;
+    var i = nodeOf[p];
+    for (var gx = (x - JOIN) / G | 0; gx <= (x + JOIN) / G; gx++) for (var gy = (y - JOIN) / G | 0; gy <= (y + JOIN) / G; gy++) (cells[gx + ',' + gy] || []).forEach(function (q) {
+      var qx = q % cw, qy = (q - qx) / cw, d = Math.hypot(qx - x, qy - y), j = nodeOf[q];
+      if (d > JOIN || !onStreets(x, y, qx, qy)) return;
+      adj[i].push(j, d * JOIN_COST); adj[j].push(i, d * JOIN_COST);
+    });
+  });
+  return { n: n, xs: xs, ys: ys, cost: cost, adj: adj, dt: dt, cw: cw };
+}
+// Zhang-Suen thinning of the pixels in list (img: 1 = in the shape; changed in place). Returns what's left.
+function thin(img, list, cw, ch) {
   var changed = true, del = [];
   while (changed) {
     changed = false;
@@ -323,17 +391,7 @@ function buildGraph(svg) {
     }
     list = list.filter(function (p) { return img[p]; });
   }
-  var n = list.length, nodeOf = new Int32Array(N).fill(-1);
-  list.forEach(function (p, i) { nodeOf[p] = i; });
-  var xs = new Float32Array(n), ys = new Float32Array(n), cost = new Float32Array(n);
-  list.forEach(function (p, i) { var x = p % cw; xs[i] = x / S; ys[i] = (p - x) / cw / S; cost[i] = mainPx[p * 4 + 3] > 127 ? 1 : SIDE_COST; });
-  var nb = [-cw - 1, -cw, -cw + 1, -1, 1, cw - 1, cw, cw + 1], step = [1.4142, 1, 1.4142, 1, 1, 1.4142, 1, 1.4142];
-  var adj = list.map(function (p, i) {
-    var out = [];
-    for (var k = 0; k < 8; k++) { var j = nodeOf[p + nb[k]]; if (j >= 0) out.push(j, step[k] * (cost[i] + cost[j]) / 2); }
-    return out;
-  });
-  return { n: n, xs: xs, ys: ys, cost: cost, adj: adj, dt: dt, cw: cw };
+  return list;
 }
 // For each street pixel, how far it is to the street's edge (canvas px; 0 = not street). Two-pass chamfer.
 function edgeDistance(img, cw, ch) {
@@ -355,6 +413,63 @@ function edgeDistance(img, cw, ch) {
   }
   return dt;
 }
+// ---------- street names ----------
+// The names printed along the streets are lettering in the features layer, one or two paths per letter: dark
+// navy on the festival streets, light blue beside the thin side streets (NAME_INKS, with how far from a street
+// the letters may sit). Letters of one ink closer than NAME_GAP poster points make one name; icons with navy
+// parts (toilets, the flower at crossings) are about as tall as they are long, so only longer shapes count.
+// Each name is saved as a box along its street: at = centre, dir = unit vector along the lettering,
+// half = [half-length, half-height]. The app leaves a gap in a route where it runs along one of these.
+var NAME_INKS = { '#162061': 0, '#a9daef': 8 }, NAME_GAP = 7;
+function nearStreet(c, r) {                    // a drawn street within r poster points of c
+  if (dtAt(c[0], c[1]) > 0) return true;
+  for (var dx = -r; dx <= r; dx += 2) for (var dy = -r; dy <= r; dy += 2) if (dtAt(c[0] + dx, c[1] + dy) > 0) return true;
+  return false;
+}
+function findStreetNames(svg) {
+  var glyphs = [];
+  svg.querySelectorAll('#layer-features path').forEach(function (p) {
+    var ink = (p.getAttribute('fill') || '').toLowerCase();
+    if (!(ink in NAME_INKS)) return;
+    var b = p.getBBox(), c = [b.x + b.width / 2, b.y + b.height / 2];
+    if (b.width <= 12 && b.height <= 12 && nearStreet(c, NAME_INKS[ink])) glyphs.push({ b: b, c: c, ink: ink });
+  });
+  var up = glyphs.map(function (_, i) { return i; });
+  function root(i) { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }
+  glyphs.forEach(function (g, i) {
+    for (var j = i + 1; j < glyphs.length; j++) if (g.ink === glyphs[j].ink && dist(g.c, glyphs[j].c) < NAME_GAP) up[root(i)] = root(j);
+  });
+  var groups = {};
+  glyphs.forEach(function (g, i) { (groups[root(i)] = groups[root(i)] || []).push(g); });
+  var out = [];
+  Object.keys(groups).forEach(function (r) {
+    var gs = groups[r]; if (gs.length < 3) return;
+    var mx = 0, my = 0, sxx = 0, sxy = 0, syy = 0;
+    gs.forEach(function (g) { mx += g.c[0] / gs.length; my += g.c[1] / gs.length; });
+    gs.forEach(function (g) { var dx = g.c[0] - mx, dy = g.c[1] - my; sxx += dx * dx; sxy += dx * dy; syy += dy * dy; });
+    var ang = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(ang), uy = Math.sin(ang);
+    if (ux < 0 || (ux === 0 && uy < 0)) { ux = -ux; uy = -uy; }
+    var lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+    gs.forEach(function (g) {
+      [[g.b.x, g.b.y], [g.b.x + g.b.width, g.b.y], [g.b.x, g.b.y + g.b.height], [g.b.x + g.b.width, g.b.y + g.b.height]].forEach(function (q) {
+        var dx = q[0] - mx, dy = q[1] - my, s = dx * ux + dy * uy, t = -dx * uy + dy * ux;
+        lo = [Math.min(lo[0], s), Math.min(lo[1], t)]; hi = [Math.max(hi[0], s), Math.max(hi[1], t)];
+      });
+    });
+    if (hi[0] - lo[0] < 12 || hi[0] - lo[0] < 1.8 * (hi[1] - lo[1])) return;   // too short to be a name: an icon
+    var ms = (lo[0] + hi[0]) / 2, mt = (lo[1] + hi[1]) / 2, r1 = function (v) { return Math.round(v * 10) / 10; };
+    out.push({ at: [r1(mx + ms * ux - mt * uy), r1(my + ms * uy + mt * ux)], dir: [Math.round(ux * 1000) / 1000, Math.round(uy * 1000) / 1000],
+               half: [r1((hi[0] - lo[0]) / 2), r1((hi[1] - lo[1]) / 2)] });
+  });
+  return out.sort(function (a, b) { return a.at[1] - b.at[1] || a.at[0] - b.at[0]; });
+}
+function nameBox(l) {                          // a street name's box as four corners
+  var u = l.dir, n = [-u[1], u[0]], h = l.half;
+  return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(function (s) {
+    return [l.at[0] + s[0] * h[0] * u[0] + s[1] * h[1] * n[0], l.at[1] + s[0] * h[0] * u[1] + s[1] * h[1] * n[1]];
+  });
+}
+
 function nodePt(i) { return [Math.round(graph.xs[i] * 10) / 10, Math.round(graph.ys[i] * 10) / 10]; }
 function nearestNode(pt, mainOnly) {
   var best = -1, bd = Infinity;
@@ -429,6 +544,74 @@ function taut(pts) {
   }
   return out;
 }
+// The line patrons see: the centre line, straightened (to within SIMPLIFY), with each jog shorter than CORNER
+// between two stretches that turn replaced by one corner where the stretches' lines cross, so a turn sits in
+// the middle of the crossing instead of stepping across it.
+function centre(pts) {
+  if (!pts || pts.length < 3) return pts;
+  var p = simplify(pts, SIMPLIFY);
+  function cross(a, b, c, d) {                 // where line a-b meets line c-d (null if parallel)
+    var rx = b[0] - a[0], ry = b[1] - a[1], sx = d[0] - c[0], sy = d[1] - c[1], den = rx * sy - ry * sx;
+    if (Math.abs(den) < 1e-9) return null;
+    var t = ((c[0] - a[0]) * sy - (c[1] - a[1]) * sx) / den;
+    return [a[0] + t * rx, a[1] + t * ry];
+  }
+  function turn(a, b, c) {                     // degrees the path turns at b
+    var ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
+    return Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)) * 180 / Math.PI;
+  }
+  for (var i = 1; i + 2 < p.length; i++) {
+    var a = p[i - 1], b = p[i], c = p[i + 1], d = p[i + 2];
+    if (Math.hypot(c[0] - b[0], c[1] - b[1]) >= CORNER || turn(a, b, c) + turn(b, c, d) < 10) continue;
+    var x = cross(a, b, c, d);
+    if (!x || Math.hypot(x[0] - (b[0] + c[0]) / 2, x[1] - (b[1] + c[1]) / 2) > CORNER) continue;
+    if (!clearLine(a, x, 1) || !clearLine(x, d, 1)) continue;   // the corner would leave the drawn streets
+    p.splice(i, 2, [Math.round(x[0] * 10) / 10, Math.round(x[1] * 10) / 10]);
+    i = Math.max(0, i - 2);                    // the new corner may make a jog with the one before
+  }
+  return p;
+}
+// The way a route takes (a chain of graph's centre-line points), along drawGraph's centre lines instead: the
+// shortest path on drawGraph that keeps within CORRIDOR poster points of the chain, so it is the same way,
+// down the middle of each street. Falls back to the chain if there is no such path.
+var CORRIDOR = 9, corridor = null, corridorGen = 0;
+function redraw(chain) {
+  if (!chain || chain.length < 2) return chain;
+  var g = drawGraph, cw = g.cw, ch = g.dt.length / cw, R = CORRIDOR * S, gen = ++corridorGen;
+  if (!corridor) corridor = new Int32Array(g.dt.length);
+  function stamp(p) {
+    var x0 = Math.round(p[0] * S), y0 = Math.round(p[1] * S);
+    for (var y = Math.max(0, y0 - R); y <= Math.min(ch - 1, y0 + R); y++)
+      for (var x = Math.max(0, x0 - R); x <= Math.min(cw - 1, x0 + R); x++)
+        if ((x - x0) * (x - x0) + (y - y0) * (y - y0) <= R * R) corridor[y * cw + x] = gen;
+  }
+  for (var c = 0; c < chain.length; c += 3) stamp(chain[c]);
+  stamp(chain[chain.length - 1]);
+  function inside(i) { return corridor[Math.round(g.ys[i] * S) * cw + Math.round(g.xs[i] * S)] === gen; }
+  function nearest(pt) {
+    var best = -1, bd = Infinity;
+    for (var i = 0; i < g.n; i++) { var d = (g.xs[i] - pt[0]) * (g.xs[i] - pt[0]) + (g.ys[i] - pt[1]) * (g.ys[i] - pt[1]); if (d < bd && inside(i)) { bd = d; best = i; } }
+    return best;
+  }
+  var src = nearest(chain[0]), dst = nearest(chain[chain.length - 1]);
+  if (src < 0 || dst < 0) return chain;
+  var dist = new Float64Array(g.n).fill(Infinity), prev = new Int32Array(g.n).fill(-1), heap = [[0, src]];
+  dist[src] = 0;
+  function push(e) { heap.push(e); var i = heap.length - 1; while (i > 0) { var pi = (i - 1) >> 1; if (heap[pi][0] <= heap[i][0]) break; var t = heap[pi]; heap[pi] = heap[i]; heap[i] = t; i = pi; } }
+  function pop() { var top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; var i = 0; for (;;) { var l = 2 * i + 1, r = l + 1, m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; var t = heap[m]; heap[m] = heap[i]; heap[i] = t; i = m; } } return top; }
+  while (heap.length) {
+    var e = pop(), u = e[1];
+    if (e[0] > dist[u]) continue;
+    if (u === dst) break;
+    var a = g.adj[u];
+    for (var k = 0; k < a.length; k += 2) { var v = a[k], nd = e[0] + a[k + 1]; if (nd < dist[v] && inside(v)) { dist[v] = nd; prev[v] = u; push([nd, v]); } }
+  }
+  if (!isFinite(dist[dst])) return chain;
+  var out = [];
+  for (var cur = dst; cur !== -1; cur = prev[cur]) out.push([Math.round(g.xs[cur] * 10) / 10, Math.round(g.ys[cur] * 10) / 10]);
+  return out.reverse();
+}
+function drawn(chain) { return centre(redraw(chain)); }   // the line patrons see for a stretch along the streets
 function plen(pts) { var L = 0; for (var i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; }
 function nearestOf(list, pt) {
   return list.reduce(function (best, e) { return Math.hypot(e[0] - pt[0], e[1] - pt[1]) < Math.hypot(best[0] - pt[0], best[1] - pt[1]) ? e : best; });
@@ -514,11 +697,11 @@ $('refit').onclick = function () {
   confirmClick($('refit'), 'Click again to fit (changes every walking distance)', function () { geo = fitGeo(); setDirty(true); retrace(); });
 };
 function fullPts(k, line) { var ab = k.split('|'); return [pins[ab[0]]].concat(line, [pins[ab[1]]]); }
-function altMetres(k, p) {                     // walking distance of an alternate's line
+function altMetres(k, p) {                     // walking distance of an alternate's walk (altWalks)
   if (!p) return null;
   if (geo) return Math.round(geoLen(fullPts(k, p)));
   var base = realMetres(k) || metres[k];
-  return base ? Math.round(base * plen(fullPts(k, p)) / plen(fullPts(k, routes[k]))) : null;
+  return base ? Math.round(base * plen(fullPts(k, p)) / plen(fullPts(k, walks[k]))) : null;
 }
 function ftOf(m) { return Math.round(m * FT_PER_M / 10) * 10; }
 
@@ -545,35 +728,41 @@ function retrace() {
     stageIds.forEach(function (st) { var b = best(st, s.id); if (b && b.d < bd) { bd = b.d; bestStage = st; } });
     near[s.id] = bestStage;
   });
-  auto = {}; routes = {};
+  // routes: the lines patrons see (down the middle of the streets); walks: the same ways pulled taut.
+  auto = {}; routes = {}; walks = {};
   routeKeys().forEach(function (k) {
     var ab = k.split('|'), b = best(ab[0], ab[1]);
     var p = b && isFinite(b.d) ? chainTo(tree(b.ea), b.ea, b.eb) : null;
-    auto[k] = p ? taut(p) : [entrances[ab[0]][0], entrances[ab[1]][0]];
+    var straight = [entrances[ab[0]][0], entrances[ab[1]][0]];
+    auto[k] = p ? drawn(p) : straight;
     if (p) delete noLink[k]; else noLink[k] = true;
     routes[k] = manual[k] ? buildManual(k, manual[k].wps, manual[k].endFollow) : auto[k];
+    walks[k] = manual[k] ? buildManual(k, manual[k].wps, manual[k].endFollow, taut) : p ? taut(p) : straight;
   });
-  // Walking distances: each line with the dotted hops from the pins, measured on the map fitted to real
+  // Walking distances: each walk with the dotted hops from the pins, measured on the map fitted to real
   // streets. Without a fit, shops get map length x the median ratio of street-router distance to map length.
   metres = {};
   if (geo) {
     mPerPt = geoScale();
-    routeKeys().forEach(function (k) { metres[k] = Math.round(geoLen(fullPts(k, routes[k]))); });
+    routeKeys().forEach(function (k) { metres[k] = Math.round(geoLen(fullPts(k, walks[k]))); });
   } else {
-    var ratios = stageKeys().filter(function (k) { return realMetres(k); }).map(function (k) { return realMetres(k) / plen(fullPts(k, routes[k])); }).sort(function (a, b) { return a - b; });
+    var ratios = stageKeys().filter(function (k) { return realMetres(k); }).map(function (k) { return realMetres(k) / plen(fullPts(k, walks[k])); }).sort(function (a, b) { return a - b; });
     mPerPt = ratios.length ? ratios[Math.floor(ratios.length / 2)] : 0.63;
-    routeKeys().forEach(function (k) { if (!realMetres(k)) metres[k] = Math.round(plen(fullPts(k, routes[k])) * mPerPt); });
+    routeKeys().forEach(function (k) { if (!realMetres(k)) metres[k] = Math.round(plen(fullPts(k, walks[k])) * mPerPt); });
   }
-  altPts = {};
+  altPts = {}; altWalks = {};
   Object.keys(alts).forEach(function (k) {
     if (!routes[k]) { delete alts[k]; return; }              // its shop was removed
     altPts[k] = alts[k].map(function (a) { return a.wps && a.wps.length ? buildManual(k, a.wps, a.endFollow) : null; });
+    altWalks[k] = alts[k].map(function (a) { return a.wps && a.wps.length ? buildManual(k, a.wps, a.endFollow, taut) : null; });
   });
   if (checked) runCheck();                     // keep the findings current while fixing them
   refreshSelects(); refreshInfo(); refreshGeoInfo(); render();
 }
-function buildManual(k, wps, endFollow) {
+function buildManual(k, wps, endFollow, pull) {
   // Starts at the entrance nearest the first click, ends at the other place's entrance nearest the last.
+  // pull: what to do with stretches that follow the streets (drawn: the line patrons see; taut: the walk).
+  pull = pull || drawn;
   var ab = k.split('|');
   var start = nearestOf(entrances[ab[0]], wps.length ? wps[0].p : entrances[ab[1]][0]);
   var end = nearestOf(entrances[ab[1]], wps.length ? wps[wps.length - 1].p : start);
@@ -581,8 +770,10 @@ function buildManual(k, wps, endFollow) {
   var out = [start], cur = start, run = null;
   function flush() {
     if (!run) return;
-    var t = taut(run), o = out[out.length - 1];
-    out = out.concat(t[0][0] === o[0] && t[0][1] === o[1] ? t.slice(1) : t);
+    var t = pull(run), o = out[out.length - 1];
+    if (pull === drawn && dist(t[0], o) < 3) { out[out.length - 1] = t[0]; t = t.slice(1); }   // start on the centre line
+    else if (t[0][0] === o[0] && t[0][1] === o[1]) t = t.slice(1);
+    out = out.concat(t);
     run = null;
   }
   wps.concat([{ p: end, follow: endFollow }]).forEach(function (w) {
@@ -622,7 +813,7 @@ function refreshInfo() {
   $('revert').disabled = !manual[k];
   $('snap').disabled = !manual[k] || !hasStraight(manual[k]);
   $('routeInfo').innerHTML = (manual[k] ? '<span class="tag manual">drawn by hand</span>' : '<span class="tag auto">automatic</span>') +
-    '\n' + (geo ? 'Walking distance ' + ftOf(metres[k]) + ' ft, measured along this line and the dotted hops (used for walking times).' +
+    '\n' + (geo ? 'Walking distance ' + ftOf(metres[k]) + ' ft, measured along this line (corners cut the way people walk) and the dotted hops (used for walking times).' +
                    (real ? '\nStreet router, for comparison: ' + ftOf(real) + ' ft.' : '')
            : real ? 'Street router distance ' + ftOf(real) + ' ft (used for walking times).'
                   : 'Estimated ' + ftOf(metres[k]) + ' ft from the map.') +
@@ -641,8 +832,8 @@ var DAYS = ['wed', 'thu', 'fri', 'sat', 'sun'], DAY_NAME = { wed: 'Wed', thu: 'T
 var editingAlt = null;                        // index of the alternate in the form, or 'new'
 function stageKeys() { return routeKeys().filter(function (k) { return !isShop(k.split('|')[1]); }); }
 function changedSinceReview(k) {
-  var i = info[k]; if (!i || !i.reviewed || !i.reviewedLen || !routes[k]) return false;
-  return Math.abs(plen(routes[k]) - i.reviewedLen) / i.reviewedLen > 0.1;
+  var i = info[k]; if (!i || !i.reviewed || !i.reviewedLen || !walks[k]) return false;
+  return Math.abs(plen(walks[k]) - i.reviewedLen) / i.reviewedLen > 0.1;   // the walk: reviews before 2026-12 measured it
 }
 function routePrefix(k) {
   var i = info[k] || {};
@@ -661,7 +852,7 @@ function renderAltList() {
       (hasStraight(a) ? '<button type="button" data-alt-snap="' + i + '" title="Run the line along the streets between your clicks">Snap to streets</button>' : '') +
       '<button type="button" data-alt-del="' + i + '">Delete</button>';
     row.querySelector('b').textContent = a.label || 'Alternate';
-    var am = altMetres(k, altPts[k] && altPts[k][i]);
+    var am = altMetres(k, altWalks[k] && altWalks[k][i]);
     row.querySelector('span').textContent = whenText(a) + (a.wps && a.wps.length ? (am ? ' · ' + ftOf(am) + ' ft' : '') : ' · not drawn yet');
     box.appendChild(row);
   });
@@ -717,7 +908,7 @@ $('altList').addEventListener('click', function (e) {
 $('reviewed').onchange = function () {
   var k = $('routeSel').value, i = info[k] = info[k] || {};
   i.reviewed = $('reviewed').checked;
-  if (i.reviewed) { i.reviewedLen = Math.round(plen(routes[k]) * 10) / 10; i.reviewedAt = new Date().toISOString().slice(0, 10); }
+  if (i.reviewed) { i.reviewedLen = Math.round(plen(walks[k]) * 10) / 10; i.reviewedAt = new Date().toISOString().slice(0, 10); }
   else { delete i.reviewedLen; delete i.reviewedAt; }
   setDirty(true); refreshSelects(); refreshInfo();
 };
@@ -733,6 +924,9 @@ function render() {
     var g = el('g', { opacity: .9 });
     for (var i = 0; i < graph.n; i += 2) el('rect', { x: graph.xs[i], y: graph.ys[i], width: .8, height: .8, fill: graph.cost[i] > 1 ? '#7cf' : '#ff0' }, g);
   }
+  if ($('showNames').checked) labels.forEach(function (l) {
+    el('polygon', { points: pts2(nameBox(l)), fill: 'rgba(255,210,63,.25)', stroke: '#ffd23f', 'stroke-width': 1, 'stroke-dasharray': '3 2' });
+  });
   var sel = $('routeSel').value, pl = $('placeSel').value;
   if ($('showAll').checked) Object.keys(routes).forEach(function (k) {
     if (k === sel) return;
@@ -934,15 +1128,15 @@ function runCheck() {
   keys.forEach(function (k) {
     var ab = k.split('|'), r = routes[k], base = { k: k };
     if (noLink[k] && !manual[k]) out.push({ k: k, at: r[0], text: 'No street connection found, so it is drawn as a straight line. Draw it by hand.' });
-    else lineIssues(r, out, base);
-    var rc = routerCheck(k, r);
+    else lineIssues(walks[k], out, base);       // the walk: bumps and detours show there, not in the corners drawn square
+    var rc = routerCheck(k, walks[k]);
     if (rc === 'stale') stale.push(k); else if (rc) out.push({ k: k, type: 'router', sig: rc.sig, at: r[Math.floor(r.length / 2)], text: rc.text });
     if (changedSinceReview(k)) out.push({ k: k, at: r[Math.floor(r.length / 2)], text: 'Changed by more than 10% since you reviewed it. Look again and tick Reviewed.' });
     (alts[k] || []).forEach(function (a, i) {
       nAlts++;
       var p = altPts[k] && altPts[k][i], ab2 = { k: k, alt: a.label || 'Alternate', altI: i };
       if (!p) out.push(Object.assign({ at: r[0], text: 'Not drawn yet.' }, ab2));
-      else lineIssues(p, out, ab2);
+      else lineIssues(altWalks[k][i], out, ab2);
     });
   });
   if (stale.length) out.push({ title: 'Street-router check', at: null, text: 'Out of date for ' + stale.length + ' route' + (stale.length > 1 ? 's' : '') +
@@ -998,6 +1192,7 @@ function scrollToPt(p) {                       // bring a poster point into view
 $('follow').onchange = function () { if (drawing) render(); };
 $('showAll').onchange = render;
 $('showNet').onchange = render;
+$('showNames').onchange = render;
 $('dim').onchange = function () { $('stage').classList.toggle('dim', $('dim').checked); };
 $('zoom').onchange = function () { $('stage').style.width = (parseFloat($('zoom').value) * 100) + '%'; };
 document.addEventListener('keydown', function (e) {
@@ -1011,11 +1206,13 @@ function save() {
     built: new Date().toISOString().slice(0, 16).replace('T', ' '), width: W, height: H,
     note: 'Made with tools/poster-routes.html. Points are poster points [x, y] on the ' + W + ' x ' + H + ' page. ' +
           'entrances: id -> list of street points. Routes run between the entrances they use; the app draws a dotted ' +
-          'hop from each pin to the route ends. metres: walking distance of each route including those hops, measured ' +
-          'on the map fitted to real streets (geo: poster point -> metres east/north of geo.origin).',
+          'hop from each pin to the route ends. Routes run down the middle of the streets. metres: walking distance of each ' +
+          'route including those hops, measured along the same way with corners cut the way people walk, on the map fitted to ' +
+          'real streets (geo: poster point -> metres east/north of geo.origin). labels: street names printed on the map ' +
+          '(at = centre, dir = along the lettering, half = [half-length, half-height]); the app leaves a gap in a route there.',
     pins: pins,
     shops: shops.map(function (s) { return { id: s.id, kind: s.kind, near: near[s.id] }; }),
-    entrances: entrances, entranceSet: Object.keys(entHint), routes: routes, metres: metres, geo: geo, manual: manual,
+    entrances: entrances, entranceSet: Object.keys(entHint), routes: routes, metres: metres, geo: geo, manual: manual, labels: labels,
     info: (function () { var o = {}; Object.keys(info).forEach(function (k) { if (routes[k]) o[k] = info[k]; }); return o; })(),
     alts: (function () {
       // points: the drawn path; metres: its walking distance, measured the same way as the main route's
@@ -1024,7 +1221,7 @@ function save() {
         o[k] = alts[k].map(function (a, i) {
           var p = altPts[k] && altPts[k][i];
           return { id: a.id, label: a.label, days: a.days, from: a.from, to: a.to, tip: a.tip || '',
-                   points: p || null, metres: altMetres(k, p),
+                   points: p || null, metres: altMetres(k, altWalks[k] && altWalks[k][i]),
                    wps: a.wps || [], endFollow: a.endFollow !== false, ok: a.ok };
         });
       });

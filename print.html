@@ -78,7 +78,6 @@
   .sh-right { display: flex; align-items: center; gap: 7pt; text-align: right; flex: none; }
   .sh-brand { font: 17pt/1 var(--font-script); }
   .sh-kind { margin-top: 3pt; font: 700 8pt/1 var(--font-display); letter-spacing: .12em; text-transform: uppercase; }
-  .sh-swirl { width: .36in; height: .36in; filter: brightness(0); }
   .sh-extra { margin: 5pt 0 0; font-size: 8pt; line-height: 1.25; flex: none; }
 
   /* full schedule: stages across, time down the side, every 15 minutes a row */
@@ -253,8 +252,6 @@ FIL.ready(function () {
       .format(new Date(date + 'T12:00:00Z'));
     return s.charAt(0).toLocaleUpperCase(I18N.locale) + s.slice(1);
   }
-  // Where to change the plan: the festival web page when the planner is embedded there (embed.js)
-  var siteUrl = FIL.embed ? FIL.embed.page.replace(/^https?:\/\//, '') : location.host + location.pathname.replace(/[^\/]*$/, '');
   function num(n, digits) { return new Intl.NumberFormat(I18N.locale, { minimumFractionDigits: digits || 0, maximumFractionDigits: digits || 0 }).format(n); }
   // Feet for English (US festival), metres otherwise, as on My Day
   function feet(meters) { return num(Math.round(meters * 3.28084 / 10) * 10); }
@@ -263,16 +260,12 @@ FIL.ready(function () {
     return '<div class="sh-head"><div>' +
       '<div class="sh-fest">' + esc(T('pr_festival', { year: S.edition || date.slice(0, 4) })) + '</div>' +
       '<h2 class="sh-date">' + esc(title) + '</h2>' + (sub ? '<div class="sh-sub">' + esc(sub) + '</div>' : '') + '</div>' +
-      '<div class="sh-right"><div><div class="sh-brand">' + esc(I18N.product) + '</div><div class="sh-kind">' + esc(kind) + '</div></div>' +
-      '<img class="sh-swirl" src="assets/swirl.png" alt=""></div></div>';
+      '<div class="sh-right"><div><div class="sh-brand">' + esc(I18N.product) + '</div><div class="sh-kind">' + esc(kind) + '</div></div></div></div>';   // no logo: saves ink
   }
   function notes() {
     return '<div class="sh-notes"><h3>' + esc(T('pr_notes')) + '</h3>' + new Array(31).join('<i></i>') + '</div>';
   }
-  function foot(left) {
-    return '<div class="sh-foot"><span>' + left + '</span><span class="pg">' +
-      (S.updated ? esc(T('lu_updated', { when: FIL.stamp(S.updated) })) : '') + '</span></div>';
-  }
+  function foot(left) { return '<div class="sh-foot"><span>' + left + '</span><span class="pg"></span></div>'; }   // .pg: "Page 2 of 3" on long days
   function sheet(cls, inner) {
     var wrap = document.createElement('div');
     wrap.className = 'page-wrap';
@@ -328,7 +321,7 @@ FIL.ready(function () {
       });
       h += '</div>';
     }
-    h += notes() + foot(esc(T('pr_foot_full')) + ' ' + esc(T('pr_foot_change', { url: siteUrl })));
+    h += notes() + foot(esc(T('pr_foot_full')) + ' ' + esc(T('pr_foot_change')));
     return sheet('full', h);
   }
 
@@ -427,16 +420,9 @@ FIL.ready(function () {
     return T('it_walk_arrive', { n: Math.round(n), m: num(Math.round(meters / 10) * 10), ft: feet(meters), time: fmt(time) });
   }
   function stopHTML(st, i) {
-    var p = st.p, catchTxt;
-    if (!hasRoutes) catchTxt = '';
-    else if (st.watched <= 0) catchTxt = T('it_miss_all');
-    else if (st.watched >= st.length - 0.5) catchTxt = T('it_full', { dur: I18N.dur(st.length) });
-    else {
-      var bits = [];
-      if (st.watchFrom > p.s + 0.5) bits.push(T('it_miss_first', { dur: I18N.dur(st.watchFrom - p.s) }));
-      if (st.watchTo < p.e - 0.5) bits.push(T('it_miss_last', { dur: I18N.dur(p.e - st.watchTo) }));
-      catchTxt = T('it_catch', { a: I18N.dur(st.watched), b: I18N.dur(st.length), bits: bits.join(', ') });
-    }
+    // Kept short on paper: the leave-by times say it all, so no "Catch 29 min of 1h · miss the last 31 min";
+    // only a set that can't be seen at all is flagged.
+    var p = st.p, catchTxt = hasRoutes && st.watched <= 0 ? T('it_miss_all') : '';
     var be = i === 0 && hasRoutes ? T('it_be_at', { stage: esc(stageById[p.stage].name), time: '<b>' + esc(fmt(st.arrive)) + '</b>' }) : '';
     return '<div class="ag-stop"><span class="ag-num">' + (i + 1) + '</span><div class="ag-time">' + esc(fmtRange(p)) + '</div>' +
       '<div class="ag-stage">' + esc(stageById[p.stage].name) + '</div>' +
@@ -462,8 +448,7 @@ FIL.ready(function () {
     } else {
       h = '<b>' + esc(T('it_leave', { time: fmt(leg.leave) })) + '</b>' + esc(walkArrive(leg.walk, leg.route.meters, leg.arrive));
     }
-    if (leg.late > 0.5) h += '<span class="sub">' + esc(T('it_late', { dur: I18N.dur(leg.late), act: leg.to.p.act })) + '</span>';
-    else if (leg.free >= 5) h += '<span class="sub">' + esc(T(leg.same ? 'it_free_break' : 'it_free_go', { dur: I18N.dur(leg.free) }) +
+    if (leg.late <= 0.5 && leg.free >= 5) h += '<span class="sub">' + esc(T(leg.same ? 'it_free_break' : 'it_free_go', { dur: I18N.dur(leg.free) }) +
       (leg.free >= 20 ? T('it_free_food') : '')) + '</span>';
     return '<div class="ag-leg">' + h + '</div>';
   }
@@ -486,7 +471,7 @@ FIL.ready(function () {
   function mineSheets(date) {
     var plan = planFor(date), items = agendaItems(plan);
     var footLeft = (hasRoutes ? esc(T('pr_foot_walk', { buf: T('min', { n: buf }) })) + ' ' : '') +
-      esc(T('pr_foot_change', { url: siteUrl }));
+      esc(T('pr_foot_change'));
     function newSheet() {
       return sheet('mine', head(date, T('lu_my_day', { weekday: I18N.weekday(date) }), longDate(date), TN('sets', plan.stops.length)) +
         '<div class="ag-list"></div>' + notes() + foot(footLeft));

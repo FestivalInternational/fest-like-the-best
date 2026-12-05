@@ -19,7 +19,8 @@
 //   sm.tip(a, b)                the route's tip for patrons, or ''
 //   SiteMap.whenText(alt)       "Fri, Sat, Sun · 8 PM–close" in the current language
 //   sm.draw(shape, group, opts) draws a shape into a layer group; returns a FeatureGroup of the solid
-//                               lines (for highlighting / fitting)
+//                               lines (for highlighting / fitting). Zoomed in, the lines leave a gap where
+//                               they run along a street name printed on the map (poster-routes.json "labels").
 (function () {
   var style = document.createElement('style');
   style.textContent =
@@ -117,7 +118,54 @@
       return { lines: [line], hops: hops, all: [pt(a)].concat(line, [pt(b)]) };
     }
 
-    // opts: { color, weight, opacity, casing (bool), dash (for the whole line, e.g. merch) }
+    // ---------- street names stay readable ----------
+    // Routes run down the middle of the streets, where the poster prints the street names. Where a line runs
+    // along a name (PR.labels, found by the route editor) it stops before the name and starts again after it,
+    // once the map is zoomed in far enough to read the names (NAME_ZOOM screen px per poster point).
+    var NAMES = (PR.labels || []).filter(function (l) { return l.at && l.dir && l.half; });
+    var NAME_ZOOM = 0.9, ALONG = 0.85;            // ALONG: |cos| of the angle between line and name (about 30 degrees)
+    function nameGap(a, b, l, pad) {              // [t0, t1] of segment a-b (poster points) over name l, or null
+      var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), u = l.dir;
+      if (len < 1e-6 || Math.abs((dx * u[0] + dy * u[1]) / len) < ALONG) return null;   // crossing the street, not along it
+      function frame(p) { var x = p[0] - l.at[0], y = p[1] - l.at[1]; return [x * u[0] + y * u[1], -x * u[1] + y * u[0]]; }
+      var p = frame(a), q = frame(b), t0 = 0, t1 = 1, lim = [l.half[0] + pad, l.half[1] + pad];
+      for (var k = 0; k < 2; k++) {               // Liang-Barsky against the name's box, padded by half the line
+        var d = q[k] - p[k];
+        if (Math.abs(d) < 1e-9) { if (Math.abs(p[k]) > lim[k]) return null; continue; }
+        var ta = (-lim[k] - p[k]) / d, tb = (lim[k] - p[k]) / d;
+        t0 = Math.max(t0, Math.min(ta, tb)); t1 = Math.min(t1, Math.max(ta, tb));
+        if (t0 >= t1) return null;
+      }
+      return [t0, t1];
+    }
+    // A line (LatLngs) as the pieces left between the street names, for a line strokePx wide on screen.
+    function aroundNames(line, strokePx) {
+      var scale = map.getZoomScale(map.getZoom(), 0);   // screen px per poster point
+      if (!NAMES.length || scale < NAME_ZOOM || line.length < 2) return [line];
+      var pad = (strokePx / 2 + 2) / scale, pts = line.map(function (q) { return [q.lng, -q.lat]; });
+      var out = [], cur = [pts[0]];
+      function at(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+      for (var i = 1; i < pts.length; i++) {
+        var a = pts[i - 1], b = pts[i];
+        var gaps = [];                            // the stretches of a-b over names, merged where they overlap
+        NAMES.map(function (l) { return nameGap(a, b, l, pad); }).filter(Boolean).sort(function (x, y) { return x[0] - y[0]; })
+          .forEach(function (g) { var last = gaps[gaps.length - 1]; if (last && g[0] <= last[1]) last[1] = Math.max(last[1], g[1]); else gaps.push(g.slice()); });
+        gaps.forEach(function (g) {
+          if (cur.length) { cur.push(at(a, b, g[0])); out.push(cur); }
+          cur = g[1] < 1 ? [at(a, b, g[1])] : [];
+        });
+        if (cur.length) cur.push(b); else if (i < pts.length - 1) cur = [b];
+      }
+      if (cur.length) out.push(cur);
+      // Drop specks shorter than the line is wide (left between two names, or at a name's very end).
+      out = out.filter(function (piece) {
+        var L = 0; for (var j = 1; j < piece.length; j++) L += Math.hypot(piece[j][0] - piece[j - 1][0], piece[j][1] - piece[j - 1][1]);
+        return L * scale > strokePx;
+      });
+      return out.length ? out.map(function (piece) { return piece.map(ll); }) : [line];   // all name: keep it whole
+    }
+
+    // opts: { color, weight, opacity, casing (false = none, or an outline colour; default white), dash (for the whole line, e.g. merch) }
     function draw(s, group, opts) {
       opts = opts || {};
       var solid = L.featureGroup();
@@ -125,9 +173,18 @@
         L.polyline(h, { color: '#fff', weight: 2.5, opacity: 0.95, dashArray: '2 6', lineCap: 'round', interactive: false }).addTo(group);
       });
       s.lines.forEach(function (line) {
-        if (opts.casing !== false) L.polyline(line, { color: '#fff', weight: (opts.weight || 5) + 4, opacity: 0.9, interactive: false }).addTo(group);
-        L.polyline(line, { color: opts.color || '#542e91', weight: opts.weight || 5, opacity: opts.opacity || 0.95,
-                           dashArray: opts.dash || null, lineJoin: 'round' }).addTo(solid);
+        var casing = opts.casing === false ? null :
+          L.polyline([line], { color: typeof opts.casing === 'string' ? opts.casing : '#fff', weight: (opts.weight || 5) + 4, opacity: 0.9, interactive: false }).addTo(group);
+        var main = L.polyline([line], { color: opts.color || '#542e91', weight: opts.weight || 5, opacity: opts.opacity || 0.95,
+                                        dashArray: opts.dash || null, lineJoin: 'round' });
+        // Re-cut around the street names at every zoom (the gap grows with the line's width on the map).
+        function cut() {
+          var parts = aroundNames(line, (main.options.weight || 5) + (casing ? 4 : 0));
+          main.setLatLngs(parts); if (casing) casing.setLatLngs(parts);
+        }
+        main.on('add', function () { map.on('zoomend', cut); cut(); });
+        main.on('remove', function () { map.off('zoomend', cut); });
+        main.addTo(solid);
       });
       solid.addTo(group);
       return solid;
