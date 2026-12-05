@@ -195,7 +195,9 @@
     display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; letter-spacing: .04em;
     background: var(--stage-ink); color: #fff; font-family: var(--font-display); font-size: .95rem;
   }
-  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
+  /* One column on every screen: a schedule reads top to bottom (the grid is the side-by-side view) */
+  .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  #view:has(.cards) { max-width: 720px; }
   .card {
     position: relative;
     background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--stage); border-radius: 10px;
