@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map images builder · Fest like the Best</title>
+<link rel="icon" href="../assets/swirl.png">
+<style>
+  body { margin: 24px; font: 15px/1.5 system-ui, sans-serif; color: #1c1b22; background: #f6f5f9; }
+  h1 { margin: 0 0 8px; color: #542e91; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 14px 0; }
+  button { padding: 8px 16px; border: none; border-radius: 8px; background: #f26631; color: #fff; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  pre { background: #fff; border: 1px solid #e4e2ea; border-radius: 8px; padding: 12px; overflow: auto; }
+  .preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-top: 16px; }
+  .card { background: #fff; border: 1px solid #e4e2ea; border-radius: 10px; padding: 12px; }
+  .card h2 { margin: 0 0 8px; font-size: 1rem; color: #542e91; }
+  .stage { position: relative; background: #162061; border-radius: 6px; overflow: hidden; }
+  .stage img, .stage svg { display: block; width: 100%; height: auto; }
+  .stage svg.over { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<h1>Map Images Builder</h1>
+<p>Renders <code>assets/sitemap.svg</code> (legend, logo, and filterable map icons hidden) to a crisp WebP
+(<code>assets/map/base.webp</code>, ~1800 px wide) and extracts <code>g.icon[data-kind]</code> into
+<code>assets/map/icons.svg</code> so patrons get a lightweight map while keeping icons filterable by type.
+Open with <code>?save=1</code> via <code>python serve.py</code> to save automatically.</p>
+
+<div class="bar">
+  <button id="saveBtn" type="button" disabled>Save to assets/map/</button>
+  <span id="status">Loading assets/sitemap.svg…</span>
+</div>
+<pre id="log"></pre>
+<div class="preview" id="preview"></div>
+
+<script>
+(async function () {
+  var TARGET_W = 1800;
+  var QUALITY = 0.82;
+  var MAX_BYTES = 210 * 1024;
+  var statusEl = document.getElementById('status');
+  var logEl = document.getElementById('log');
+  var saveBtn = document.getElementById('saveBtn');
+  var previewEl = document.getElementById('preview');
+  var autoSave = /[?&]save=1\b/.test(location.search);
+
+  function log(line) { logEl.textContent += line + '\n'; }
+
+  async function saveAsset(rel, body, contentType) {
+    var resp = await fetch('/__save/' + rel, {
+      method: 'POST',
+      headers: { 'X-FLTB-Save': '1', 'Content-Type': contentType },
+      body: body
+    });
+    if (!resp.ok) throw new Error('Save failed for ' + rel + ': ' + resp.status + ' ' + await resp.text());
+    return await resp.text();
+  }
+
+  function canvasToBlob(canvas, type, quality) {
+    return new Promise(function (resolve) { canvas.toBlob(resolve, type, quality); });
+  }
+
+  try {
+    var res = await fetch('../assets/sitemap.svg', { cache: 'no-cache' });
+    if (!res.ok) throw new Error('Could not fetch assets/sitemap.svg (' + res.status + ')');
+    var svgText = await res.text();
+    log('Loaded assets/sitemap.svg: ' + Math.round(svgText.length / 1024) + ' KB raw');
+
+    var parser = new DOMParser();
+    var doc = parser.parseFromString(svgText, 'image/svg+xml');
+    var root = doc.documentElement;
+    if (!root || root.nodeName.toLowerCase() !== 'svg') throw new Error('Invalid SVG');
+
+    var vb = (root.getAttribute('viewBox') || '0 0 774 603').trim().split(/\s+/).map(Number);
+    var W = vb[2] || 774, H = vb[3] || 603;
+    var outW = TARGET_W;
+    var outH = Math.round(outW * H / W);
+
+    // 1. Extract g.icon[data-kind] into a standalone SVG layer on the exact same 774x603 viewBox
+    var iconsNS = 'http://www.w3.org/2000/svg';
+    var iconsSvg = document.implementation.createDocument(iconsNS, 'svg', null);
+    var iconsRoot = iconsSvg.documentElement;
+    iconsRoot.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    iconsRoot.setAttribute('width', String(W));
+    iconsRoot.setAttribute('height', String(H));
+    var iconsGroup = iconsSvg.createElementNS(iconsNS, 'g');
+    iconsGroup.setAttribute('id', 'layer-icons');
+    iconsRoot.appendChild(iconsGroup);
+
+    var iconNodes = Array.prototype.slice.call(root.querySelectorAll('g.icon[data-kind]'));
+    iconNodes.forEach(function (g) {
+      iconsGroup.appendChild(iconsSvg.importNode(g, true));
+      g.setAttribute('display', 'none'); // exclude from base WebP so icons stay toggleable on top
+    });
+
+    // Hide legend and logo on the patron base map (matches DEFAULT_LAYERS in site-overlay.js)
+    ['layer-legend', 'layer-logo'].forEach(function (id) {
+      var el = root.querySelector('#' + id);
+      if (el) el.setAttribute('display', 'none');
+    });
+
+    var serializer = new XMLSerializer();
+    var iconsText = '<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(iconsRoot);
+    var baseSvgText = serializer.serializeToString(root);
+
+    // 2. Rasterize the base SVG to an 1800px-wide WebP
+    var svgBlob = new Blob([baseSvgText], { type: 'image/svg+xml;charset=utf-8' });
+    var svgUrl = URL.createObjectURL(svgBlob);
+    var img = new Image();
+    img.width = outW;
+    img.height = outH;
+    await new Promise(function (resolve, reject) {
+      img.onload = resolve;
+      img.onerror = function () { reject(new Error('Failed to render base SVG to image')); };
+      img.src = svgUrl;
+    });
+
+    var canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#162061';
+    ctx.fillRect(0, 0, outW, outH);
+    ctx.drawImage(img, 0, 0, outW, outH);
+    URL.revokeObjectURL(svgUrl);
+
+    var webpBlob = null, chosenQ = QUALITY;
+    for (var q of [QUALITY, 0.78, 0.74, 0.70]) {
+      chosenQ = q;
+      webpBlob = await canvasToBlob(canvas, 'image/webp', q);
+      if (webpBlob && webpBlob.size <= MAX_BYTES) break;
+    }
+    if (!webpBlob) throw new Error('Browser could not encode image/webp');
+
+    var info = {
+      built: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      width: W,
+      height: H,
+      pixelWidth: outW,
+      pixelHeight: outH,
+      quality: chosenQ,
+      base: 'assets/map/base.webp',
+      baseBytes: webpBlob.size,
+      icons: 'assets/map/icons.svg',
+      iconsBytes: new Blob([iconsText]).size,
+      iconCount: iconNodes.length
+    };
+
+    log('Rendered base.webp: ' + outW + 'x' + outH + ' @ q=' + chosenQ + ' -> ' + Math.round(webpBlob.size / 1024) + ' KB');
+    log('Extracted icons.svg: ' + iconNodes.length + ' icons -> ' + Math.round(info.iconsBytes / 1024) + ' KB raw');
+
+    // Preview both base-only and base + icons composite
+    var webpUrl = URL.createObjectURL(webpBlob);
+    previewEl.innerHTML =
+      '<div class="card"><h2>Base WebP (' + Math.round(webpBlob.size / 1024) + ' KB)</h2><div class="stage"><img src="' + webpUrl + '" alt="Base map"></div></div>' +
+      '<div class="card"><h2>Composite (WebP + ' + iconNodes.length + ' vector icons)</h2><div class="stage" id="comp"><img src="' + webpUrl + '" alt="Composite map"></div></div>';
+    var overEl = document.importNode(iconsRoot, true);
+    overEl.classList.add('over');
+    document.getElementById('comp').appendChild(overEl);
+
+    async function doSave() {
+      saveBtn.disabled = true;
+      statusEl.textContent = 'Saving…';
+      log(await saveAsset('map/base.webp', webpBlob, 'image/webp'));
+      log(await saveAsset('map/icons.svg', iconsText, 'image/svg+xml;charset=utf-8'));
+      log(await saveAsset('map/info.json', JSON.stringify(info, null, 2) + '\n', 'application/json;charset=utf-8'));
+      statusEl.textContent = 'Saved assets/map/base.webp, icons.svg and info.json.';
+      document.body.dataset.done = '1';
+      saveBtn.disabled = false;
+    }
+
+    saveBtn.disabled = false;
+    saveBtn.addEventListener('click', doSave);
+    statusEl.textContent = 'Ready.';
+    if (autoSave) await doSave();
+  } catch (err) {
+    statusEl.textContent = 'Error: ' + err.message;
+    log('ERROR: ' + (err.stack || err.message));
+    document.body.dataset.error = err.message;
+  }
+})();
+</script>
+</body>
+</html>

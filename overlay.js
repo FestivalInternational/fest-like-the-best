@@ -15,6 +15,8 @@
 // from the nearest street to the pin) and save.
 window.OVERLAY_CONFIG = {
   svg: "assets/sitemap.svg",
+  mapImage: "assets/map/base.webp",
+  mapIcons: "assets/map/icons.svg",
   routes: "assets/poster-routes.json",
   width: 774,          // poster page size in points (viewBox of sitemap.svg)
   height: 603,

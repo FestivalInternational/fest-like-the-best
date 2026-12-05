@@ -127,22 +127,40 @@ def check_json():
             for kind, url in (a.get("links") or {}).items():
                 if not str(url).lower().startswith(("http://", "https://")):
                     problems.append("%s: %s link is not http(s): %r" % (a.get("name", aid), kind, url))
-            photo = a.get("photo") or ""
-            if not photo:
-                continue
-            photos += 1
-            if not re.match(r"^assets/artists/[A-Za-z0-9_.-]+$", photo):
-                problems.append("%s: photo %r is not in assets/artists/" % (a.get("name", aid), photo))
-            elif not os.path.isfile(os.path.join(ROOT, photo)):
-                problems.append("%s: photo %s is missing (re-run the sync)" % (a.get("name", aid), photo))
-            elif os.path.getsize(os.path.join(ROOT, photo)) > PHOTO_MAX_BYTES:
-                big.append("%s (%d KB)" % (photo, os.path.getsize(os.path.join(ROOT, photo)) // 1024))
+            for field in ("photo", "photo_webp"):
+                photo = a.get(field) or ""
+                if not photo:
+                    continue
+                if field == "photo":
+                    photos += 1
+                if not re.match(r"^assets/artists/[A-Za-z0-9_.-]+$", photo):
+                    problems.append("%s: %s %r is not in assets/artists/" % (a.get("name", aid), field, photo))
+                elif not os.path.isfile(os.path.join(ROOT, photo)):
+                    problems.append("%s: %s %s is missing (re-run the sync)" % (a.get("name", aid), field, photo))
+                elif os.path.getsize(os.path.join(ROOT, photo)) > PHOTO_MAX_BYTES:
+                    big.append("%s (%d KB)" % (photo, os.path.getsize(os.path.join(ROOT, photo)) // 1024))
         for msg in problems:
             fail("artists: " + msg)
         for msg in big:
             warn("artists: photo larger than %d KB, slow on phones: %s" % (PHOTO_MAX_BYTES // 1024, msg))
         if not problems:
             ok("artists: %d artists, %d photos present in assets/artists/, all links http(s)" % (len(arts.get("artists") or {}), photos))
+
+    # Lighter map assets (made by tools/map-images.html?save=1)
+    map_info_path = os.path.join(ROOT, "assets", "map", "info.json")
+    if os.path.isfile(map_info_path):
+        try:
+            minfo = json.loads(read("assets/map/info.json"))
+            for key in ("base", "icons"):
+                rel = minfo.get(key)
+                if not rel or not os.path.isfile(os.path.join(ROOT, rel)):
+                    fail("map: assets/map/info.json references missing file %r" % (rel,))
+            ok("map: WebP base (%d KB) and vector icons layer present" % (
+                os.path.getsize(os.path.join(ROOT, minfo["base"])) // 1024))
+        except (ValueError, KeyError, OSError) as e:
+            fail("map: assets/map/info.json is invalid: %s" % e)
+    else:
+        fail("map: assets/map/info.json is missing (run tools/map-images.html?save=1)")
 
     pr = docs.get("assets/poster-routes.json")
     if isinstance(pr, dict) and isinstance(locs, dict):
