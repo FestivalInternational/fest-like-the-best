@@ -199,12 +199,13 @@
 <script src="routes.js"></script>
 <script src="overlay.js"></script>   <!-- only so FIL.ready also loads the shops (assets/poster-routes.json) -->
 <script src="common.js"></script>
+<script src="plan.js"></script>
 <script>
 FIL.ready(function () {
   var S = window.SCHEDULE_DATA, R = window.ROUTE_DATA || {}, T = I18N.t, TN = I18N.tn;
   var esc = FIL.esc, toMin = FIL.toMin, store = FIL.store;
   var sheets = document.getElementById('sheets'), printBtn = document.getElementById('printBtn');
-  if (!S) { sheets.innerHTML = '<div class="pr-msg">Could not load the schedule (' + esc(window.SCHEDULE_ERROR || '') + '). Run python build_feed.py, and open the site through python serve.py.</div>'; return; }
+  if (!S) { sheets.innerHTML = '<div class="pr-msg">' + esc(FIL.loadError(window.SCHEDULE_ERROR || 'no schedule')) + '</div>'; return; }
 
   // Stages (names and column order) come from locations.json via routes.js; all of them print every day,
   // so each stage keeps the same column on every sheet.
@@ -322,85 +323,30 @@ FIL.ready(function () {
   }
 
   // ---------- my picks: the My Day plan for a day ----------
-  // Same rules and saved settings as itinerary.html (buildPlan there): walk times (FIL.walk) × the crowd
-  // factor, "arrive early by", the leave-early / split / stay-to-the-end choice per overlap, and the merch
-  // stop if the patron added one (merch booth, Marché des Arts or Marché du Monde). Keep the two in step when the
-  // plan rules change.
+  // Uses the shared planning engine (plan.js) so walk times, time-of-day alternate routes,
+  // overlap splits and shopping stops always match itinerary.html.
   var cf = FIL.crowd;                            // festival-crowd pace, the same everywhere (common.js)
   var buf = +(store.raw('fil-buffer') || 5), shop = +(store.raw('fil-shop') || 15);
   var legModes = store.get('fil-legmodes', {}), shopChoices = FIL.plan.loadShops();
-  // Shops come from the festival map's route file; older route files only know the three merch booths at their stages.
   var PRS = window.POSTER_ROUTES || {};
-  var booths = PRS.shops
-    ? PRS.shops.map(function (s) { return { id: s.id, kind: s.kind, at: s.id, near: s.near }; })
-    : (R.merch_booths || []).filter(function (b) { return stageById[b.at]; }).map(function (b) { return { id: b.id, kind: 'merch', at: b.at, near: b.at }; });
-  var boothById = {}; booths.forEach(function (b) { boothById[b.id] = b; });
+  var shopData = FIL.plan.shops(PRS, R, stageById);
+  var booths = shopData.booths, boothById = shopData.boothById, KINDS = shopData.kinds;
   var hasRoutes = !!R.routes;
-  function route(a, b) {                        // measured along the route drawn on the map (FIL.walk, common.js)
-    if (a === b || !hasRoutes) return { meters: 0, seconds: 0 };
-    return FIL.walk(a, b) || { meters: 0, seconds: 0 };
+  function route(a, b, when) {                   // measured along the drawn route, with time-of-day alternates
+    if (a === b || !hasRoutes) return { meters: 0, seconds: 0, alt: null };
+    return FIL.plan.routeWalk(a, b, when, PRS);
   }
   function stageName(id) { return stageById[id] ? stageById[id].name : id; }
   function buildPlan(date, shopStops) {
-    var bySlot = {}; (shopStops || []).forEach(function (s) { if (boothById[s.booth]) bySlot[s.slot] = boothById[s.booth]; });
-    var stops = dayPicks(date).map(function (p) { return { p: p }; }), legs = [];
-    var plan = { stops: stops, legs: legs, pre: null, post: null };
-    if (!stops.length) return plan;
-    stops[0].arrive = stops[0].p.s - buf;
-    for (var i = 0; i < stops.length; i++) {
-      var cur = stops[i], next = stops[i + 1];
-      var watchFrom = Math.max(cur.arrive, cur.p.s);
-      if (!next) { cur.leave = cur.p.e; break; }
-      var key = cur.p.id + '>' + next.p.id;
-      var r = route(cur.p.stage, next.p.stage), walk = r.seconds * cf / 60, merchInfo = null;
-      var mb = bySlot[key] || null;
-      if (mb) {
-        var r1 = route(cur.p.stage, mb.at), r2 = route(mb.at, next.p.stage);
-        var w1 = r1.seconds * cf / 60, w2 = r2.seconds * cf / 60;
-        walk = w1 + shop + w2;
-        r = { meters: r1.meters + r2.meters, seconds: r1.seconds + r2.seconds };
-        merchInfo = { booth: mb, w1: w1, w2: w2, m1: r1.meters, m2: r2.meters };
-      }
-      var needArrive = next.p.s - buf, leaveEarly = needArrive - walk, stayEnd = cur.p.e;
-      var tight = stayEnd > leaveEarly + 0.5, overlap = next.p.s < cur.p.e;
-      var mode = tight ? (legModes[key] || (overlap ? 'split' : 'early')) : 'free';
-      var leave = mode === 'early' ? leaveEarly : mode === 'split' ? (leaveEarly + stayEnd) / 2 : stayEnd;
-      leave = Math.floor(Math.min(leave, stayEnd));
-      if (leave < watchFrom) leave = Math.max(watchFrom, Math.floor(leaveEarly));
-      leave = Math.max(leave, Math.floor(cur.arrive));
-      cur.leave = leave;
-      var arrive = leave + walk;
-      next.arrive = arrive;
-      legs.push({ from: cur, to: next, route: r, same: cur.p.stage === next.p.stage, walk: walk, merch: merchInfo,
-        leave: leave, arrive: arrive, free: Math.max(0, needArrive - arrive), late: Math.max(0, arrive - next.p.s) });
-    }
-    stops.forEach(function (st) {
-      st.watchFrom = Math.max(st.arrive, st.p.s); st.watchTo = Math.min(st.leave, st.p.e);
-      st.watched = Math.max(0, st.watchTo - st.watchFrom); st.length = st.p.e - st.p.s;
+    return FIL.plan.build({
+      date: date, list: dayPicks(date), legModes: legModes, shopStops: shopStops,
+      buffer: buf, shopMin: shop, crowd: cf, boothById: boothById, resolveRoute: route
     });
-    var b = bySlot.before;
-    if (b) {
-      var first = stops[0].p, rb = route(b.at, first.stage), wb = rb.seconds * cf / 60, shopEnd = first.s - buf - wb;
-      plan.pre = { booth: b, start: shopEnd - shop, end: shopEnd, walk: wb, meters: rb.meters, to: first };
-    }
-    b = bySlot.after;
-    if (b) {
-      var last = stops[stops.length - 1], ra = route(last.p.stage, b.at), wa = ra.seconds * cf / 60, startShop = last.leave + wa;
-      plan.post = { booth: b, start: startShop, end: startShop + shop, walk: wa, meters: ra.meters };
-    }
-    return plan;
   }
-  // That day's shopping stops (each kind planned once over the festival; same checks as My Day): skipped when the
-  // picks changed since, and one shop per break.
   function planFor(date) {
-    var base = buildPlan(date, null), seen = {}, list = [];
-    ['merch', 'arts', 'monde'].forEach(function (k) {
-      var c = shopChoices[k];
-      if (!c || c === 'none' || c.date !== date || !boothById[c.booth] || seen[c.slot]) return;
-      if (!(c.slot === 'before' || c.slot === 'after' || base.legs.some(function (l) { return l.from.p.id + '>' + l.to.p.id === c.slot; }))) return;
-      seen[c.slot] = true; list.push({ kind: k, slot: c.slot, booth: c.booth });
-    });
-    return list.length && base.stops.length ? buildPlan(date, list) : base;
+    var list = dayPicks(date);
+    var stops = FIL.plan.dayStops(list, shopChoices, date, KINDS, boothById, hasRoutes ? route : null);
+    return buildPlan(date, stops.length && list.length ? stops : null);
   }
 
   var BAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>';

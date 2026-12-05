@@ -29,6 +29,7 @@
 //   FIL.plan.loadShops()          the patron's shopping stops, once each over the festival:
 //                                 { merch|arts|monde: 'none' | { date, slot, booth } } (localStorage fil-shops;
 //                                 older saves kept one stop per day in fil-merch and are carried over)
+//   FIL.loadError(detail)         translated "couldn't load" text for the page; the detail goes to the console
 //
 // The brand bar (logo, product name, page links) is built here from a placeholder:
 //   <div class="brand-bar" data-page="lineup"></div>
@@ -67,12 +68,13 @@
     var color = l.color || FALLBACK;
     return { id: l.id, name: l.name, color: color, ink: inkOf(color), lat: l.lat, lng: l.lng };
   });
-  var stageById = {};
+  var stageById = Object.create(null);
   stages.forEach(function (s) { stageById[s.id] = s; });
   function stageColor(id) { return stageById[id] ? stageById[id].color : FALLBACK; }
   function stageInk(id) { return stageById[id] ? stageById[id].ink : FALLBACK; }
 
   // ---------- walking distances ----------
+  function own(obj, k) { return obj && Object.prototype.hasOwnProperty.call(obj, k) ? obj[k] : undefined; }
   var PACE = (function () {                     // metres per second, from the street router's own figures
     var m = 0, s = 0;
     Object.keys(R && R.routes || {}).forEach(function (k) { m += R.routes[k].meters; s += R.routes[k].seconds; });
@@ -81,9 +83,9 @@
   function walk(a, b) {
     if (a === b) return { meters: 0, seconds: 0 };
     var PR = window.POSTER_ROUTES, M = PR && PR.metres;
-    var m = M ? (M[a + '|' + b] != null ? M[a + '|' + b] : M[b + '|' + a]) : null;
+    var m = M ? (own(M, a + '|' + b) != null ? own(M, a + '|' + b) : own(M, b + '|' + a)) : null;
     if (m != null) return { meters: m, seconds: m / PACE };
-    var r = R && R.routes && (R.routes[a + '|' + b] || R.routes[b + '|' + a]);
+    var r = R && R.routes && (own(R.routes, a + '|' + b) || own(R.routes, b + '|' + a));
     return r ? { meters: r.meters, seconds: r.seconds } : null;
   }
 
@@ -219,46 +221,51 @@
     return h;
   }
   // -> null if the text isn't a plan link, else { edition, picks, modes, shops, by }
+  // A link can be typed or damaged by hand, so every part is checked against what the app itself
+  // writes; lookups use own properties only, so names like "constructor" or "__proto__" match nothing.
+  var SHOP_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;      // as the route editor names them: merch-1, merch-pavillon, arts-2
+  var SHOP_KIND = /^(merch|arts|monde)$/;
   function decodePlan(hash) {
-    var q = {};
+    var q = Object.create(null);
     String(hash || '').replace(/^#/, '').split('&').forEach(function (kv) {
       var i = kv.indexOf('='); if (i > 0) q[kv.slice(0, i)] = kv.slice(i + 1);
     });
-    if (!/^\d{4}$/.test(q.e || '') || q.p == null) return null;
+    if (!/^\d{4}$/.test(own(q, 'e') || '') || own(q, 'p') == null) return null;
     var e = q.e, picks = [];
     q.p.split('.').forEach(function (t) {
       var m = /^(\d\d)(\d\d)([a-z0-9-]+?)(\d{4})$/.exec(t);
       if (m) picks.push(e + '-' + m[1] + '-' + m[2] + '-' + m[3] + '-' + m[4]);
     });
+    function pick(i) { return /^\d+$/.test(i || '') ? picks[+i] : undefined; }
     var modes = {};
-    (q.o || '').split('.').forEach(function (t) {
-      var a = t.split('~');
-      if (a.length === 3 && picks[a[0]] && picks[a[1]] && CODE_MODE[a[2]]) modes[picks[a[0]] + '>' + picks[a[1]]] = CODE_MODE[a[2]];
+    (own(q, 'o') || '').split('.').forEach(function (t) {
+      var a = t.split('~'), mode = own(CODE_MODE, a[2]);
+      if (a.length === 3 && pick(a[0]) && pick(a[1]) && mode) modes[pick(a[0]) + '>' + pick(a[1])] = mode;
     });
     var merch = {};
-    (q.m || '').split('.').forEach(function (t) {
+    (own(q, 'm') || '').split('.').forEach(function (t) {
       var a = t.split('~');
       if (!/^\d{4}$/.test(a[0] || '')) return;
       var date = e + '-' + a[0].slice(0, 2) + '-' + a[0].slice(2);
       if (a[1] === 'n') { merch[date] = 'none'; return; }
-      if (a.length !== 3 || !a[2]) return;
-      var slot = CODE_SLOT[a[1]];
-      if (!slot) { var ij = a[1].split('_'); if (!picks[ij[0]] || !picks[ij[1]]) return; slot = picks[ij[0]] + '>' + picks[ij[1]]; }
+      if (a.length !== 3 || !SHOP_ID.test(a[2])) return;
+      var slot = own(CODE_SLOT, a[1]);
+      if (!slot) { var ij = a[1].split('_'); if (!pick(ij[0]) || !pick(ij[1])) return; slot = pick(ij[0]) + '>' + pick(ij[1]); }
       merch[date] = { slot: slot, booth: a[2] };
     });
     var shops = {};
-    (q.s || '').split('.').forEach(function (t) {
+    (own(q, 's') || '').split('.').forEach(function (t) {
       var a = t.split('~');
-      if (!/^[a-z]+$/.test(a[0] || '')) return;
+      if (!SHOP_KIND.test(a[0] || '')) return;
       if (a.length === 2 && a[1] === 'n') { shops[a[0]] = 'none'; return; }
-      if (a.length !== 4 || !/^\d{4}$/.test(a[1]) || !a[3]) return;
-      var slot = CODE_SLOT[a[2]];
-      if (!slot) { var ij = a[2].split('_'); if (!picks[ij[0]] || !picks[ij[1]]) return; slot = picks[ij[0]] + '>' + picks[ij[1]]; }
+      if (a.length !== 4 || !/^\d{4}$/.test(a[1]) || !SHOP_ID.test(a[3])) return;
+      var slot = own(CODE_SLOT, a[2]);
+      if (!slot) { var ij = a[2].split('_'); if (!pick(ij[0]) || !pick(ij[1])) return; slot = pick(ij[0]) + '>' + pick(ij[1]); }
       shops[a[0]] = { date: e + '-' + a[1].slice(0, 2) + '-' + a[1].slice(2), slot: slot, booth: a[3] };
     });
-    if (q.s == null) shops = shopsFromMerch(merch);
+    if (own(q, 's') == null) shops = shopsFromMerch(merch);
     var by = '';
-    try { by = decodeURIComponent(q.by || '').trim().slice(0, 30); } catch (err) {}
+    try { by = decodeURIComponent(own(q, 'by') || '').trim().slice(0, 30); } catch (err) {}
     return { edition: e, picks: picks, modes: modes, shops: shops, by: by };
   }
   // Older saves and links kept one shopping stop per day ({ date: 'none' | { slot, booth } }); now each kind
@@ -266,19 +273,40 @@
   function shopsFromMerch(merch) {
     var out = {};
     Object.keys(merch || {}).sort().forEach(function (date) {
-      var c = merch[date];
-      if (!c || c === 'none' || !c.booth) return;
-      var kind = String(c.booth).split('-')[0];
-      if (!out[kind]) out[kind] = { date: date, slot: c.slot, booth: c.booth };
+      var c = own(merch, date);
+      if (!c || c === 'none' || typeof c.booth !== 'string' || !SHOP_ID.test(c.booth)) return;
+      var kind = c.booth.split('-')[0];
+      if (!SHOP_KIND.test(kind)) return;
+      if (!own(out, kind)) out[kind] = { date: date, slot: c.slot, booth: c.booth };
     });
     return out;
   }
   function loadShops() {
     var s = store.get('fil-shops', null);
-    return s && typeof s === 'object' ? s : shopsFromMerch(store.get('fil-merch', {}));
+    if (!s || typeof s !== 'object') return shopsFromMerch(store.get('fil-merch', {}));
+    var out = {};
+    Object.keys(s).forEach(function (k) {
+      if (!SHOP_KIND.test(k)) return;
+      var c = own(s, k);
+      if (c === 'none') { out[k] = 'none'; return; }
+      if (c && typeof c === 'object' && typeof c.booth === 'string' && SHOP_ID.test(c.booth) && typeof c.date === 'string' && typeof c.slot === 'string') {
+        out[k] = { date: c.date, slot: c.slot, booth: c.booth };
+      }
+    });
+    return out;
+  }
+
+  // ---------- load errors ----------
+  // When the schedule or routes.js didn't load: patrons get a plain message in their language; the
+  // technical detail and how to fix it go to the browser console for whoever runs the site.
+  function loadError(detail) {
+    if (window.console) console.error('Fest like the Best could not start: ' + detail + '. Run python build_feed.py ' +
+      '(schedule) or python build_routes.py (routes.js), and open the site through python serve.py.');
+    return window.I18N ? I18N.t('err_load') : 'The festival schedule could not be loaded. Please reload the page.';
   }
 
   var crowd = (R && R.crowd_factor_default) || 1.3;
   window.FIL = { esc: esc, toMin: toMin, store: store, embed: EMBED, stages: stages, stageById: stageById, stageColor: stageColor, stageInk: stageInk, walk: walk, crowd: crowd,
-                 ready: ready, stamp: stamp, timeRange: timeRange, plan: { encode: encodePlan, decode: decodePlan, loadShops: loadShops, shopsFromMerch: shopsFromMerch } };
+                 ready: ready, stamp: stamp, timeRange: timeRange, loadError: loadError,
+                 plan: { encode: encodePlan, decode: decodePlan, loadShops: loadShops, shopsFromMerch: shopsFromMerch } };
 })();

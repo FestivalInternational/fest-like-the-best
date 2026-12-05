@@ -28,13 +28,60 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
+
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:  # Python 3.8
+    ZoneInfo = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 API = "https://api.monday.com/v2"
 API_VERSION = "2025-01"
 USER_AGENT = "fest-like-the-best-feed/1.0"
+RETRY_HTTP = {429, 500, 502, 503, 504}
+RETRY_GQL_CODES = {"COMPLEXITY_BUDGET_EXHAUSTED", "RATE_LIMIT_EXCEEDED", "INTERNAL_SERVER_ERROR"}
+
+
+def festival_today():
+    """Today's date in Lafayette, Louisiana (Central Time), so embargoes don't unlock early in UTC."""
+    if ZoneInfo is not None:
+        try:
+            return datetime.datetime.now(ZoneInfo("America/Chicago")).date().isoformat()
+        except Exception:
+            pass
+    # Python 3.8 / missing tzdata fallback: CST (UTC-6), conservative so public_from never unlocks early.
+    cst = datetime.timezone(datetime.timedelta(hours=-6))
+    return datetime.datetime.now(cst).date().isoformat()
+
+
+def _retry_delay(err, attempt, base):
+    if isinstance(err, urllib.error.HTTPError) and err.headers:
+        ra = err.headers.get("Retry-After")
+        if ra and ra.strip().isdigit():
+            return min(int(ra.strip()), 60)
+    return base * (2 ** attempt)
+
+
+def _urlopen_retry(req, timeout=60, retries=3, backoff=2.0):
+    """Open a URL with exponential backoff on transient 429/5xx and network errors."""
+    for attempt in range(retries + 1):
+        try:
+            return urllib.request.urlopen(req, timeout=timeout)
+        except urllib.error.HTTPError as e:
+            if e.code in RETRY_HTTP and attempt < retries:
+                delay = _retry_delay(e, attempt, backoff)
+                e.close()
+                time.sleep(delay)
+                continue
+            raise
+        except (urllib.error.URLError, TimeoutError, OSError):
+            if attempt < retries:
+                time.sleep(backoff * (2 ** attempt))
+                continue
+            raise
 
 
 # ---------------------------------------------------------------- Monday API
@@ -44,20 +91,29 @@ class Monday:
 
     def query(self, gql, variables=None):
         body = json.dumps({"query": gql, "variables": variables or {}}).encode("utf-8")
-        req = urllib.request.Request(API, data=body, headers={
+        headers = {
             "Authorization": self.token,
             "API-Version": API_VERSION,
             "Content-Type": "application/json",
             "User-Agent": USER_AGENT,
-        })
-        try:
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                data = json.load(resp)
-        except urllib.error.HTTPError as e:
-            raise SystemExit("Monday API HTTP %s: %s" % (e.code, e.read()[:500]))
-        if data.get("errors"):
-            raise SystemExit("Monday API error: %s" % json.dumps(data["errors"])[:800])
-        return data["data"]
+        }
+        for attempt in range(4):
+            req = urllib.request.Request(API, data=body, headers=headers)
+            try:
+                with _urlopen_retry(req, timeout=60) as resp:
+                    data = json.load(resp)
+            except urllib.error.HTTPError as e:
+                raise SystemExit("Monday API HTTP %s: %s" % (e.code, e.read()[:500]))
+            except (urllib.error.URLError, TimeoutError, OSError) as e:
+                raise SystemExit("Monday API network error: %s" % e)
+            errors = data.get("errors")
+            if errors:
+                codes = {(err.get("extensions") or {}).get("code") for err in errors if isinstance(err, dict)}
+                if codes & RETRY_GQL_CODES and attempt < 3:
+                    time.sleep(2.0 * (2 ** attempt))
+                    continue
+                raise SystemExit("Monday API error: %s" % json.dumps(errors)[:800])
+            return data["data"]
 
     def board_items(self, board_id, column_ids):
         """Every item on a board with the given columns (follows the cursor)."""
@@ -219,7 +275,7 @@ def web_photo_webp(data, pil, width, aspect, focus, max_bytes):
 
 def download(url):
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=120) as resp:
+    with _urlopen_retry(req, timeout=120) as resp:
         data = resp.read(MAX_DOWNLOAD + 1)
     if len(data) > MAX_DOWNLOAD:
         raise ValueError("file is larger than %d MB" % (MAX_DOWNLOAD // (1024 * 1024)))
@@ -522,12 +578,12 @@ def main():
         print("%d error(s): nothing written. Fix the rows in Monday and run again." % len(errors))
         return 1
 
-    # Publish gate: the edition's public_from date must exist and be in the past.
+    # Publish gate: the edition's public_from date must exist and be in the past (Lafayette Central Time).
     publish = args.publish
     status = 0
     if publish:
         pf = cfg["editions"][edition].get("public_from")
-        today = datetime.date.today().isoformat()
+        today = festival_today()
         if not pf or pf > today:
             print("PUBLISH REFUSED for edition %s: public_from is %s. Writing a preview instead." % (edition, pf or "not set"))
             publish, status = False, 2

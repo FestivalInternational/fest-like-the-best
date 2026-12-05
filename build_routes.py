@@ -19,18 +19,34 @@ import json
 import math
 import os
 import time
+import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROUTER = "https://routing.openstreetmap.de/routed-foot/route/v1/foot/{a};{b}?overview=false"
+RETRY_HTTP = {429, 500, 502, 503, 504}
 
 
-def fetch_route(a, b):
-    """Walking distance and time between two (lat, lng) points."""
+def fetch_route(a, b, retries=3):
+    """Walking distance and time between two (lat, lng) points (retries transient service hiccups)."""
     url = ROUTER.format(a="{:.6f},{:.6f}".format(a[1], a[0]), b="{:.6f},{:.6f}".format(b[1], b[0]))
-    req = urllib.request.Request(url, headers={"User-Agent": "festival-route-planner/1.0"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        data = json.load(resp)
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(url, headers={"User-Agent": "festival-route-planner/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.load(resp)
+            break
+        except urllib.error.HTTPError as e:
+            if e.code in RETRY_HTTP and attempt < retries:
+                e.close()
+                time.sleep(2.0 * (2 ** attempt))
+                continue
+            raise
+        except (urllib.error.URLError, TimeoutError, OSError):
+            if attempt < retries:
+                time.sleep(2.0 * (2 ** attempt))
+                continue
+            raise
     if data.get("code") != "Ok" or not data.get("routes"):
         raise RuntimeError("No route: {}".format(data.get("message", data.get("code"))))
     r = data["routes"][0]
