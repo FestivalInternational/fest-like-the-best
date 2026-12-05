@@ -160,16 +160,16 @@ def load_pillow():
         return None
 
 
-def web_photo(data, pil, max_side, max_bytes):
-    """Any image -> (JPEG bytes no larger than max_side on its long side, aiming under max_bytes)."""
+def _prepare_rgb(data, pil, draft_size=None):
     Image, ImageOps = pil
     Image.MAX_IMAGE_PIXELS = 250000000  # print-quality photos are big; this still stops absurd ones
     im = Image.open(io.BytesIO(data))
     icc = im.info.get("icc_profile") if im.mode == "RGB" else None   # keep colours right; drop CMYK profiles
-    try:
-        im.draft("RGB", (max_side, max_side))  # JPEG: decode at a smaller scale, much faster for big photos
-    except Exception:
-        pass
+    if draft_size:
+        try:
+            im.draft("RGB", draft_size)  # JPEG: decode at a smaller scale, much faster for big photos
+        except Exception:
+            pass
     im = ImageOps.exif_transpose(im)  # phone photos store "rotate me" in EXIF; bake it in
     if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
         im = im.convert("RGBA")
@@ -178,12 +178,39 @@ def web_photo(data, pil, max_side, max_bytes):
         im = flat
     elif im.mode != "RGB":
         im = im.convert("RGB")
+    return im, icc
+
+
+def web_photo(data, pil, max_side, max_bytes):
+    """Any image -> (JPEG bytes no larger than max_side on its long side, aiming under max_bytes)."""
+    Image, _ = pil
+    im, icc = _prepare_rgb(data, pil, (max_side, max_side))
     im.thumbnail((max_side, max_side), Image.LANCZOS)
     out = b""
     for quality in (82, 76, 70, 64, 58, 52):
         buf = io.BytesIO()
         # No exif= argument, so camera details and any GPS location are not copied into the public file.
         im.save(buf, "JPEG", quality=quality, optimize=True, progressive=True, **({"icc_profile": icc} if icc else {}))
+        out = buf.getvalue()
+        if len(out) <= max_bytes:
+            break
+    return out
+
+
+def web_photo_webp(data, pil, width, aspect, focus, max_bytes):
+    """Any image -> landscape-cropped WebP bytes matching the artist sheet frame (default 3:2, top-centre 50%/30%)."""
+    Image, ImageOps = pil
+    im, icc = _prepare_rgb(data, pil)
+    aw, ah = aspect[0], aspect[1]
+    # Fit inside the source without upscaling beyond its natural width/height.
+    tw = min(int(width), im.width, int(round(im.height * aw / ah)))
+    tw = max(tw, 1)
+    th = max(int(round(tw * ah / aw)), 1)
+    cropped = ImageOps.fit(im, (tw, th), Image.LANCZOS, centering=(float(focus[0]), float(focus[1])))
+    out = b""
+    for quality in (80, 74, 68, 62, 56, 50):
+        buf = io.BytesIO()
+        cropped.save(buf, "WEBP", quality=quality, method=6, **({"icc_profile": icc} if icc else {}))
         out = buf.getvalue()
         if len(out) <= max_bytes:
             break
@@ -209,6 +236,10 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
     opts = cfg.get("photos", {})
     max_side = int(opts.get("max_side", 800))
     max_bytes = int(opts.get("max_kb", 150)) * 1024
+    webp_w = int(opts.get("webp_width", max_side))
+    webp_aspect = opts.get("webp_aspect") or [3, 2]
+    webp_focus = opts.get("webp_focus") or [0.5, 0.3]
+    webp_max_bytes = int(opts.get("webp_max_kb", 100)) * 1024
     pil = load_pillow()
     os.makedirs(photo_dir, exist_ok=True)
     man_path = os.path.join(photo_dir, MANIFEST)
@@ -218,8 +249,21 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
     except (OSError, ValueError):
         manifest = {}
 
-    def on_disk(entry):
-        return bool(entry.get("file")) and os.path.isfile(os.path.join(photo_dir, entry["file"]))
+    def on_disk(entry, field="file"):
+        return bool(entry.get(field)) and os.path.isfile(os.path.join(photo_dir, entry[field]))
+
+    def write_webp_from_bytes(aid, raw_bytes):
+        if not pil:
+            return None
+        try:
+            wbytes = web_photo_webp(raw_bytes, pil, webp_w, webp_aspect, webp_focus, webp_max_bytes)
+            wname = "%s.webp" % aid
+            with open(os.path.join(photo_dir, wname), "wb") as f:
+                f.write(wbytes)
+            return wname
+        except Exception as e:
+            warnings.append("WebP crop for artist %s failed (%s); using JPEG fallback" % (aid, type(e).__name__))
+            return None
 
     def usable(aid, cands):
         # Files that turned out not to be readable images are remembered, so they are not fetched every run.
@@ -247,7 +291,6 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
                         % len(todo))
 
     new_manifest, fetched, failed = {}, 0, 0
-    new_manifest, fetched, failed = {}, 0, 0
     for aid in sorted(artists):
         a = artists[aid]
         in_monday = {c["asset"] for c in a.pop("_photos")}
@@ -256,7 +299,15 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
         entry = None
         if aid not in todo:
             if on_disk(old) and old.get("asset") in in_monday:
-                entry = {k: old[k] for k in ("asset", "column", "file")}
+                entry = {k: old[k] for k in ("asset", "column", "file") if k in old}
+                if on_disk(old, "webp"):
+                    entry["webp"] = old["webp"]
+                elif pil:
+                    # Backfill cropped WebP from the kept original JPEG without re-downloading from Monday.
+                    with open(os.path.join(photo_dir, old["file"]), "rb") as f:
+                        wname = write_webp_from_bytes(aid, f.read())
+                    if wname:
+                        entry["webp"] = wname
         else:
             for cand in todo[aid]:
                 url = urls.get(cand["asset"])
@@ -267,23 +318,28 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
                 except Exception as e:
                     warnings.append("Photo for %s (%s) could not be downloaded: %s" % (a["name"], cand["column"], e))
                     continue
+                wname = None
                 if pil:
                     try:
-                        data, name = web_photo(data, pil, max_side, max_bytes), "%s.jpg" % aid
+                        jpg_data, name = web_photo(data, pil, max_side, max_bytes), "%s.jpg" % aid
                     except Exception as e:  # not an image after all, or a damaged file: try the next one
                         warnings.append("Photo for %s (%s, %s file) is not a readable image (%s); using the next "
                                         "photo column" % (a["name"], cand["column"], cand["ext"], type(e).__name__))
                         bad.append(cand["asset"])
                         continue
+                    wname = write_webp_from_bytes(aid, data)
+                    data = jpg_data
                 else:  # preview only: keep the original (stays on this machine)
                     name = "%s.%s" % (aid, cand["ext"])
                 with open(os.path.join(photo_dir, name), "wb") as f:
                     f.write(data)
                 entry = {"asset": cand["asset"], "column": cand["column"], "file": name}
+                if wname:
+                    entry["webp"] = wname
                 fetched += 1
                 break
             if entry is None and on_disk(old):
-                entry, failed = {k: old[k] for k in ("asset", "column", "file")}, failed + 1  # keep the last photo
+                entry, failed = {k: old[k] for k in ("asset", "column", "file", "webp") if k in old}, failed + 1
         record = dict(entry or {})
         if bad:
             record["unreadable"] = sorted(set(bad))
@@ -291,10 +347,17 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
             new_manifest[aid] = record
         if entry:
             a["photo"] = web_prefix + entry["file"]
+            if entry.get("webp") and on_disk(entry, "webp"):
+                a["photo_webp"] = web_prefix + entry["webp"]
         else:
             warnings.append("No photo yet: %s" % a["name"])
 
-    keep = {e["file"] for e in new_manifest.values() if e.get("file")}
+    keep = set()
+    for e in new_manifest.values():
+        if e.get("file"):
+            keep.add(e["file"])
+        if e.get("webp"):
+            keep.add(e["webp"])
     removed = 0
     for name in os.listdir(photo_dir):
         if PHOTO_FILE.match(name) and name not in keep:
@@ -303,8 +366,9 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
     with open(man_path, "w", encoding="utf-8") as f:
         json.dump(new_manifest, f, indent=1, sort_keys=True)
         f.write("\n")
+    artists_with_photo = sum(1 for e in new_manifest.values() if e.get("file"))
     return "Photos: %d artists have one (%d downloaded, %d unchanged%s), %d removed." % (
-        len(keep), fetched, len(keep) - fetched - failed,
+        artists_with_photo, fetched, artists_with_photo - fetched - failed,
         ", %d kept from last time after a failed download" % failed if failed else "", removed)
 
 

@@ -38,7 +38,7 @@ The schedule's source of truth is the **Programming Schedule** board in Monday.c
 Tapping the "i" on a set (Lineup) or an act's name (My day) opens the artist's photo, origin, genre, bio, links and other shows. All of it comes from the **Artist** board in Monday:
 
 1. **Choose the photo**: put it in the **Preferred Photo** column. If that is empty the app uses **Re-sized Band Photo**, then **Band Photo**. Bios come from *Bio (English)*, links from the website / Facebook / Instagram / video columns.
-2. **Publish**: run the "Sync schedule from Monday" workflow as above. It downloads each photo, makes it phone-sized (800 px, under ~150 KB) and saves it in `assets/artists/`; photos that haven't changed in Monday are not downloaded again, and photos removed in Monday are removed from the site.
+2. **Publish**: run the "Sync schedule from Monday" workflow as above. It downloads each photo, saves a phone-sized JPEG (800 px, under ~150 KB) plus a 3:2 top-centre landscape WebP crop (matching the artist sheet frame) in `assets/artists/`; photos that haven't changed in Monday are not downloaded again, and photos removed in Monday are removed from the site.
 
 An artist without a photo or bio still looks fine (a coloured banner with their initials, "Bio coming soon"). The sync lists them as "No photo yet" / "No English bio yet" so you know what to fill in. Previews (`--edition 2027` without publishing) keep their photos in `data/preview/`, never in git.
 
@@ -50,7 +50,7 @@ An artist without a photo or bio still looks fine (a coloured banner with their 
 | The schedule, from a spreadsheet instead (fallback) | Replace `assets/schedule.xlsx` (same columns) | `python build_schedule.py` → writes `data/schedule.json` |
 | Stage pins, names, colours, display order, merch booths | `locations.json` (list order = stage order everywhere) | `python build_routes.py` → asks the street router for every walk, writes `routes.js` (a check on the map distances) |
 | Stage pin positions on the map | `overlay.js` → `stages` (fractions of the poster page); optional `entrances` (where a stage meets the street) | with the server running open `tools/poster-routes.html`, check the routes, click Save (writes `assets/poster-routes.json`) |
-| The site map itself (new year's design) | Save the designer's **vector** PDF as `assets/sitemap-vector.pdf`; with the server running open `tools/pdf2svg.html?save=1` (writes `assets/sitemap-raw.svg`) | `python build_sitemap.py` → writes the layered `assets/sitemap.svg`; check layers in `tools/svgview.html?tint=1`; then re-place pins in `overlay.js` and re-save routes with `tools/poster-routes.html` |
+| The site map itself (new year's design) | Save the designer's **vector** PDF as `assets/sitemap-vector.pdf`; with the server running open `tools/pdf2svg.html?save=1` (writes `assets/sitemap-raw.svg`) | `python build_sitemap.py` → writes the layered `assets/sitemap.svg`; open `tools/map-images.html?save=1` → writes the lightweight `assets/map/base.webp` + filterable `assets/map/icons.svg`; check layers in `tools/svgview.html?tint=1`; then re-place pins in `overlay.js` and re-save routes with `tools/poster-routes.html` |
 | Colours, fonts, logo bar | `brand.css` | — |
 | Interface wording / translations | `i18n.js` (one dictionary per language; missing keys fall back to English) | — |
 
