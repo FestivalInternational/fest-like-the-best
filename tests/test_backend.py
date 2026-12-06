@@ -52,6 +52,21 @@ class TestBuildFeedHelpers(unittest.TestCase):
         self.assertEqual([c["asset"] for c in cands], ["11", "12", "13"])
         self.assertEqual([c["column"] for c in cands], ["photo_preferred", "photo_resized", "photo_band"])
 
+    def test_format_stage_name(self):
+        opts = {
+            "acronyms": ["LUS", "LFT", "LA", "CODOFIL"],
+            "lowercase_words": ["de", "des", "du", "et", "le", "les", "of", "the", "and"],
+        }
+        self.assertEqual(build_feed.format_stage_name("SCÈNE LUS INTERNATIONALE", opts), "Scène LUS Internationale")
+        self.assertEqual(build_feed.format_stage_name("SCÈNE OCHSNER LAFAYETTE GENERAL FAIS DO DO", opts), "Scène Ochsner Lafayette General Fais Do Do")
+        self.assertEqual(build_feed.format_stage_name("SCÈNE WELLCARE LAFAYETTE", opts), "Scène Wellcare Lafayette")
+        self.assertEqual(build_feed.format_stage_name("LUS LA CRAFT BIERGARTEN", opts), "LUS LA Craft Biergarten")
+        self.assertEqual(build_feed.format_stage_name("PAVILLON DE CUISINE", opts), "Pavillon de Cuisine")
+        self.assertEqual(build_feed.format_stage_name("SCÈNE DES JEUNES", opts), "Scène des Jeunes")
+        # Mixed-case titles are preserved verbatim (custom sponsor casing untouched)
+        self.assertEqual(build_feed.format_stage_name("Scène Francosphère CODOFIL", opts), "Scène Francosphère CODOFIL")
+        self.assertEqual(build_feed.format_stage_name("Sonic Scène des Jeunes", opts), "Sonic Scène des Jeunes")
+
     def test_festival_today_iso_format(self):
         today = build_feed.festival_today()
         self.assertRegex(today, r"^\d{4}-\d{2}-\d{2}$")
@@ -86,13 +101,12 @@ class TestBuildFeedBuild(unittest.TestCase):
         sc, ac = cfg["schedule_columns"], cfg["artist_columns"]
         fake_rows = [
             {
-                "id": "1", "name": "Thu Set 1", "group": {"id": "g1", "title": "Thu"},
+                "id": "1", "name": "Thu Set 1", "group": {"id": "g1", "title": "SCÈNE OCHSNER LAFAYETTE GENERAL FAIS DO DO"},
                 "column_values": [
                     {"id": sc["date"], "date": "2026-04-23"},
                     {"id": sc["start"], "hour": 18, "minute": 0},
                     {"id": sc["end"], "hour": 19, "minute": 15},
                     {"id": sc["stage"], "label": "Fais Do Do"},
-                    {"id": sc["stage_display"], "text": "Scène Ochsner Lafayette General Fais Do Do"},
                     {"id": sc["appears_on_schedule"], "label": "Yes"},
                     {"id": sc["sponsor"], "display_value": "- Sponsor X"},
                     {"id": sc["artist_links"][0], "linked_item_ids": ["999"]},
@@ -102,13 +116,12 @@ class TestBuildFeedBuild(unittest.TestCase):
                 ],
             },
             {
-                "id": "2", "name": "Hidden Draft", "group": {"id": "g1", "title": "Thu"},
+                "id": "2", "name": "Hidden Draft", "group": {"id": "g_draft", "title": "HIDDEN DRAFT GROUP"},
                 "column_values": [
                     {"id": sc["date"], "date": "2026-04-23"},
                     {"id": sc["start"], "hour": 20, "minute": 0},
                     {"id": sc["end"], "hour": 21, "minute": 0},
                     {"id": sc["stage"], "label": "Fais Do Do"},
-                    {"id": sc["stage_display"], "text": "Hidden Draft Stage Name"},
                     {"id": sc["appears_on_schedule"], "label": "No"},
                     {"id": sc["sponsor"], "display_value": ""},
                     {"id": sc["artist_links"][0], "linked_item_ids": ["999"]},
@@ -118,13 +131,12 @@ class TestBuildFeedBuild(unittest.TestCase):
                 ],
             },
             {
-                "id": "3", "name": "Early AM Slip", "group": {"id": "g1", "title": "Thu"},
+                "id": "3", "name": "Early AM Slip", "group": {"id": "g2", "title": "SCÈNE LUS INTERNATIONALE"},
                 "column_values": [
                     {"id": sc["date"], "date": "2026-04-23"},
                     {"id": sc["start"], "hour": 8, "minute": 45},
                     {"id": sc["end"], "hour": 9, "minute": 45},
                     {"id": sc["stage"], "label": "Internationale"},
-                    {"id": sc["stage_display"], "text": "Scène LUS Internationale"},
                     {"id": sc["appears_on_schedule"], "label": "Yes"},
                     {"id": sc["sponsor"], "display_value": ""},
                     {"id": sc["artist_links"][0], "linked_item_ids": ["999"]},
@@ -168,34 +180,35 @@ class TestBuildFeedBuild(unittest.TestCase):
         # Non-http(s) URLs must never reach the public JSON.
         self.assertEqual(a["links"], {"website": "https://example.com", "video": "http://youtu.be/abc"})
 
-    def test_stage_display_conflict_warns_and_picks_majority(self):
+    def test_stage_display_conflict_warns_and_ignores_placeholder_groups(self):
         cfg = self._sample_cfg()
-        sc, ac = cfg["schedule_columns"], cfg["artist_columns"]
+        sc = cfg["schedule_columns"]
 
-        def make_row(idx, start_h, disp):
+        def make_row(idx, start_h, group_title):
             return {
-                "id": str(idx), "name": "Thu - Event %d" % idx, "group": {"id": "g1", "title": "Thu"},
+                "id": str(idx), "name": "Thu - Event %d" % idx, "group": {"id": "g%d" % idx, "title": group_title},
                 "column_values": [
                     {"id": sc["date"], "date": "2026-04-23"},
                     {"id": sc["start"], "hour": start_h, "minute": 0},
                     {"id": sc["end"], "hour": start_h + 1, "minute": 0},
                     {"id": sc["stage"], "label": "Fais Do Do"},
-                    {"id": sc["stage_display"], "text": disp},
                     {"id": sc["appears_on_schedule"], "label": "Yes"},
                     {"id": sc["sponsor"], "display_value": ""},
                 ] + [{"id": lid, "linked_item_ids": []} for lid in sc["artist_links"]],
             }
 
         fake_rows = [
-            make_row(1, 14, "Scène Ochsner Lafayette General Fais Do Do"),
-            make_row(2, 16, "Scène Oschner Lafayette General Fais Do Do"),
-            make_row(3, 18, "Scène Ochsner Lafayette General Fais Do Do"),
+            make_row(1, 14, "SCÈNE OCHSNER LAFAYETTE GENERAL FAIS DO DO"),
+            make_row(2, 16, "SCÈNE OSCHNER LAFAYETTE GENERAL FAIS DO DO"),
+            make_row(3, 18, "SCÈNE OCHSNER LAFAYETTE GENERAL FAIS DO DO"),
+            make_row(4, 20, "TBA's for placeholders"),
         ]
         with mock.patch.object(build_feed.Monday, "board_items", return_value=fake_rows):
             sched, _arts, errors, warnings = build_feed.build(cfg, "2026", "fake-token")
         self.assertEqual(errors, [])
         self.assertEqual(sched["stages"], {"faisdodo": "Scène Ochsner Lafayette General Fais Do Do"})
         self.assertTrue(any("multiple display names" in w for w in warnings))
+        self.assertFalse(any("TBA" in w for w in warnings))
 
     def test_embargo_refuses_publish_for_2027(self):
         cfg = self._sample_cfg()

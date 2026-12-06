@@ -22,10 +22,16 @@
     "start": "hour",
     "end": "dup__of_start_time",
     "stage": "status66",
-    "stage_display": "text",
     "appears_on_schedule": "status8",
     "sponsor": "formula6",
     "artist_links": ["link_to_artists4", "link_to_artists6", "link_to_artists7", "link_to_artists8"]
+  },
+  "stage_display": {
+    "source": "group",
+    "acronyms": ["LUS", "LFT", "LA", "CODOFIL"],
+    "lowercase_words": ["de", "des", "du", "et", "le", "les", "of", "the", "and"],
+    "ignore_groups": ["tba", "placeholder"],
+    "_note": "Sponsored stage display names come from each stage's Monday group title. Mixed-case group titles are kept verbatim; ALL-CAPS group titles are title-cased using acronyms and lowercase_words."
   },
   "appears_on_schedule_label": "Yes",
 
