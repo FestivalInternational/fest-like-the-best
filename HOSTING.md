@@ -16,15 +16,15 @@ GitHub Pages is great for beta, but has a 100 GB/month soft bandwidth limit, fix
    - **Build command**: `python3 tools/build_dist.py`
    - **Build output directory**: `dist`
 3. Deploy once and verify the generated `*.pages.dev` preview URL works.
-4. **Attach your custom subdomain** (e.g., `plan.festivalinternational.org`):
-   - In Cloudflare Pages → **Custom domains** → **Set up a custom domain** → enter `plan.festivalinternational.org`.
+4. **Attach your custom subdomain** (`schedule.festivalinternational.org`):
+   - In Cloudflare Pages → **Custom domains** → **Set up a custom domain** → enter `schedule.festivalinternational.org` (choose the **CNAME setup** option, not a full DNS transfer).
    - In **GoDaddy** (DNS for `festivalinternational.org`), add the `CNAME` record Cloudflare shows:
      - Type: `CNAME`
-     - Name: `plan`
+     - Name: `schedule`
      - Value: `<your-project>.pages.dev`
    - Wait a few minutes for SSL to activate automatically.
 5. **Point the Squarespace embed and link previews at the new address** (one small PR):
-   - Update `PLANNER` in `embed/squarespace-code-block.html` to `https://plan.festivalinternational.org/` and re-paste the Code Block in Squarespace.
+   - Update `PLANNER` in `embed/squarespace-code-block.html` to `https://schedule.festivalinternational.org/` and re-paste the Code Block in Squarespace.
    - Update the `og:url` and `og:image` tags in `index.html`, `lineup.html`, `itinerary.html`, `planner.html`, and `print.html`.
    - *(Note: do this before the 2027 lineup goes public. Standalone users start fresh on the new domain, while picks kept by the festival website stay intact.)*
 
