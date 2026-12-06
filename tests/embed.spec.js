@@ -237,3 +237,69 @@ test('embedded: seamless auto-height eliminates Squarespace padding/whitespace g
 
   expect(errors, 'no JavaScript errors').toEqual([]);
 });
+
+test('mobile app & WebView: compact header, list-only phone view, no list legend, and WebView-safe image save', async ({ page, baseURL }, testInfo) => {
+  const isPhone = testInfo.project.name === 'phone';
+  const errors = watchErrors(page, baseURL);
+
+  // Pre-seed fil-view = 'grid' to verify phones still force List view and hide the Grid/List toggle
+  await page.goto(baseURL + '/lineup.html?app=1');
+  await page.evaluate(() => localStorage.setItem('fil-view', JSON.stringify('grid')));
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/fil-app/);
+  await expect(page.locator('#view [data-id]').first()).toBeVisible();
+
+  if (isPhone) {
+    await expect(page.locator('.brand-logo')).toBeHidden();
+    await expect(page.locator('.view-seg')).toBeHidden();
+    await expect(page.locator('#view .cards').first()).toBeVisible();
+    await expect(page.locator('#view .grid-wrap')).toHaveCount(0);
+    await expect(page.locator('#legend')).toBeHidden();
+    // Compact mobile header leaves the first set card clearly above the fold
+    const firstCardTop = await page.locator('#view .card').first().evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    expect(firstCardTop, 'first set card visible above the fold on phone').toBeLessThan(480);
+  } else {
+    // Desktop still keeps Grid view + Grid/List toggle, and hides legend when switched to List view
+    await expect(page.locator('.view-seg')).toBeVisible();
+    await expect(page.locator('#view .grid-wrap')).toBeVisible();
+    await expect(page.locator('#legend')).toBeVisible();
+    await page.locator('#viewList').click();
+    await expect(page.locator('#legend')).toBeHidden();
+    await expect(page.locator('#groupBy')).toBeVisible();
+  }
+
+  // Simulate Grandstand's Android WebView (where Web Share files API is unavailable) before opening Save / Print
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }); });
+  // Navigate to Save / Print in app WebView mode: sessionStorage keeps fil-app/FILWebView active
+  await page.locator('#printLink').click();
+  await expect(page).toHaveURL(/\/print\.html/);
+  await expect(page.locator('html')).toHaveClass(/fil-app/);
+  await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
+  await page.locator('#fmtCard').click();
+  await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
+
+  // Preview image uses a data: URL (not blob:) and tapping the button opens full-screen viewer without firing a blob: link click
+  const imgSrc = await page.locator('#cardImg').getAttribute('src');
+  expect(imgSrc, 'WebView uses data: PNG for long-press safety').toMatch(/^data:image\/png;base64,/);
+  await page.evaluate(() => {
+    window.__blobClicks = 0;
+    const orig = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (/^(blob|data):/i.test(this.getAttribute('href') || '')) window.__blobClicks++;
+      return orig.apply(this, arguments);
+    };
+  });
+  await expect(page.locator('#saveImgBtn')).toContainText(/Full-screen to save/i);
+  await page.locator('#saveImgBtn').click();
+  await expect(page.locator('#imgFs')).toBeVisible();
+  expect(await page.evaluate(() => window.__blobClicks), 'no blob:/data: anchor download triggered in WebView').toBe(0);
+  // Tap image toggles bar visibility for clean screenshots; Close dismisses viewer
+  await page.locator('#imgFsStage img').first().click();
+  await expect(page.locator('#imgFs')).toHaveClass(/bare/);
+  await page.locator('#imgFsStage img').first().click();
+  await expect(page.locator('#imgFs')).not.toHaveClass(/bare/);
+  await page.locator('#imgFsClose').click();
+  await expect(page.locator('#imgFs')).toBeHidden();
+
+  expect(errors, 'no JavaScript errors in mobile app / WebView flow').toEqual([]);
+});

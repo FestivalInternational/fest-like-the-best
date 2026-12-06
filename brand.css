@@ -91,12 +91,12 @@ button, select { font: inherit; color: inherit; }
 /* On the two-column pages (planner, itinerary) the bar spans the full width above both columns */
 body > .brand-bar { grid-column: 1 / -1; }
 
-/* Embedded in the festival website (embed.js puts .fil-embed on <html>): the site's own header already
-   shows the festival logo, so the bar keeps the product name, the page links and the language menu
-   (on phones just the links and the menu, one row; see the phone sizes below). */
-.fil-embed .brand-logo { display: none; }
-.fil-embed .brand-bar { padding-top: 8px; padding-bottom: 8px; min-height: 85px; }
-.fil-embed .preview-note { margin-top: -8px; }
+/* Embedded in the festival website (embed.js puts .fil-embed on <html>) or in the festival mobile app
+   (.fil-app on <html>): the host already shows the festival header, so the bar drops the duplicate logo
+   (on phones, just the page links and language menu on one compact row; see the phone sizes below). */
+.fil-embed .brand-logo, .fil-app .brand-logo { display: none; }
+.fil-embed .brand-bar, .fil-app .brand-bar { padding-top: 8px; padding-bottom: 8px; min-height: 85px; }
+.fil-embed .preview-note, .fil-app .preview-note { margin-top: -8px; }
 /* Seamless auto-height mode (embed.js): let the document shrink and grow to its real content height */
 html.fil-embed-flow, html.fil-embed-flow body { height: auto; min-height: 0; }
 /* A print copy (the new tab "Print" opens from the embedded planner): page links would leave the
@@ -147,13 +147,15 @@ header h1 small {
 
 .btn.primary, #planBtn { font-family: var(--font-headline); font-style: italic; font-weight: 700; font-size: .95rem; letter-spacing: .03em; text-transform: uppercase; }
 
+@media (max-width: 760px) {
+  header h1 { font-size: 1.25rem; }
+  header h1 small { display: none; }
+}
 @media (max-width: 560px) {
-  header h1 small { display: block; margin: 6px 0 0; font-size: 1.15rem; }
-  .brand-bar { padding: 10px 16px; gap: 10px 12px; }
-  .brand-bar { min-height: 128px; }   /* two rows on phones + the preview strip */
-  .preview-note { flex-basis: calc(100% + 32px); margin: -10px -16px 0; font-size: .75rem; }
-  .brand-logo img { height: 26px; }
-  .brand-tag { font-size: 1.15rem; padding-top: 2px; }
+  .brand-bar { padding: 7px 14px; gap: 6px 10px; min-height: 98px; }   /* two compact rows on phones + preview strip */
+  .preview-note { flex-basis: calc(100% + 28px); margin: -7px -14px 0; padding: 3px 12px; font-size: .73rem; }
+  .brand-logo img { height: 22px; }
+  .brand-tag { font-size: 1.1rem; padding-top: 2px; }
   /* row 1: logo + tagline · row 2: page links + language menu */
   .brand-nav { flex: 1 1 200px; min-width: 0; order: 3; }
   .lang-pick { order: 4; }
@@ -164,10 +166,10 @@ header h1 small {
   }
   .lang-pick { padding-left: 6px; }
   .lang-pick select { font-size: .8rem; max-width: 82px; }
-  /* embedded: page links + language menu on one row (the festival page names the planner) */
-  .fil-embed .brand-tag { display: none; }
-  .fil-embed .brand-bar { padding-top: 6px; padding-bottom: 6px; min-height: 78px; }
-  .fil-embed .preview-note { margin-top: -6px; }
+  /* website embed & mobile app: page links + language menu on one compact row */
+  .fil-embed .brand-tag, .fil-app .brand-tag { display: none; }
+  .fil-embed .brand-bar, .fil-app .brand-bar { padding-top: 5px; padding-bottom: 5px; min-height: 62px; }
+  .fil-embed .preview-note, .fil-app .preview-note { margin-top: -5px; }
 }
 
 /* ---------- "About this artist" (artist.js): a bottom sheet on phones, a dialog on wider screens ---------- */

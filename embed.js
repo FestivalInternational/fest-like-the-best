@@ -226,4 +226,26 @@
     get: function (k, d) { var v = raw(k); if (v === null) return d; try { return JSON.parse(v); } catch (e) { return d; } },
     set: function (k, v) { setRaw(k, JSON.stringify(v)); }
   };
+
+  // Mobile app / in-app WebView detection (Grandstand InAppBrowser on Android/iOS, ?app=1, or social in-app browsers):
+  // - window.FILWebView: true in any in-app WebView (so print.html avoids <a href="blob:..." download>, which
+  //   triggers "This link type is not supported" in Grandstand's InAppBrowser).
+  // - window.FILApp + <html class="fil-app">: true for ?app=1 or native app WebViews (Android "; wv)" / iOS
+  //   WKWebView, excluding social apps), collapsing the duplicate festival logo row on phones.
+  var ua = navigator.userAgent || '';
+  var social = /FBAN|FBAV|Instagram|Line\//i.test(ua);
+  var androidWv = /;\s*wv\)/i.test(ua);
+  var iosWv = /(iPhone|iPad|iPod)/i.test(ua) && !/Safari\//i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
+  var paramApp = /[?&]app=1\b/.test(location.search);
+  var paramOff = /[?&]app=0\b/.test(location.search);
+  var storedApp = false;
+  try {
+    if (paramApp) sessionStorage.setItem('fil-app', '1');
+    else if (paramOff) sessionStorage.removeItem('fil-app');
+    storedApp = sessionStorage.getItem('fil-app') === '1';
+  } catch (e) {}
+  var inApp = !paramOff && (paramApp || storedApp || (!social && (androidWv || iosWv)));
+  window.FILApp = inApp;
+  window.FILWebView = inApp || social;
+  if (inApp) document.documentElement.classList.add('fil-app');
 })();
