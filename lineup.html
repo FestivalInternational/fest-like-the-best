@@ -376,7 +376,7 @@
   </div>
   <input class="search" id="search" type="search" data-i18n-ph="lu_search_ph" data-i18n-aria="lu_search_aria" placeholder="Search artists, countries, stages…" aria-label="Search">
   <label class="chk"><input type="checkbox" id="onlyPicked"> <span data-i18n="lu_only">Only my picks</span></label>
-  <a class="print-link" href="print.html"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span data-i18n="pr_btn">Print / Save as PDF</span></a>
+  <a class="print-link" id="printLink" href="print.html"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span data-i18n="pr_open_btn">Save / Print</span></a>
 </div>
 
 <main>
@@ -719,6 +719,8 @@ FIL.ready(function () {
     renderDayNav();
     document.getElementById('viewGrid').setAttribute('aria-pressed', state.view === 'grid');
     document.getElementById('viewList').setAttribute('aria-pressed', state.view === 'list');
+    var pl = document.getElementById('printLink');
+    if (pl) pl.href = 'print.html?' + (state.only ? 'view=mine&' : '') + 'day=' + encodeURIComponent(state.day);
 
     days.scrollLeft = keep.dl;
     if (same) {

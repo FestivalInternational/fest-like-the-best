@@ -26,7 +26,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JSON_FILES = ["data/schedule.json", "data/artists.json", "locations.json", "feed.config.json", "assets/poster-routes.json"]
-PAGES = ["lineup.html", "itinerary.html", "planner.html", "print.html", "common.js", "plan.js", "artist.js"]  # common.js injects the brand bar
+PAGES = ["lineup.html", "itinerary.html", "planner.html", "print.html", "common.js", "plan.js", "card.js", "artist.js"]  # common.js injects the brand bar
 PHOTO_MAX_BYTES = 250 * 1024  # artist photos are resized to ~150 KB by build_feed.py; warn well above that
 EMBARGOED_EDITIONS = ["2027"]  # must keep public_from = null until the lineup is announced
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".lighthouseci"}

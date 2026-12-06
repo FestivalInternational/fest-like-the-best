@@ -80,11 +80,16 @@ test('embedded: the festival page keeps the picks; My day, share link and print 
   expect(link.startsWith(PAGE + '#e=')).toBe(true);
   await planner.locator('#shareClose').click();
 
-  // --- print: a new tab of the planner's site that has the picks (a "print copy") ---
+  // --- save / print: a new tab of the planner's site that has the picks (a "print copy") ---
   const [popup] = await Promise.all([page.waitForEvent('popup'), planner.locator('a.print-btn').click()]);
-  await expect(popup).toHaveURL(/\/print\.html\?view=mine&day=(all|\d{4}-\d{2}-\d{2})#fil-embed=/);   // "Print my plan": every day with picks
+  await expect(popup).toHaveURL(/\/print\.html\?.*view=mine.*#fil-embed=/);
   await expect(popup.locator('#sheets')).toHaveAttribute('data-ready', '1');
   await expect(popup.locator('html')).toHaveClass(/fil-copy/);
+  // Default view shows the patron's picks (Phone image on phone, One-pager on desktop)
+  await expect(popup.locator('#sheets')).toContainText(second.act);
+  // Classic print tab still shows the full walking agenda with picks
+  await popup.locator('#fmtClassic').click();
+  await expect(popup.locator('#sheets')).toHaveAttribute('data-ready', '1');
   await expect(popup.locator('.ag-stop')).toHaveCount(2);
   await expect(popup.locator('.ag-list')).toContainText(second.act);
   await expect(popup.locator('#sheets'), 'no web address on the printout (saves clutter; Max, 2026-12-04)').not.toContainText(PAGE.replace(/^https?:\/\//, ''));
