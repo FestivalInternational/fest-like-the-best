@@ -4,6 +4,9 @@
 // planner on GitHub Pages is for the real festival page. See embed.js.
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
 
 const toMin = (t) => { const [h, m] = t.split(':'); return +h * 60 + +m; };
 const hostPage = (baseURL) => baseURL.replace('127.0.0.1', 'localhost') + '/tools/embed-test.html';
@@ -309,4 +312,91 @@ test('mobile app & WebView: compact header, list-only phone view, no list legend
   await expect(page.locator('#imgFs')).toBeHidden();
 
   expect(errors, 'no JavaScript errors in mobile app / WebView flow').toEqual([]);
+});
+
+test('service worker + Cloudflare pretty URLs (308): repeat mobile app open and background HTML refresh work without ERR_FAILED', async ({ page }) => {
+  const ROOT = path.join(__dirname, '..');
+  const MIME = {
+    '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css',
+    '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml'
+  };
+  let htmlRev = 'rev-1';
+  const server = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://127.0.0.1');
+    const p = u.pathname;
+    // Mimic Cloudflare Pages pretty URLs: *.html -> 308 -> extensionless (index.html -> /)
+    if (p === '/index.html') { res.writeHead(308, { Location: '/' + u.search }); return res.end(); }
+    if (/^\/(lineup|itinerary|planner|print)\.html$/.test(p)) {
+      res.writeHead(308, { Location: p.replace(/\.html$/, '') + u.search });
+      return res.end();
+    }
+    const rel = p === '/' ? 'index.html'
+      : /^\/(lineup|itinerary|planner|print)$/.test(p) ? p.slice(1) + '.html'
+      : p.slice(1);
+    const full = path.resolve(ROOT, rel);
+    if (!full.startsWith(ROOT) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+      res.writeHead(404); return res.end('Not found');
+    }
+    let body = fs.readFileSync(full);
+    if (p === '/lineup') {
+      body = Buffer.from(body.toString('utf8').replace('</head>', `<meta name="x-rev" content="${htmlRev}"></head>`));
+    }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(body);
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const errors = watchErrors(page, origin);
+
+  try {
+    // 1. First open via *.html?app=1 (follows 308 -> /lineup?app=1&sw=1) and activates sw.js
+    await page.goto(origin + '/lineup.html?app=1&sw=1');
+    await expect(page).toHaveURL(origin + '/lineup?app=1&sw=1');
+    await expect(page.locator('html')).toHaveClass(/fil-app/);
+    await expect(page.locator('#view [data-id]').first()).toBeVisible();
+    await expect.poll(async () => page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.ready;
+      return !!(reg.active && (await caches.keys()).some((k) => k.startsWith('fil-')));
+    })).toBe(true);
+
+    // 2. Navigate away (like leaving FLTB in the mobile app) and return via both *.html?app=1 and clean /lineup?app=1
+    await page.goto('about:blank');
+    const r2 = await page.goto(origin + '/lineup.html?app=1');
+    expect(r2.status(), 'cached *.html navigation succeeds with no redirected-response ERR_FAILED').toBe(200);
+    await expect(page.locator('html')).toHaveClass(/fil-app/);
+    await expect(page.locator('#view [data-id]').first()).toBeVisible();
+
+    await page.goto('about:blank');
+    const r3 = await page.goto(origin + '/lineup?app=1');
+    expect(r3.status(), 'clean /lineup?app=1 navigation succeeds').toBe(200);
+    await expect(page.locator('html')).toHaveClass(/fil-app/);
+    await expect(page.locator('#view [data-id]').first()).toBeVisible();
+
+    // 3. Background HTML refresh still works when navigating via *.html (despite Cloudflare 308 + redirect:'manual')
+    htmlRev = 'rev-2';
+    await page.goto('about:blank');
+    await page.goto(origin + '/lineup.html?app=1');
+    // Wait until the background refresh writes rev-2 into the cache
+    await expect.poll(async () => page.evaluate(async (url) => {
+      const hit = await caches.match(url);
+      return hit ? (await hit.text()).includes('content="rev-2"') : false;
+    }, origin + '/lineup')).toBe(true);
+    await page.goto('about:blank');
+    await page.goto(origin + '/lineup.html?app=1');
+    await expect(page.locator('meta[name="x-rev"]')).toHaveAttribute('content', 'rev-2');
+
+    // 4. Cache-miss navigation to a 308-redirecting *.html page while SW is active still serves a clean 200 OK
+    await page.evaluate(async (url) => {
+      for (const k of await caches.keys()) await (await caches.open(k)).delete(url);
+    }, origin + '/lineup');
+    await page.goto('about:blank');
+    const rMiss = await page.goto(origin + '/lineup.html?app=1');
+    expect(rMiss.status(), 'cache-miss *.html navigation cleans 308 response instead of failing').toBe(200);
+    await expect(page.locator('#view [data-id]').first()).toBeVisible();
+
+    expect(errors, 'no JavaScript errors during 308 + SW navigation').toEqual([]);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

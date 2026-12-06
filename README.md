@@ -149,6 +149,8 @@ This needs the Business, Core or a higher plan (Squarespace doesn't run JavaScri
 
 **Try it on this computer**: with `python serve.py` running, open **http://localhost:8765/tools/embed-test.html**, a stand-in for the festival page that runs the same code block (the planner loads from 127.0.0.1, a different site, as on the real page). Add `?sitelang=fr` to start the "site" in French. The checks run the same page (`tests/embed.spec.js`). Developer details are at the top of `embed.js`.
 
+**Mobile app (Grandstand InAppBrowser)**: point the app directly at **`https://schedule.festivalinternational.org/lineup?app=1`** (clean URL without `.html`, avoiding Cloudflare Pages' `308` redirect hop inside mobile WebViews). `?app=1` enables the compact mobile-app header and WebView-safe image saver (`embed.js`), and is remembered in `sessionStorage` across pages.
+
 ## Feedback and sharing
 
 - Every page has a slim **Preview** strip with a **Tell us what you think** link. It opens the Monday form "Fest like the Best · Feedback" (ZSandbox → Fest Like The Best folder); each response becomes an item on that board, with the page and language the person came from filled in automatically. The link lives in `common.js` (`FEEDBACK_URL`).
