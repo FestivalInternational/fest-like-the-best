@@ -140,7 +140,7 @@ This needs the Business, Core or a higher plan (Squarespace doesn't run JavaScri
 **How it works**
 
 - The page shows the planner from GitHub Pages in a frame, so planner updates (merged into `main`) reach the festival page within a minute. The code block itself rarely needs to change.
-- **Picks are kept by the festival page**: in the browser's storage for festivalinternational.org (keys starting `fil-embed:`), not in the frame. Browsers keep a framed page's own storage apart from everything else, and Safari on iPhone deletes it when Safari closes. Nothing is sent to any server. The planner's own address (marceneaux98.github.io) keeps its own picks, so someone who used it there starts with an empty plan on the festival page.
+- **Picks are kept by the festival page**: in the browser's storage for festivalinternational.org (keys starting `fil-embed:`), not in the frame. Browsers keep a framed page's own storage apart from everything else, and Safari on iPhone deletes it when Safari closes. Nothing is sent to any server. The planner's own address (festivalinternational.github.io) keeps its own picks, so someone who used it there starts with an empty plan on the festival page.
 - **Share** links point to the festival page (`…/your-page#e=2026&p=…`); opening one shows that plan in the planner there.
 - **Print** opens the printable schedule in a new tab with the picks in its address (after `#fil-embed=`). The printout itself carries no web address.
 - If the visitor switched the site's language with Weglot, the planner opens in that language (when it has it) and follows later switches.
