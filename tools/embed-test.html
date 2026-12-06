@@ -96,7 +96,7 @@
   langs.hidden = false;
 
   // The code block, exactly as pasted into Squarespace, pointed at this computer's planner
-  var LIVE = "var PLANNER = 'https://festivalinternational.github.io/fest-like-the-best/';";
+  var LIVE = "var PLANNER = 'https://schedule.festivalinternational.org/';";
   fetch('../embed/squarespace-code-block.html', { cache: 'no-cache' }).then(function (r) { return r.text(); }).then(function (html) {
     if (html.indexOf(LIVE) < 0) { block.textContent = 'embed/squarespace-code-block.html no longer has the line ' + LIVE; return; }
     block.innerHTML = html.replace(LIVE, "var PLANNER = '" + planner + "';");

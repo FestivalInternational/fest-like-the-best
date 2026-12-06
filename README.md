@@ -139,13 +139,13 @@ This needs the Business, Core or a higher plan (Squarespace doesn't run JavaScri
 
 **How it works**
 
-- The page shows the planner from GitHub Pages in a frame, so planner updates (merged into `main`) reach the festival page within a minute. The code block itself rarely needs to change.
-- **Picks are kept by the festival page**: in the browser's storage for festivalinternational.org (keys starting `fil-embed:`), not in the frame. Browsers keep a framed page's own storage apart from everything else, and Safari on iPhone deletes it when Safari closes. Nothing is sent to any server. The planner's own address (festivalinternational.github.io) keeps its own picks, so someone who used it there starts with an empty plan on the festival page.
+- The page shows the planner from Cloudflare Pages (`schedule.festivalinternational.org`) in a frame, so planner updates (merged into `main`) reach the festival page within a minute. The code block itself rarely needs to change.
+- **Picks are kept by the festival page**: in the browser's storage for festivalinternational.org (keys starting `fil-embed:`), not in the frame. Browsers keep a framed page's own storage apart from everything else, and Safari on iPhone deletes it when Safari closes. Nothing is sent to any server. The planner's own address (`schedule.festivalinternational.org`) keeps its own picks, so someone who used it there starts with an empty plan on the festival page.
 - **Share** links point to the festival page (`…/your-page#e=2026&p=…`); opening one shows that plan in the planner there.
 - **Print** opens the printable schedule in a new tab with the picks in its address (after `#fil-embed=`). The printout itself carries no web address.
 - If the visitor switched the site's language with Weglot, the planner opens in that language (when it has it) and follows later switches.
 - Only the festival's own site (any `….festivalinternational.org`), its `….squarespace.com` address and this computer can hold the planner this way (`EMBED_ORIGINS` in `embed.js`). Anywhere else it is the normal planner.
-- If the planner ever moves (for example to plan.festivalinternational.org), change the `PLANNER` line in the code block and paste it again. Picks kept by the festival page stay.
+- If the planner ever moves to a different address, change the `PLANNER` line in the code block and paste it again. Picks kept by the festival page stay.
 
 **Try it on this computer**: with `python serve.py` running, open **http://localhost:8765/tools/embed-test.html**, a stand-in for the festival page that runs the same code block (the planner loads from 127.0.0.1, a different site, as on the real page). Add `?sitelang=fr` to start the "site" in French. The checks run the same page (`tests/embed.spec.js`). Developer details are at the top of `embed.js`.
 
