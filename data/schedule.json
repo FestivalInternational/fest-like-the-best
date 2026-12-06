@@ -5,6 +5,15 @@
   "schedule_board": 18415859443,
   "artist_board": 18415859409
  },
+ "stages": {
+  "internationale": "Scène LUS Internationale",
+  "faisdodo": "Scène Ochsner Lafayette General Fais Do Do",
+  "lafayette": "Scène Wellcare Lafayette",
+  "biergarten": "LA Craft Biergarten",
+  "francosphere": "Scène Francosphère CODOFIL",
+  "pavillon": "Pavillon de Cuisine",
+  "jeunes": "Scène des Jeunes"
+ },
  "days": [
   {
    "date": "2026-04-22",

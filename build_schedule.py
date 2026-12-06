@@ -95,6 +95,7 @@ def main():
     src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "assets", "schedule.xlsx")
     header = None
     perfs, warnings = [], []
+    stage_display_counts = {}
     for cells in read_rows(src):
         vals = [cells.get(i, "") for i in range(max(cells) + 1)] if cells else []
         if "Schedule Name" in vals and "Start Time" in vals:
@@ -111,6 +112,10 @@ def main():
         if not stage:
             warnings.append("Unknown stage %r for %r - add it to STAGE_IDS" % (stage_name, g("Name")))
             continue
+        disp = re.sub(r"\s+", " ", g("Grandstand Category (STAGE)")).strip()
+        if disp:
+            counts = stage_display_counts.setdefault(stage, {})
+            counts[disp] = counts.get(disp, 0) + 1
         act = g("Act Name")
         sched = g("Schedule Name")
         note = ""
@@ -148,8 +153,14 @@ def main():
         dt = datetime.date.fromisoformat(d)
         days.append({"date": d, "label": dt.strftime("%a %b ") + str(dt.day), "weekday": dt.strftime("%A")})
 
+    stages_out = {
+        sid: max(counts.items(), key=lambda kv: kv[1])[0]
+        for sid, counts in sorted(stage_display_counts.items())
+    }
     out = {"edition": "spreadsheet", "updated": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat(),
            "source": {"file": os.path.basename(src)}, "days": days, "performances": perfs}
+    if stages_out:
+        out["stages"] = stages_out
     os.makedirs(os.path.join(HERE, "data"), exist_ok=True)
     with open(os.path.join(HERE, "data", "schedule.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1, ensure_ascii=False)

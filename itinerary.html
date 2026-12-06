@@ -72,7 +72,7 @@
   .act-link:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; border-radius: 4px; }
   .act-link .nw { white-space: nowrap; }
   .act-link svg { width: 17px; height: 17px; margin-left: 5px; vertical-align: -2px; color: var(--purple); }
-  .stop .where { font-size: .85rem; color: var(--muted); }
+  .stop .where { font-size: .85rem; color: var(--muted); line-height: 1.3; overflow-wrap: break-word; }
   .bar { position: relative; height: 8px; background: #eeecf3; border-radius: 4px; margin: 10px 0 6px; overflow: hidden; }
   .bar i { position: absolute; top: 0; bottom: 0; background: var(--stage); border-radius: 4px; }
   .catch { font-size: .82rem; }
@@ -118,7 +118,7 @@
     font-size: .82rem; font-weight: 600; color: var(--purple);
   }
   .stop .decided svg { flex: none; width: 18px; height: 18px; color: var(--to, var(--purple)); }
-  .stop .decided .what { flex: 1; }
+  .stop .decided .what { flex: 1; min-width: 0; line-height: 1.3; overflow-wrap: break-word; }
   .stop .decided[data-leg] { cursor: pointer; }
   .stop .decided .fold-btn { flex: none; min-height: 30px; padding: 3px 10px; font-size: .76rem; }
   .stop .decided b { font-variant-numeric: tabular-nums; }
@@ -177,8 +177,10 @@
   .mopt:hover { border-color: var(--orange); }
   .mopt[aria-pressed="true"] { border-color: var(--orange); background: #fff4ee; }
   .mopt b { font-variant-numeric: tabular-nums; grid-row: span 2; align-self: center; font-size: .95rem; }
-  .mopt span { color: var(--muted); }
-  .merch-line { color: var(--orange); font-weight: 700; margin-top: 6px; display: flex; gap: 6px; align-items: center; }
+  .mopt div { min-width: 0; line-height: 1.25; overflow-wrap: break-word; }
+  .mopt span { color: var(--muted); min-width: 0; line-height: 1.3; overflow-wrap: break-word; }
+  .merch-line { color: var(--orange); font-weight: 700; margin-top: 6px; display: flex; gap: 6px; align-items: flex-start; line-height: 1.3; }
+  .merch-line svg { flex: none; margin-top: 2px; }
   .merch-sub { color: var(--muted); margin-top: 4px; }
   /* shopping checklist: one card per kind of shop, each planned once over the festival */
   .shops-head { display: flex; align-items: center; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; }
@@ -529,7 +531,7 @@ FIL.ready(function () {
     // Stages in today's plan get a badge with their stop number(s); the poster's own labels name the stages.
     var nums = {};
     plan.stops.forEach(function (st, i) { (nums[st.p.stage] = nums[st.p.stage] || []).push(i + 1); });
-    R.locations.forEach(function (l) {
+    FIL.stages.forEach(function (l) {
       var used = nums[l.id]; if (!used) return;
       var html = '<span class="pin" style="background:' + stageColor(l.id) + '" title="' + esc(l.name) + '">' + used.join(', ') + '</span>';
       L.marker(sm.pt(l.id), { icon: L.divIcon({ className: '', html: html, iconSize: null }), zIndexOffset: 1000, interactive: false }).addTo(mapLayer);

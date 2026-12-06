@@ -9,7 +9,8 @@
 //   FIL.store.set(key, value)     localStorage normally, the festival page's storage when the planner is
 //   FIL.store.raw(key) / FIL.store.setRaw(key, value)   embedded there. Always save through it, never localStorage.
 //   FIL.embed                     null, or { origin, page, copy } of the festival web page holding the planner (embed.js)
-//   FIL.stages                    stages in display order: { id, name, color, ink, lat, lng } from locations.json (via routes.js)
+//   FIL.stages                    stages in display order: { id, name, shortName, color, ink, lat, lng } from locations.json
+//                                 (via routes.js); FIL.ready overlays full sponsored display names from schedule.json ("stages")
 //   FIL.stageById[id]
 //   FIL.stageColor(id)            colour for a stage id (falls back to brand purple)
 //   FIL.stageInk(id)              the same colour, darkened only as much as needed for white text to pass
@@ -68,10 +69,17 @@
   }
   var stages = (R && R.locations ? R.locations : []).map(function (l) {
     var color = l.color || FALLBACK;
-    return { id: l.id, name: l.name, color: color, ink: inkOf(color), lat: l.lat, lng: l.lng };
+    return { id: l.id, name: l.name, shortName: l.name, color: color, ink: inkOf(color), lat: l.lat, lng: l.lng };
   });
   var stageById = Object.create(null);
   stages.forEach(function (s) { stageById[s.id] = s; });
+  function applyStageNames(map) {
+    if (!map || typeof map !== 'object') return;
+    stages.forEach(function (s) {
+      var v = own(map, s.id);
+      if (typeof v === 'string' && v.trim()) s.name = v.trim();
+    });
+  }
   function stageColor(id) { return stageById[id] ? stageById[id].color : FALLBACK; }
   function stageInk(id) { return stageById[id] ? stageById[id].ink : FALLBACK; }
 
@@ -156,7 +164,7 @@
         var saved = r.headers.get('X-FIL-Saved');
         if (saved !== null) showSaved(saved);
         return r.json();
-      }).then(function (d) { window.SCHEDULE_DATA = d; }, function (err) {
+      }).then(function (d) { window.SCHEDULE_DATA = d; applyStageNames(d && d.stages); }, function (err) {
         window.SCHEDULE_DATA = null;
         window.SCHEDULE_ERROR = DATA_URL + ' — ' + (err && err.message || err);
       });

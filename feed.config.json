@@ -22,6 +22,7 @@
     "start": "hour",
     "end": "dup__of_start_time",
     "stage": "status66",
+    "stage_display": "text",
     "appears_on_schedule": "status8",
     "sponsor": "formula6",
     "artist_links": ["link_to_artists4", "link_to_artists6", "link_to_artists7", "link_to_artists8"]

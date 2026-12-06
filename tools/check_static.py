@@ -113,6 +113,16 @@ def check_json():
             problems.append("schedule has no performances")
         if not days:
             problems.append("schedule has no days")
+        stages_map = sched.get("stages")
+        if stages_map is not None:
+            if not isinstance(stages_map, dict):
+                problems.append("schedule stages field must be an object")
+            else:
+                for sid, sname in stages_map.items():
+                    if sid not in stage_ids:
+                        problems.append("stages: unknown stage id %r" % (sid,))
+                    elif not isinstance(sname, str) or not sname.strip():
+                        problems.append("stages: empty or non-string name for %r" % (sid,))
         if problems:
             for msg in problems[:20]:
                 fail("schedule: " + msg)
