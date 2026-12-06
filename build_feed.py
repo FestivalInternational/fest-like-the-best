@@ -428,13 +428,55 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
         ", %d kept from last time after a failed download" % failed if failed else "", removed)
 
 
+def format_stage_name(raw, opts=None):
+    """Normalize a Monday group title into a clean display name.
+
+    Mixed-case titles (e.g. 'Scène Francosphère CODOFIL') are kept verbatim so custom sponsor
+    casing is never disturbed. ALL-CAPS titles (e.g. 'SCÈNE LUS INTERNATIONALE', 'LUS LA CRAFT
+    BIERGARTEN') are title-cased while keeping configured acronyms uppercase and French/English
+    particles lowercase.
+    """
+    text = re.sub(r"\s+", " ", (raw or "").strip())
+    if not text or not text.isupper():
+        return text
+    opts = opts or {}
+    acronyms = {w.upper() for w in opts.get("acronyms") or ()}
+    lower_words = {w.lower() for w in opts.get("lowercase_words") or ()}
+    out = []
+    for idx, word in enumerate(text.split(" ")):
+        if word.upper() in acronyms:
+            out.append(word.upper())
+        elif idx > 0 and word.lower() in lower_words:
+            out.append(word.lower())
+        else:
+            # Handle hyphenated/apostrophe words cleanly (e.g. D'ACADIE -> d'Acadie, FAIS-DO-DO -> Fais-Do-Do)
+            parts = re.split(r"(['’\-])", word)
+            rebuilt = []
+            for p_idx, part in enumerate(parts):
+                if part in ("'", "’", "-"):
+                    rebuilt.append(part)
+                elif not part:
+                    continue
+                elif part.upper() in acronyms:
+                    rebuilt.append(part.upper())
+                elif (idx > 0 or p_idx > 0) and part.lower() in ("d", "l") and p_idx + 1 < len(parts) and parts[p_idx + 1] in ("'", "’"):
+                    rebuilt.append(part.lower())
+                else:
+                    rebuilt.append(part[0].upper() + part[1:].lower())
+            out.append("".join(rebuilt))
+    return " ".join(out)
+
+
 # ---------------------------------------------------------------- build
 def build(cfg, edition_key, token):
     ed = cfg["editions"][edition_key]
     sc, ac = cfg["schedule_columns"], cfg["artist_columns"]
     m = Monday(token)
 
-    stage_display_col = sc.get("stage_display")
+    sd_cfg = cfg.get("stage_display") or {}
+    sd_source = sd_cfg.get("source", "group")
+    sd_ignore = tuple(s.lower() for s in (sd_cfg.get("ignore_groups") or ()))
+    stage_display_col = sc.get("stage_display") if sd_source == "column" else None
     schedule_cols = [sc["date"], sc["start"], sc["end"], sc["stage"], sc["appears_on_schedule"], sc["sponsor"]]
     if stage_display_col:
         schedule_cols.append(stage_display_col)
@@ -465,11 +507,16 @@ def build(cfg, edition_key, token):
         if not stage:
             errors.append("Unknown stage %r on %s - add it to stage_ids in feed.config.json" % (stage_label, label))
             continue
-        if stage_display_col:
-            disp = re.sub(r"\s+", " ", ((c.get(stage_display_col) or {}).get("text") or "").strip())
-            if disp:
-                counts = stage_display_counts.setdefault(stage, {})
-                counts[disp] = counts.get(disp, 0) + 1
+        raw_disp = ""
+        if sd_source == "group":
+            grp_title = ((it.get("group") or {}).get("title") or "").strip()
+            if grp_title and not any(tok in grp_title.lower() for tok in sd_ignore):
+                raw_disp = format_stage_name(grp_title, sd_cfg)
+        elif stage_display_col:
+            raw_disp = re.sub(r"\s+", " ", ((c.get(stage_display_col) or {}).get("text") or "").strip())
+        if raw_disp:
+            counts = stage_display_counts.setdefault(stage, {})
+            counts[raw_disp] = counts.get(raw_disp, 0) + 1
         if not links:
             # Unfilled slot. Named non-artist events ("... - Opening Ceremonies") still count.
             if " - " in label:

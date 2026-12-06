@@ -18,6 +18,8 @@ import sys
 import zipfile
 import xml.etree.ElementTree as ET
 
+import build_feed
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
       "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
@@ -93,14 +95,31 @@ def parse_time(v):
 
 def main():
     src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "assets", "schedule.xlsx")
+    sd_cfg = {}
+    try:
+        with open(os.path.join(HERE, "feed.config.json"), encoding="utf-8") as f:
+            sd_cfg = json.load(f).get("stage_display") or {}
+    except (OSError, ValueError):
+        sd_cfg = {}
+    sd_ignore = tuple(s.lower() for s in (sd_cfg.get("ignore_groups") or ()))
+
     header = None
+    cur_group = ""
+    prev_single = ""
     perfs, warnings = [], []
     stage_display_counts = {}
     for cells in read_rows(src):
         vals = [cells.get(i, "") for i in range(max(cells) + 1)] if cells else []
+        non_empty = [v for v in vals if v]
         if "Schedule Name" in vals and "Start Time" in vals:
             header = {name: i for i, name in enumerate(vals)}
+            cur_group = prev_single
+            prev_single = ""
             continue
+        if len(non_empty) == 1 and len(vals) == 1:
+            prev_single = non_empty[0]
+            continue
+        prev_single = ""
         if not header:
             continue
         g = lambda k: cells.get(header.get(k, -1), "")
@@ -112,7 +131,9 @@ def main():
         if not stage:
             warnings.append("Unknown stage %r for %r - add it to STAGE_IDS" % (stage_name, g("Name")))
             continue
-        disp = re.sub(r"\s+", " ", g("Grandstand Category (STAGE)")).strip()
+        disp = ""
+        if cur_group and not any(tok in cur_group.lower() for tok in sd_ignore):
+            disp = build_feed.format_stage_name(cur_group, sd_cfg)
         if disp:
             counts = stage_display_counts.setdefault(stage, {})
             counts[disp] = counts.get(disp, 0) + 1
