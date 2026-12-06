@@ -13,7 +13,7 @@
 //
 // When you add a file every page needs, add it to CORE and raise VERSION; old saved copies are then
 // cleared the next time the patron opens the site with signal. Editing an existing file needs neither.
-var VERSION = 'fil-v4';
+var VERSION = 'fil-v5';
 var CORE = [
   './', 'index.html', 'lineup.html', 'itinerary.html', 'planner.html', 'print.html',
   'brand.css', 'embed.js', 'i18n.js', 'routes.js', 'common.js', 'plan.js', 'card.js', 'artist.js', 'overlay.js', 'site-overlay.js',
