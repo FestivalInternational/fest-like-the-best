@@ -22,62 +22,62 @@
 
   /* ---------- header ---------- */
   header {
-    background: linear-gradient(120deg, var(--blue), var(--purple));
-    color: #fff; padding: 18px 24px 0;
+    background: #fff; color: var(--ink); padding: 16px 24px 0; border-bottom: 1px solid var(--line);
   }
   .title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  h1 { margin: 0; font-size: 1.4rem; letter-spacing: .01em; }
-  h1 small { font-weight: 500; opacity: .85; font-size: .9rem; margin-left: 6px; }
-  .total { font-size: .9rem; opacity: .95; text-align: right; line-height: 1.45; }  /* = Jost's own, so no jump when the font loads */
-  .total b { font-variant-numeric: tabular-nums; }
-  .total .stamp { display: block; font-size: .72rem; opacity: .8; margin-top: 2px; }
-  .days { display: flex; gap: 4px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; }
+  h1 { margin: 0; font-size: 2rem; letter-spacing: .03em; }
+  h1 small { font-weight: 400; font-size: .96rem; margin-left: 10px; }
+  .total { font-size: .88rem; color: var(--muted); text-align: right; line-height: 1.45; }
+  .total b { font-variant-numeric: tabular-nums; color: var(--ink); }
+  .total .stamp { display: block; font-size: .72rem; color: var(--muted); margin-top: 2px; }
+  .days { display: flex; gap: 24px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
   /* Same height before and after the schedule loads, so nothing below jumps (layout shift) */
-  .days { min-height: calc(22px + 2.2rem); }
+  .days { min-height: 44px; }
   .days::-webkit-scrollbar { display: none; }
   .day {
-    border: none; background: rgba(255,255,255,.14); color: #fff; padding: 10px 16px 12px;
-    border-radius: 10px 10px 0 0; cursor: pointer; white-space: nowrap; text-align: left; line-height: 1.15;
+    border: none; background: none; color: var(--muted); padding: 5px 0 8px;
+    border-radius: 0; border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; text-align: left; line-height: 1.15;
   }
-  .day span { display: block; font-size: .72rem; opacity: .85; text-transform: uppercase; letter-spacing: .06em; }
-  .day strong { font-size: 1rem; }
+  .day span { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; }
+  .day strong { font-size: 1.02rem; }
+  .day:hover { color: var(--ink); }
   .day .badge {
     display: inline-block; min-width: 18px; padding: 1px 6px; margin-left: 6px; border-radius: 999px;
-    background: var(--orange); color: #fff; font-size: .72rem; font-weight: 700; text-align: center; vertical-align: 2px;
+    background: var(--purple); color: #fff; font-size: .72rem; font-weight: 700; text-align: center; vertical-align: 2px;
   }
-  .day[aria-selected="true"] { background: var(--bg); color: var(--ink); }
+  .day[aria-selected="true"] { background: none; color: var(--blue-ink); border-bottom-color: var(--blue); }
 
   /* ---------- toolbar ---------- */
   .toolbar {
     display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
-    padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--bg);
+    padding: 12px 24px; border-bottom: 1px solid var(--line); background: #fff;
     position: sticky; top: 0; z-index: 20;
   }
   /* Grid / List leads the row and is the biggest control; the search box stays compact beside it */
-  .seg { display: inline-flex; flex: none; border: 2px solid var(--purple); border-radius: 10px; overflow: hidden; background: #fff; }
+  .seg { display: inline-flex; flex: none; border: 1.5px solid var(--ink); border-radius: 6px; overflow: hidden; background: #fff; }
   .seg button {
-    display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 18px; border: none; background: none; cursor: pointer;
-    font: inherit; font-size: .95rem; font-weight: 700; color: var(--purple);
+    display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px; border: none; background: none; cursor: pointer;
+    font: inherit; font-size: .92rem; font-weight: 600; color: var(--ink);
   }
-  .seg button + button { border-left: 2px solid var(--purple); }
-  .seg button:hover { background: color-mix(in srgb, var(--purple) 8%, #fff); }
-  .seg button[aria-pressed="true"] { background: var(--purple); color: #fff; }
+  .seg button + button { border-left: 1.5px solid var(--ink); }
+  .seg button:hover { background: #f3f3f6; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
   .seg button:focus-visible { outline: 3px solid var(--orange); outline-offset: -3px; }
   .seg svg { width: 18px; height: 18px; flex: none; }
   .search {
-    flex: 0 1 260px; min-width: 0; height: 38px; padding: 0 10px 0 32px; font: inherit; font-size: .9rem; border: 1px solid var(--line);
-    border-radius: 8px; color: var(--ink);
-    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b6880' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E") no-repeat 10px 50% / 16px;
+    flex: 0 1 260px; min-width: 0; height: 38px; padding: 0 10px 0 32px; font: inherit; font-size: .88rem; border: 1px solid var(--line);
+    border-radius: 6px; color: var(--ink);
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23595965' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E") no-repeat 10px 50% / 16px;
   }
-  .chk { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .chk { display: inline-flex; align-items: center; gap: 6px; font-size: .86rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
   .chk input { accent-color: var(--purple); width: 16px; height: 16px; }
-  /* Opens print.html (black-and-white schedule to print or save as PDF) on the day shown here */
+  /* Opens print.html (Save & Print hub) on the day shown here */
   .print-link {
     margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; white-space: nowrap;
-    border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--purple);
-    font-size: .88rem; font-weight: 600; text-decoration: none;
+    border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink);
+    font-size: .86rem; font-weight: 500; text-decoration: none;
   }
-  .print-link:hover { background: var(--bg); }
+  .print-link:hover { background: #f5f5f7; }
   .print-link:focus-visible { outline: 3px solid var(--orange); outline-offset: 1px; }
 
   /* ---------- layout ---------- */
@@ -97,36 +97,31 @@
     position: sticky; top: 0; z-index: 3; background: #fff; border-bottom: 1px solid var(--line);
     padding: 8px 6px; font-size: .8rem; font-weight: 700; text-align: center; line-height: 1.15;
   }
-  /* Stage names in the festival's condensed display face, on the deep stage colour, with the bright
-     poster colour as a band underneath */
+  /* Airy editorial stage headers: dark uppercase name over a bold stage-colour stripe */
   .grid .stage-head {
-    background: linear-gradient(180deg, var(--stage-ink), color-mix(in srgb, var(--stage-ink) 80%, #000));
-    color: #fff; border-bottom: 5px solid var(--stage); box-shadow: inset -1px 0 rgba(255,255,255,.3);
+    background: #fff; color: var(--ink); border-bottom: 4px solid var(--stage); box-shadow: inset -1px 0 var(--line);
     display: flex; align-items: center; justify-content: center; padding: 8px 6px 7px;
-    font-family: var(--font-display); font-weight: 800; font-size: .92rem; line-height: 1.08;
-    text-transform: uppercase; letter-spacing: .03em; text-shadow: 0 1px 2px rgba(0,0,0,.35);
+    font-family: var(--font-nav); font-weight: 700; font-size: .8rem; line-height: 1.12;
+    text-transform: uppercase; letter-spacing: .04em;
     text-wrap: balance; overflow-wrap: break-word; hyphens: none;
   }
-  .grid .corner { border-bottom-width: 5px; }
+  .grid .corner { border-bottom-width: 4px; }
   .times { border-right: 1px solid var(--line); }
   .times div {
-    position: absolute; right: 8px; font-size: .76rem; font-weight: 600; color: var(--ink);
+    position: absolute; right: 8px; font-size: .74rem; font-weight: 600; color: var(--ink);
     transform: translateY(-50%); font-variant-numeric: tabular-nums; white-space: nowrap;
   }
-  .col { position: relative; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--stage) 3%, #fff); }
+  .col { position: relative; border-right: 1px solid var(--line); background: #fff; }
   .col:last-child { border-right: none; }
-  .hourline { position: absolute; left: 0; right: 0; border-top: 1px solid #ebe8f0; }
-  .hourline.half { border-top: 1px dashed #f0eef4; }
+  .hourline { position: absolute; left: 0; right: 0; border-top: 1px solid #ececf0; }
+  .hourline.half { border-top: 1px dashed #f3f3f6; }
 
   /* ---------- a set on the grid ----------
-     Top: a full-width time bar in the stage colour (bold white time; wraps at the dash only if it must).
-     Below: the name across the full block width (up to 3 lines), the origin, and, pinned to the
-     bottom, the artist's other shows ("Also: Sun 2 PM", a check mark = already in the plan).
-     Right end, touching the bottom of the time bar: the artist ("Bio") button; the name's first line stops short of it.
+     Airy editorial card: white card with a crisp stage-colour left stripe and stage-ink time header.
      Picked: the block turns solid stage colour and the time bar flips to white. */
   .set {
-    position: absolute; left: 3px; right: 3px; border-radius: 8px; overflow: hidden; container-type: inline-size;
-    background: color-mix(in srgb, var(--stage) 15%, #fff); border: 1px solid color-mix(in srgb, var(--stage) 50%, #fff);
+    position: absolute; left: 3px; right: 3px; border-radius: 5px; overflow: hidden; container-type: inline-size;
+    background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--stage);
     transition: box-shadow .12s, background-color .12s;
   }
   /* The whole block adds/removes the set; the artist button in its corner opens the artist sheet (artist.js) */
@@ -134,17 +129,17 @@
     display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0;
     border: none; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit;
   }
-  .set:hover { box-shadow: 0 3px 10px rgba(0,0,0,.14); z-index: 2; }
+  .set:hover { box-shadow: 0 3px 10px rgba(0,0,0,.12); border-color: color-mix(in srgb, var(--stage) 45%, var(--line)); border-left-color: var(--stage); z-index: 2; }
   .set:has(.set-hit:focus-visible) { outline: 3px solid var(--orange); outline-offset: 1px; }
   .set-hit:focus-visible { outline: none; }
   .set .when {
-    flex: none; min-height: 24px; padding: 4px 7px; line-height: 1.15;
-    background: var(--stage-ink); color: #fff; letter-spacing: .01em;
-    font-size: .76rem; font-weight: 700; overflow: hidden;
+    flex: none; min-height: 24px; padding: 4px 7px 0; line-height: 1.15;
+    background: none; color: var(--stage-ink); letter-spacing: .01em;
+    font-size: .75rem; font-weight: 700; overflow: hidden;
   }
   .set .body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 4px 7px 5px; overflow: hidden; }
   .set .act {
-    font-weight: 700; font-size: .84rem; line-height: 1.15; color: var(--ink); flex-shrink: 0;
+    font-weight: 600; font-size: .8rem; line-height: 1.2; color: var(--ink); flex-shrink: 0;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere;
   }
   /* room for the artist button beside the name's first lines (--bar = time bar height, set by fitSets) */
@@ -169,7 +164,7 @@
   }
 
   .set.picked { background: var(--stage-ink); border-color: var(--stage-ink); color: #fff; box-shadow: 0 2px 8px color-mix(in srgb, var(--stage-ink) 45%, transparent); }
-  .set.picked .when { background: #fff; color: var(--stage-ink); }
+  .set.picked .when { background: #fff; color: var(--stage-ink); padding-bottom: 4px; }
   .set.picked .act { color: #fff; }
   .set.picked .origin { color: #fff; }
   .set.picked .info-btn { box-shadow: none; }
@@ -235,7 +230,7 @@
   .card.picked { background: color-mix(in srgb, var(--stage) 9%, #fff); }
   .card.picked .tick { background: var(--stage); border-color: var(--stage); }
   /* Name and origin share a line when they fit ("Beauséjour · New Brunswick") */
-  .card .act { font-weight: 700; font-size: .98rem; margin-top: 3px; line-height: 1.2; }
+  .card .act { font-weight: 600; font-size: .95rem; margin-top: 3px; line-height: 1.25; }
   .card .meta { display: inline; margin-left: 6px; font-size: .8rem; font-weight: 600; color: color-mix(in srgb, var(--stage-ink) 70%, var(--ink)); }
   .card .also { font-size: .74rem; color: var(--purple); margin-top: 2px; line-height: 1.3; overflow-wrap: break-word; }
   .card .warn, .pick .warn { font-size: .75rem; color: var(--danger); font-weight: 600; margin-top: 2px; }
@@ -246,7 +241,7 @@
     position: sticky; top: 66px; margin: 16px 24px 24px 0; background: #fff; border: 1px solid var(--line);
     border-radius: 12px; padding: 16px; max-height: calc(100vh - 90px); overflow-y: auto;
   }
-  .panel h2 { margin: 0; font-size: 1rem; color: var(--purple); }
+  .panel h2 { margin: 0; font-size: 1rem; color: var(--blue-ink); }
   .panel .sub { margin: 2px 0 12px; font-size: .8rem; color: var(--muted); }
   .pick {
     border-left: 4px solid var(--stage); padding: 6px 0 6px 10px; margin-bottom: 8px; position: relative;
@@ -264,8 +259,8 @@
   .btn {
     border: none; border-radius: 8px; padding: 10px 14px; cursor: pointer; font-weight: 600; font-size: .9rem;
   }
-  .btn.primary { background: var(--orange); color: #fff; }
-  .btn.primary:disabled { background: #e9e6ef; color: var(--muted); cursor: not-allowed; }
+  .btn.primary { background: var(--purple); color: #fff; }
+  .btn.primary:disabled { background: #ececf0; color: #5c5c68; cursor: not-allowed; }
   .btn.ghost { background: none; color: var(--muted); border: 1px solid var(--line); }
   .btn.ghost:hover { background: var(--bg); }
   .soon { font-size: .75rem; color: var(--muted); text-align: center; }
@@ -325,8 +320,8 @@
   .dup::backdrop { background: rgba(28, 27, 34, .45); }
   .dup form { padding: 20px; }
   .dup h2 {
-    margin: 0 0 8px; color: var(--purple); font-size: 1.15rem;
-    font-family: var(--font-headline, inherit); font-style: italic; font-weight: 700; text-transform: uppercase;
+    margin: 0 0 8px; color: var(--blue-ink); font-size: 1.1rem;
+    font-family: var(--font-body); font-style: normal; font-weight: 600; text-transform: uppercase; letter-spacing: .02em;
   }
   .dup p { margin: 0; font-size: .95rem; }
   .dup ul { margin: 8px 0 12px; padding-left: 20px; font-weight: 600; }
@@ -371,16 +366,16 @@
   @media (max-width: 760px) {
     /* Phones: List view only (Grid is too cramped at phone width) and a much tighter header so sets show above the fold */
     .toolbar > .view-seg { display: none; }
-    header { padding: 9px 14px 0; }
+    header { padding: 10px 14px 0; }
     header .title-row { align-items: center; gap: 4px 10px; }
-    header h1 { font-size: 1.2rem; }
+    header h1 { font-size: 1.45rem; }
     header h1 small { display: none; }
     .total { font-size: .78rem; line-height: 1.2; text-align: right; }
     .total .stamp { display: none; }
-    .days { margin-top: 8px; min-height: 44px; }
-    .day { padding: 6px 12px 7px; }
+    .days { gap: 18px; margin-top: 8px; min-height: 40px; }
+    .day { padding: 4px 0 7px; }
     .day span { font-size: .66rem; }
-    .day strong { font-size: 1rem; }
+    .day strong { font-size: .98rem; }
     .toolbar { padding: 7px 14px; gap: 7px 8px; }
     .search { order: 1; flex: 1 1 130px; height: 36px; font-size: .86rem; }
     .print-link { order: 2; margin-left: 0; height: 36px; padding: 0 10px; font-size: .82rem; }
@@ -395,14 +390,14 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,400;0,500;0,600;0,700;1,700&family=Saira+Condensed:wght@500;700;800&family=Yellowtail&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&family=Poppins:wght@400;500;600;700&family=Yellowtail&display=swap">
 <link rel="stylesheet" href="brand.css">
 <link rel="icon" href="assets/swirl.png">
 <!-- First, before anything is drawn or saved: where picks are kept, and embedded mode (see embed.js) -->
 <script src="embed.js"></script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
-<meta name="theme-color" content="#542e91">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-title" content="Fest Best">
 <meta name="i18n-title" content="lu_doc_title">
 </head>

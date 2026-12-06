@@ -151,7 +151,6 @@ This needs the Business, Core or a higher plan (Squarespace doesn't run JavaScri
 
 **Mobile app (Grandstand InAppBrowser)**: point the app directly at **`https://schedule.festivalinternational.org/lineup?app=1`** (clean URL without `.html`, avoiding Cloudflare Pages' `308` redirect hop inside mobile WebViews). `?app=1` enables the compact mobile-app header and WebView-safe image saver (`embed.js`), and is remembered in `sessionStorage` across pages.
 
-## Feedback and sharing
+## Sharing
 
-- Every page has a slim **Preview** strip with a **Tell us what you think** link. It opens the Monday form "Fest like the Best · Feedback" (ZSandbox → Fest Like The Best folder); each response becomes an item on that board, with the page and language the person came from filled in automatically. The link lives in `common.js` (`FEEDBACK_URL`).
 - Link previews (Facebook, iMessage, Slack) use the `og:` tags in each page's `<head>` and `assets/og-image.png`. To redraw the picture, run the server and open `tools/og-image.html`, then Save. After publishing a change, ask Facebook to re-read the link with its Sharing Debugger (developers.facebook.com/tools/debug).
