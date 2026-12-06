@@ -32,6 +32,7 @@ ROOT_FILES = [
     "site-overlay.js",
     "common.js",
     "plan.js",
+    "card.js",
     "artist.js",
     "sw.js",
     "manifest.json",

@@ -18,6 +18,7 @@ What it checks (each line of output says OK or FAIL):
 
 Exit code 1 if any check fails, so GitHub Actions marks the run red.
 """
+import importlib.util
 import json
 import os
 import re
@@ -295,6 +296,23 @@ def check_offline():
         fail("offline: %s is listed in sw.js or manifest.json but doesn't exist" % f)
     if not missing:
         ok("offline: all %d files sw.js saves and %d app icons exist" % (len(local), len(icons)))
+
+    # Make sure tools/build_dist.py publishes every file sw.js precaches and every manifest icon
+    dist_path = os.path.join(ROOT, "tools", "build_dist.py")
+    if os.path.isfile(dist_path):
+        try:
+            spec = importlib.util.spec_from_file_location("build_dist", dist_path)
+            bd = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(bd)
+            published = set(bd.ROOT_FILES + bd.DATA_FILES + bd.ASSET_FILES)
+            pub_dirs = tuple(d.rstrip("/") + "/" for d in bd.ASSET_DIRS)
+            omitted = [f for f in sorted(set(local + icons)) if f not in published and not f.startswith(pub_dirs)]
+            for f in omitted:
+                fail("dist: %s is needed at runtime (sw.js/manifest.json) but missing from tools/build_dist.py" % f)
+            if not omitted:
+                ok("dist: tools/build_dist.py covers all %d offline/manifest files" % len(set(local + icons)))
+        except Exception as e:
+            fail("dist: could not load tools/build_dist.py: %s" % e)
 
 
 # ---------- 4. saving goes through embed.js ----------
