@@ -13,7 +13,7 @@
 //
 // When you add a file every page needs, add it to CORE and raise VERSION; old saved copies are then
 // cleared the next time the patron opens the site with signal. Editing an existing file needs neither.
-var VERSION = 'fil-v3';
+var VERSION = 'fil-v4';
 var CORE = [
   './', 'index.html', 'lineup.html', 'itinerary.html', 'planner.html', 'print.html',
   'brand.css', 'embed.js', 'i18n.js', 'routes.js', 'common.js', 'plan.js', 'card.js', 'artist.js', 'overlay.js', 'site-overlay.js',
@@ -30,7 +30,10 @@ function cleanResponse(r) {
   var c = r.clone();
   if (!c.redirected) return Promise.resolve(c);
   return c.blob().then(function (b) {
-    return new Response(b, { status: c.status, statusText: c.statusText, headers: c.headers });
+    var h = new Headers(c.headers);
+    h.delete('content-encoding');
+    h.delete('content-length');
+    return new Response(b, { status: c.status, statusText: c.statusText, headers: h });
   });
 }
 
@@ -106,8 +109,13 @@ function save(k, r) {
 
 // Each strategy starts the network request and registers saving it (e.waitUntil) straight away, so the
 // copy is saved even when the page was already answered from the saved one.
+// Navigate requests carry redirect:'manual', so fetch(req) on Cloudflare Pages' *.html -> /* 308 returns
+// an opaqueredirect (ok:false) that would never refresh the cache; follow redirects explicitly instead.
 function fetchAndSave(req, k, e) {
-  var fresh = fetch(req);
+  var target = req.mode === 'navigate'
+    ? new Request(req.url, { credentials: 'same-origin', redirect: 'follow' })
+    : req;
+  var fresh = fetch(target);
   e.waitUntil(fresh.then(function (r) { return save(k, r); }).catch(function () {}));
   return fresh;
 }
@@ -115,13 +123,15 @@ function fetchAndSave(req, k, e) {
 function savedFirst(req, e) {
   var k = key(req), fresh = fetchAndSave(req, k, e);
   return caches.match(k).then(function (hit) {
-    if (hit) return hit;
+    if (hit) return (req.mode === 'navigate' && hit.redirected) ? cleanResponse(hit) : hit;
     return fresh.then(function (r) {
       return (req.mode === 'navigate' && r.ok && r.redirected) ? cleanResponse(r) : r;
     }).catch(function () {
       // Offline and never saved: for a page, fall back to the Lineup page rather than an error.
       return req.mode === 'navigate'
-        ? caches.match(self.registration.scope + 'lineup').then(function (r) { return r || Response.error(); })
+        ? caches.match(self.registration.scope + 'lineup').then(function (r) {
+            return r ? (r.redirected ? cleanResponse(r) : r) : Response.error();
+          })
         : Response.error();
     });
   });
@@ -137,6 +147,8 @@ function networkFirst(req, e) {
     return caches.match(k).then(function (hit) {
       if (!hit) return fresh;   // nothing saved yet: keep waiting for the network
       var h = new Headers(hit.headers);
+      h.delete('content-encoding');
+      h.delete('content-length');
       h.set('X-FIL-Saved', hit.headers.get('Date') || '');
       return hit.blob().then(function (b) { return new Response(b, { status: 200, headers: h }); });
     });
