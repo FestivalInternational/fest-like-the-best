@@ -132,12 +132,22 @@ header h1 small {
   font-size: .96rem; color: var(--ink); opacity: 1; margin-left: 10px;
 }
 
-/* minimal underlined day tabs */
-.day { font-family: var(--font-body); font-variant-numeric: tabular-nums; }
-.day strong { font-family: var(--font-body); font-weight: 600; font-size: 1.02rem; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-.day[aria-selected="true"] {
-  background: none; color: var(--blue-ink); box-shadow: none; border-bottom-color: var(--fil-blue);
+/* defined bordered day selector tabs (6px corners matching festivalinternational.org) */
+.day {
+  font-family: var(--font-body); font-variant-numeric: tabular-nums;
+  background: #f4f4f8; color: var(--ink); border: 1.5px solid #d4d4df; border-radius: 6px;
+  transition: background-color .12s, border-color .12s, color .12s;
 }
+.day span { color: var(--muted); }
+.day strong { font-family: var(--font-body); font-weight: 600; font-size: 1.02rem; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.day:hover { background: #eaebf3; border-color: #9e9eb5; color: var(--ink); }
+.day:focus-visible { outline: 3px solid var(--fil-orange); outline-offset: 2px; }
+.day[aria-selected="true"] {
+  background: var(--blue-ink); border-color: var(--blue-ink); color: #ffffff;
+  box-shadow: 0 2px 6px rgba(21, 116, 176, .28);
+}
+.day[aria-selected="true"] span { color: #ffffff; }
+.day[aria-selected="true"] .badge { background: #ffffff; color: var(--blue-ink); }
 
 /* ---------- shared UI shapes & typography (6px corners like festivalinternational.org) ---------- */
 .search, .seg, .print-link, .btn, .stat, .leg-card, .choice, .mbtn, .mopt, .kind, .act-btn,
