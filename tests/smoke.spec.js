@@ -272,3 +272,70 @@ test('save & print hub: phone image, one-pager (time/stage) and shoulder-to-shou
 
   expect(errors, 'no JavaScript errors in Save & Print hub').toEqual([]);
 });
+
+// Sponsored stage names from schedule.json render across all pages with clean text wrapping and no clipping.
+test('sponsored stage names render across pages without clipping or matrix overflow', async ({ page, request, baseURL }) => {
+  const schedule = await (await request.get(baseURL + '/data/schedule.json')).json();
+  const stages = schedule.stages || {};
+  expect(Object.keys(stages).length, 'schedule.json provides sponsored stage names').toBeGreaterThan(0);
+
+  const sat = schedule.days.find((d) => d.weekday === 'Saturday');
+  const fais = stages.faisdodo;
+  const franco = stages.francosphere;
+  const phone = (page.viewportSize()?.width || 1000) < 760;
+
+  // --- Lineup: Saturday (all 7 stages active) ---
+  await page.goto('/lineup.html?day=' + sat.date);
+  if (!phone) {
+    // Grid headers show full sponsored names with no horizontal overflow
+    await expect(page.locator('.grid .stage-head').filter({ hasText: fais })).toHaveCount(1);
+    const gridHeadOver = await page.$$eval('.grid .stage-head', (els) =>
+      els.filter((el) => el.scrollWidth > el.clientWidth + 2).map((el) => el.textContent));
+    expect(gridHeadOver, 'no grid stage header overflows horizontally').toEqual([]);
+    // Switch to List view grouped by Stage
+    await page.locator('#viewList').click();
+  }
+  await expect(page.locator('#view .card .stg').filter({ hasText: fais }).first()).toBeVisible();
+  await page.locator('#groupBy [data-group="stage"]').click();
+  await expect(page.locator('#view .stage-h').filter({ hasText: fais })).toHaveCount(1);
+  // Accent-insensitive search matches both sponsor names and short names (e.g. francosphere -> Scène Francosphère CODOFIL)
+  await page.locator('#search').fill('francosphere');
+  await expect(page.locator('#view .stage-h').filter({ hasText: franco })).toHaveCount(1);
+  await page.locator('#search').fill('ochsner');
+  await expect(page.locator('#view .stage-h').filter({ hasText: fais })).toHaveCount(1);
+
+  // --- Stage map: dropdowns + matrix show sponsored names, distinct short column heads, no overflow or card clipping ---
+  await page.goto('/planner.html');
+  await expect(page.locator('#from option')).toContainText([fais]);
+  await page.locator('#from').selectOption('faisdodo');
+  await page.locator('#to').selectOption('internationale');
+  const matrixCheck = await page.evaluate(() => {
+    const tbl = document.getElementById('matrix');
+    const colHeads = Array.from(tbl.querySelectorAll('tr:first-child th')).slice(1).map((th) => th.textContent.trim());
+    const rowHeads = Array.from(tbl.querySelectorAll('th.row')).map((th) => th.textContent.trim());
+    const aside = document.querySelector('aside');
+    const res = document.getElementById('result');
+    const ov = document.getElementById('overlayBox');
+    return {
+      colHeads,
+      uniqueCols: new Set(colHeads).size,
+      rowHeads,
+      overflowX: tbl.scrollWidth - aside.clientWidth,
+      resultClipped: res.scrollHeight - res.clientHeight,
+      resultOverlap: res.getBoundingClientRect().bottom - ov.getBoundingClientRect().top,
+    };
+  });
+  expect(matrixCheck.uniqueCols, 'matrix column abbreviations are distinct (not all "Scène")').toBe(matrixCheck.colHeads.length);
+  expect(matrixCheck.rowHeads).toContain(fais);
+  expect(matrixCheck.overflowX, 'matrix fits inside sidebar without horizontal overflow').toBeLessThanOrEqual(2);
+  expect(matrixCheck.resultClipped, 'result card never clips vertically').toBeLessThanOrEqual(2);
+  expect(matrixCheck.resultOverlap, 'result card never overlaps content below it').toBeLessThanOrEqual(1);
+
+  // --- Classic print: stage column headers never clip horizontally or vertically ---
+  await page.goto('/print.html?layout=classic&day=' + sat.date);
+  await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
+  await expect(page.locator('.sh-th').filter({ hasText: fais })).toHaveCount(1);
+  const thClipped = await page.$$eval('.sh-th', (els) =>
+    els.filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).map((el) => el.textContent));
+  expect(thClipped, 'no classic print stage header clips').toEqual([]);
+});

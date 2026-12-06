@@ -91,18 +91,19 @@
   }
   .grid .corner { left: 0; z-index: 4; }
   .times { position: sticky; left: 0; z-index: 2; background: #fff; }
-  .grid { display: grid; position: relative; min-width: 840px; }
+  .grid { display: grid; position: relative; min-width: 880px; }
   /* Column heads filled with each stage's poster colour (the "ink" shade, so the white name stays readable) */
   .grid .corner, .grid .stage-head {
     position: sticky; top: 0; z-index: 3; background: #fff; border-bottom: 1px solid var(--line);
-    padding: 10px 6px; font-size: .8rem; font-weight: 700; text-align: center; line-height: 1.2;
+    padding: 8px 6px; font-size: .8rem; font-weight: 700; text-align: center; line-height: 1.15;
   }
   /* Airy editorial stage headers: dark uppercase name over a bold stage-colour stripe */
   .grid .stage-head {
     background: #fff; color: var(--ink); border-bottom: 4px solid var(--stage); box-shadow: inset -1px 0 var(--line);
-    display: flex; align-items: center; justify-content: center; padding: 10px 6px 8px;
-    font-family: var(--font-nav); font-weight: 600; font-size: .84rem; line-height: 1.1;
-    text-transform: uppercase; letter-spacing: .07em;
+    display: flex; align-items: center; justify-content: center; padding: 8px 6px 7px;
+    font-family: var(--font-nav); font-weight: 700; font-size: .8rem; line-height: 1.12;
+    text-transform: uppercase; letter-spacing: .04em;
+    text-wrap: balance; overflow-wrap: break-word; hyphens: none;
   }
   .grid .corner { border-bottom-width: 4px; }
   .times { border-right: 1px solid var(--line); }
@@ -188,8 +189,9 @@
   .slot h3 { margin: 0 0 6px; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   /* Grouped by stage: the heading carries the stage colour (the cards then skip the stage name) */
   .slot h3.stage-h {
-    display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; letter-spacing: .04em;
+    display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; letter-spacing: .03em;
     background: var(--stage-ink); color: #fff; font-family: var(--font-display); font-size: .95rem;
+    line-height: 1.15; text-wrap: balance; overflow-wrap: break-word;
   }
   /* One column on every screen: a schedule reads top to bottom (the grid is the side-by-side view) */
   .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
@@ -199,13 +201,13 @@
     background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--stage); border-radius: 10px;
   }
   .card-hit {
-    display: grid; grid-template-columns: auto 1fr; gap: 9px; align-items: start; text-align: left; cursor: pointer;
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px; align-items: start; text-align: left; cursor: pointer;
     width: 100%; height: 100%; padding: 7px 10px; border: none; background: none; color: inherit; border-radius: inherit; font: inherit;
   }
   .card:hover { border-color: color-mix(in srgb, var(--stage) 50%, var(--line)); border-left-color: var(--stage); }
   .card:has(.card-hit:focus-visible) { outline: 3px solid var(--orange); outline-offset: 1px; }
   .card-hit:focus-visible { outline: none; }
-  /* "Bio" pill, top right, beside the time line (which leaves room for it) */
+  /* "Bio" pill, top right, beside the time line (floated spacer lets wrapped stage names use the full card width underneath) */
   .card .info-btn {
     position: absolute; top: 6px; right: 6px; height: 28px; padding: 0 10px 0 7px;
     background: color-mix(in srgb, var(--stage) 12%, #fff); color: var(--stage-ink);
@@ -213,12 +215,14 @@
   }
   .card .info-btn .lbl { display: inline; }
   .card .info-btn:hover { background: color-mix(in srgb, var(--stage) 22%, #fff); }
-  .card .when-row { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-height: 24px; padding-right: 76px; }
+  .card .when-row { display: flow-root; min-height: 24px; line-height: 1.3; }
+  .card:has(.info-btn) .when-row::before { content: ""; float: right; width: 70px; height: 26px; }
+  html[lang="vi"] .card:has(.info-btn) .when-row::before { width: 92px; }
   .card .when {
-    display: inline-block; padding: 2px 7px; border-radius: 6px; background: var(--stage-ink); color: #fff;
+    display: inline-block; margin-right: 7px; vertical-align: baseline; padding: 2px 7px; border-radius: 6px; background: var(--stage-ink); color: #fff;
     font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
   }
-  .card .stg { font-size: .8rem; font-weight: 700; color: var(--stage-ink); }
+  .card .stg { font-size: .8rem; font-weight: 700; color: var(--stage-ink); overflow-wrap: break-word; }
   .tick {
     width: 22px; height: 22px; border-radius: 6px; border: 2px solid color-mix(in srgb, var(--stage) 60%, #fff);
     display: grid; place-items: center; font-weight: 800; font-size: .8rem; color: #fff; margin-top: 1px;
@@ -228,7 +232,7 @@
   /* Name and origin share a line when they fit ("Beauséjour · New Brunswick") */
   .card .act { font-weight: 600; font-size: .95rem; margin-top: 3px; line-height: 1.25; }
   .card .meta { display: inline; margin-left: 6px; font-size: .8rem; font-weight: 600; color: color-mix(in srgb, var(--stage-ink) 70%, var(--ink)); }
-  .card .also { font-size: .74rem; color: var(--purple); margin-top: 2px; }
+  .card .also { font-size: .74rem; color: var(--purple); margin-top: 2px; line-height: 1.3; overflow-wrap: break-word; }
   .card .warn, .pick .warn { font-size: .75rem; color: var(--danger); font-weight: 600; margin-top: 2px; }
   .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
 
@@ -244,7 +248,7 @@
   }
   .pick .t { font-size: .8rem; font-weight: 700; color: var(--stage-ink); font-variant-numeric: tabular-nums; }
   .pick .act { font-weight: 700; font-size: .9rem; padding-right: 22px; }
-  .pick .st { font-size: .78rem; color: var(--muted); }
+  .pick .st { font-size: .78rem; color: var(--muted); line-height: 1.25; overflow-wrap: break-word; }
   .pick .x {
     position: absolute; top: 4px; right: 0; border: none; background: none; cursor: pointer; color: var(--muted);
     font-size: 1rem; line-height: 1; padding: 2px 4px; border-radius: 4px;
@@ -304,7 +308,7 @@
   .set.compact.has-also .act { -webkit-line-clamp: 1; }
   .set.compact .also-days, .set.one-also .also-days { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card .twin-tag {
-    display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 999px;
+    display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 8px; line-height: 1.3; overflow-wrap: break-word;
     background: color-mix(in srgb, var(--purple) 12%, #fff); color: var(--purple); font-size: .75rem; font-weight: 600;
   }
 
@@ -378,6 +382,10 @@
     .group-by { order: 3; font-size: .78rem; }
     .group-by .seg button { min-height: 30px; padding: 0 10px; font-size: .78rem; }
     .chk { order: 4; margin-left: auto; font-size: .8rem; }
+    /* Put full sponsored stage names cleanly on their own full-width line below the time + Bio row on phones */
+    .card:has(.info-btn) .when-row::before { display: none; }
+    .card .when { margin-right: 0; }
+    .card .stg { display: block; margin-top: 5px; line-height: 1.22; }
   }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -505,12 +513,17 @@ FIL.ready(function () {
     if (I18N.lang === 'fr') s = s.replace(/(\d)[\s  ]*h[\s  ]*/g, '$1h');
     return s.replace(/^(\d[\d:.]*)([\s  ]*[^\d\s  –][^\d–]*)–(\d[\d:.]*)\2$/, '$1–$3$2');
   }
+  function foldText(s) {
+    s = String(s || '');
+    return (s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s).toLowerCase();
+  }
   function when(q) { return I18N.weekdayShort(q.date) + ' ' + fmt(q.s) + ' · ' + stageById[q.stage].name; }
   function matches(p) {
     if (state.only && !picks.has(p.id)) return false;
     if (!state.q) return true;
-    var hay = (p.act + ' ' + p.origin + ' ' + stageById[p.stage].name + ' ' + p.note).toLowerCase();
-    return state.q.split(/\s+/).every(function (w) { return hay.indexOf(w) >= 0; });
+    var st = stageById[p.stage];
+    var hay = foldText(p.act + ' ' + p.origin + ' ' + st.name + ' ' + (st.shortName || '') + ' ' + p.note);
+    return foldText(state.q).split(/\s+/).every(function (w) { return hay.indexOf(w) >= 0; });
   }
   function dayPicks(date) {
     return perfs.filter(function (p) { return p.date === date && picks.has(p.id); }).sort(function (a, b) { return a.s - b.s; });
@@ -592,7 +605,7 @@ FIL.ready(function () {
     var hourPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hour')) || 96;
     var ppm = hourPx / 60, height = (t1 - t0) * ppm;
 
-    var h = '<div class="grid-wrap"><div class="grid" style="grid-template-columns: 64px repeat(' + stages.length + ', minmax(110px, 1fr))">';
+    var h = '<div class="grid-wrap"><div class="grid" style="grid-template-columns: 64px repeat(' + stages.length + ', minmax(116px, 1fr))">';
     h += '<div class="corner"></div>';
     stages.forEach(function (s) { h += '<div class="stage-head" style="--stage:' + s.color + ';--stage-ink:' + s.ink + '">' + esc(s.name) + '</div>'; });
 
@@ -636,15 +649,21 @@ FIL.ready(function () {
   // gives up its origin line first, then shortens "Also" to one line, then name lines (down to one).
   // The time always stays: if it runs onto two lines, its text first gets a little smaller (to .68rem).
   function fitSets() {
-    // Stage names: as large as the column allows (long ones like INTERNATIONALE shrink on phones)
+    // Stage names: keep uniform display size unless a long word (like INTERNATIONALE or FRANCOSPHÈRE) needs to shrink to fit the column
     var range = document.createRange();
     view.querySelectorAll('.stage-head').forEach(function (h) {
-      var fs = 1.05, room = h.clientWidth - 8;
+      h.style.fontSize = '';
+      var fs = 0.92, room = h.clientWidth - 10;
       function widest() {
         range.selectNodeContents(h);
-        return Math.max.apply(null, Array.prototype.map.call(range.getClientRects(), function (r) { return r.width; }));
+        var rects = range.getClientRects();
+        if (!rects.length) return 0;
+        return Math.max.apply(null, Array.prototype.map.call(rects, function (r) { return r.width; }));
       }
-      while (widest() > room && fs > 0.75) { fs -= 0.05; h.style.fontSize = fs + 'rem'; }
+      while ((h.scrollWidth > h.clientWidth + 1 || widest() > room) && fs > 0.72) {
+        fs = Math.round((fs - 0.04) * 100) / 100;
+        h.style.fontSize = fs + 'rem';
+      }
     });
     view.querySelectorAll('.set').forEach(function (set) {
       var w = set.querySelector('.when'), fs = 0.76;

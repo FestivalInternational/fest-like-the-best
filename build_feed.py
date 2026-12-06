@@ -434,11 +434,16 @@ def build(cfg, edition_key, token):
     sc, ac = cfg["schedule_columns"], cfg["artist_columns"]
     m = Monday(token)
 
-    schedule_cols = [sc["date"], sc["start"], sc["end"], sc["stage"], sc["appears_on_schedule"], sc["sponsor"]] + sc["artist_links"]
+    stage_display_col = sc.get("stage_display")
+    schedule_cols = [sc["date"], sc["start"], sc["end"], sc["stage"], sc["appears_on_schedule"], sc["sponsor"]]
+    if stage_display_col:
+        schedule_cols.append(stage_display_col)
+    schedule_cols += sc["artist_links"]
     rows = m.board_items(ed["schedule_board"], schedule_cols)
 
     errors, warnings = [], []
     perfs, artist_ids = [], set()
+    stage_display_counts = {}
     earliest = cfg["validation"]["earliest_normal_start"]
 
     for it in rows:
@@ -460,6 +465,11 @@ def build(cfg, edition_key, token):
         if not stage:
             errors.append("Unknown stage %r on %s - add it to stage_ids in feed.config.json" % (stage_label, label))
             continue
+        if stage_display_col:
+            disp = re.sub(r"\s+", " ", ((c.get(stage_display_col) or {}).get("text") or "").strip())
+            if disp:
+                counts = stage_display_counts.setdefault(stage, {})
+                counts[disp] = counts.get(disp, 0) + 1
         if not links:
             # Unfilled slot. Named non-artist events ("... - Opening Ceremonies") still count.
             if " - " in label:
@@ -544,10 +554,28 @@ def build(cfg, edition_key, token):
         dt = datetime.date.fromisoformat(d)
         days.append({"date": d, "label": dt.strftime("%a %b ") + str(dt.day), "weekday": dt.strftime("%A")})
 
+    stages_out = {}
+    loc_order = []
+    try:
+        with open(os.path.join(HERE, "locations.json"), encoding="utf-8") as f:
+            loc_order = [l.get("id") for l in json.load(f).get("locations", []) if l.get("id")]
+    except (OSError, ValueError):
+        loc_order = []
+    ordered_stage_ids = [sid for sid in loc_order if sid in stage_display_counts] + sorted(
+        sid for sid in stage_display_counts if sid not in loc_order
+    )
+    for sid in ordered_stage_ids:
+        counts = stage_display_counts[sid]
+        best = max(counts.items(), key=lambda kv: kv[1])[0]
+        stages_out[sid] = best
+        if len(counts) > 1:
+            choices = ", ".join("%r (%d)" % (name, cnt) for name, cnt in counts.items())
+            warnings.append("Stage %s has multiple display names in Monday (%s); using %r" % (sid, choices, best))
+
     now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()
     schedule = {"edition": edition_key, "updated": now,
                 "source": {"schedule_board": ed["schedule_board"], "artist_board": ed["artist_board"]},
-                "days": days, "performances": perfs}
+                "stages": stages_out, "days": days, "performances": perfs}
     artists_out = {"edition": edition_key, "updated": now, "artists": artists}
     return schedule, artists_out, errors, warnings
 

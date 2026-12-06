@@ -92,6 +92,7 @@ class TestBuildFeedBuild(unittest.TestCase):
                     {"id": sc["start"], "hour": 18, "minute": 0},
                     {"id": sc["end"], "hour": 19, "minute": 15},
                     {"id": sc["stage"], "label": "Fais Do Do"},
+                    {"id": sc["stage_display"], "text": "Scène Ochsner Lafayette General Fais Do Do"},
                     {"id": sc["appears_on_schedule"], "label": "Yes"},
                     {"id": sc["sponsor"], "display_value": "- Sponsor X"},
                     {"id": sc["artist_links"][0], "linked_item_ids": ["999"]},
@@ -107,6 +108,7 @@ class TestBuildFeedBuild(unittest.TestCase):
                     {"id": sc["start"], "hour": 20, "minute": 0},
                     {"id": sc["end"], "hour": 21, "minute": 0},
                     {"id": sc["stage"], "label": "Fais Do Do"},
+                    {"id": sc["stage_display"], "text": "Hidden Draft Stage Name"},
                     {"id": sc["appears_on_schedule"], "label": "No"},
                     {"id": sc["sponsor"], "display_value": ""},
                     {"id": sc["artist_links"][0], "linked_item_ids": ["999"]},
@@ -122,6 +124,7 @@ class TestBuildFeedBuild(unittest.TestCase):
                     {"id": sc["start"], "hour": 8, "minute": 45},
                     {"id": sc["end"], "hour": 9, "minute": 45},
                     {"id": sc["stage"], "label": "Internationale"},
+                    {"id": sc["stage_display"], "text": "Scène LUS Internationale"},
                     {"id": sc["appears_on_schedule"], "label": "Yes"},
                     {"id": sc["sponsor"], "display_value": ""},
                     {"id": sc["artist_links"][0], "linked_item_ids": ["999"]},
@@ -155,11 +158,44 @@ class TestBuildFeedBuild(unittest.TestCase):
 
         self.assertEqual(errors, [])
         self.assertEqual(len(sched["performances"]), 2)
+        self.assertEqual(sched["stages"], {
+            "internationale": "Scène LUS Internationale",
+            "faisdodo": "Scène Ochsner Lafayette General Fais Do Do",
+        })
         self.assertTrue(any("Starts before" in w for w in warnings))
         a = arts["artists"]["999"]
         self.assertEqual(a["name"], "Zydeco Test Band")
         # Non-http(s) URLs must never reach the public JSON.
         self.assertEqual(a["links"], {"website": "https://example.com", "video": "http://youtu.be/abc"})
+
+    def test_stage_display_conflict_warns_and_picks_majority(self):
+        cfg = self._sample_cfg()
+        sc, ac = cfg["schedule_columns"], cfg["artist_columns"]
+
+        def make_row(idx, start_h, disp):
+            return {
+                "id": str(idx), "name": "Thu - Event %d" % idx, "group": {"id": "g1", "title": "Thu"},
+                "column_values": [
+                    {"id": sc["date"], "date": "2026-04-23"},
+                    {"id": sc["start"], "hour": start_h, "minute": 0},
+                    {"id": sc["end"], "hour": start_h + 1, "minute": 0},
+                    {"id": sc["stage"], "label": "Fais Do Do"},
+                    {"id": sc["stage_display"], "text": disp},
+                    {"id": sc["appears_on_schedule"], "label": "Yes"},
+                    {"id": sc["sponsor"], "display_value": ""},
+                ] + [{"id": lid, "linked_item_ids": []} for lid in sc["artist_links"]],
+            }
+
+        fake_rows = [
+            make_row(1, 14, "Scène Ochsner Lafayette General Fais Do Do"),
+            make_row(2, 16, "Scène Oschner Lafayette General Fais Do Do"),
+            make_row(3, 18, "Scène Ochsner Lafayette General Fais Do Do"),
+        ]
+        with mock.patch.object(build_feed.Monday, "board_items", return_value=fake_rows):
+            sched, _arts, errors, warnings = build_feed.build(cfg, "2026", "fake-token")
+        self.assertEqual(errors, [])
+        self.assertEqual(sched["stages"], {"faisdodo": "Scène Ochsner Lafayette General Fais Do Do"})
+        self.assertTrue(any("multiple display names" in w for w in warnings))
 
     def test_embargo_refuses_publish_for_2027(self):
         cfg = self._sample_cfg()

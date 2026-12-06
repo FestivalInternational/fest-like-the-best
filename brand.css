@@ -153,7 +153,7 @@ header h1 small {
   font-family: var(--font-body); font-size: 1rem; font-weight: 600; font-style: normal;
   text-transform: uppercase; letter-spacing: .03em; color: var(--blue-ink);
 }
-.stage-head { font-family: var(--font-nav); font-size: .84rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
+.stage-head { font-family: var(--font-nav); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .slot h3 { font-family: var(--font-nav); font-size: .88rem; font-weight: 700; letter-spacing: .07em; }
 
 /* Primary CTA buttons: clean Poppins medium in brand purple (matches site's primary buttons) */
@@ -242,7 +242,7 @@ header h1 small {
 .as-when {
   margin: 12px 0 0; padding-left: 10px; border-left: 4px solid var(--stage);
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: .9rem; font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.35; overflow-wrap: break-word; font-variant-numeric: tabular-nums;
 }
 .as-chip {
   display: inline-block; padding: 2px 9px; border-radius: 6px; font-size: .75rem; font-weight: 600; white-space: nowrap;
@@ -264,7 +264,7 @@ header h1 small {
 .as-also { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
 .as-also h3 { margin: 0 0 8px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .as-also ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.as-also li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.as-also li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: .9rem; line-height: 1.35; overflow-wrap: break-word; font-variant-numeric: tabular-nums; }
 
 .as-foot {
   flex: 0 0 auto; display: flex; justify-content: flex-end; background: #ffffff; border-top: 1px solid var(--line);

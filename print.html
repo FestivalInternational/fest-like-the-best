@@ -238,9 +238,10 @@
   }
   .op-day-h .cnt { font: 700 .78em/1 var(--font-display); font-style: normal; opacity: .88; letter-spacing: .05em; }
   .op-stage-h {
-    margin-top: .25em; padding: .2em .5em; border-radius: 4pt;
+    margin-top: .25em; padding: .22em .5em; border-radius: 4pt;
     background: var(--stage-ink); color: #fff;
-    font: 700 .95em/1.1 var(--font-display); text-transform: uppercase; letter-spacing: .05em;
+    font: 700 .95em/1.12 var(--font-display); text-transform: uppercase; letter-spacing: .04em;
+    text-wrap: balance; overflow-wrap: break-word;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
   .op-hour-h {
@@ -263,8 +264,8 @@
     font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: .02em;
   }
   .op-stg {
-    font: 700 .82em/1.1 var(--font-display); color: var(--stage-ink, var(--purple));
-    text-transform: uppercase; letter-spacing: .04em;
+    font: 700 .82em/1.15 var(--font-display); color: var(--stage-ink, var(--purple));
+    text-transform: uppercase; letter-spacing: .03em; overflow-wrap: break-word;
   }
   .op-act { font-weight: 700; font-size: 1em; color: var(--ink); overflow-wrap: anywhere; margin-top: .08em; }
   .op-item.shop .op-act { color: var(--orange); }
@@ -283,8 +284,8 @@
     margin: 0 0 .35em; font: 700 .86em/1 var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--purple);
   }
   .op-legend ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .25em; }
-  .op-legend li { display: flex; align-items: center; gap: 6pt; font-size: .86em; font-weight: 600; }
-  .op-legend i { width: 9pt; height: 9pt; border-radius: 2pt; flex: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .op-legend li { display: flex; align-items: flex-start; gap: 6pt; font-size: .86em; font-weight: 600; line-height: 1.2; }
+  .op-legend i { width: 9pt; height: 9pt; margin-top: 1.5pt; border-radius: 2pt; flex: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
   /* Ink-saver Black & White mode for One-pager */
   .page.op.bw { color: #000; }
@@ -307,8 +308,9 @@
   }
   .sh-th {
     grid-row: 1; align-self: stretch; display: flex; align-items: flex-end; justify-content: center; text-align: center;
-    padding: 0 2pt 3.5pt; border-bottom: 1.5pt solid #000;
-    font: 700 8.5pt/1.02 var(--font-display); letter-spacing: .04em; text-transform: uppercase;
+    padding: 2pt 2pt 3.5pt; border-bottom: 1.5pt solid #000;
+    font: 700 7.8pt/1.05 var(--font-display); letter-spacing: .02em; text-transform: uppercase;
+    text-wrap: balance; overflow-wrap: break-word; hyphens: none;
   }
   .sh-th.corner { grid-column: 1; justify-content: flex-end; padding-right: 4pt; font-weight: 500; letter-spacing: .08em; }
   .sh-band { grid-column: 1 / -1; border-top: .5pt dotted #000; }
@@ -349,7 +351,7 @@
   .ag-list { margin-top: 10pt; flex: none; }
   .ag-item { break-inside: avoid; }
   .ag-stop {
-    display: grid; grid-template-columns: .25in 1.3in minmax(0, 1fr); column-gap: 9pt; align-items: start;
+    display: grid; grid-template-columns: .25in 1.45in minmax(0, 1fr); column-gap: 9pt; align-items: start;
     border: 1pt solid #000; padding: 5pt 9pt 5pt 6pt;
   }
   .ag-num {
@@ -358,7 +360,7 @@
   }
   .ag-num svg { width: 11pt; height: 11pt; }
   .ag-time { grid-column: 2; grid-row: 1; padding-top: 1pt; font: 700 12pt/1.15 var(--font-display); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
-  .ag-stage { grid-column: 2; grid-row: 2; margin-top: 1pt; font: 700 8.5pt/1.2 var(--font-display); letter-spacing: .06em; text-transform: uppercase; }
+  .ag-stage { grid-column: 2; grid-row: 2; margin-top: 1pt; font: 700 8.2pt/1.12 var(--font-display); letter-spacing: .03em; text-transform: uppercase; overflow-wrap: break-word; }
   .ag-main { grid-column: 3; grid-row: 1 / span 2; }
   .ag-act { font: 700 12pt/1.2 var(--font-body); }
   .ag-origin { margin-left: 5pt; font-size: 9pt; font-weight: 500; }
@@ -1130,7 +1132,7 @@ FIL.ready(function () {
       if (!cols) return;
       var f = 1;
       cols.style.setProperty('--op-fit', f);
-      while ((cols.scrollHeight > cols.clientHeight + 1 || pg.scrollHeight > pg.clientHeight + 1) && f > 0.56) {
+      while ((cols.scrollHeight > cols.clientHeight + 1 || pg.scrollHeight > pg.clientHeight + 1) && f > 0.50) {
         f = Math.round((f - 0.03) * 100) / 100;
         cols.style.setProperty('--op-fit', f);
       }
@@ -1209,7 +1211,7 @@ FIL.ready(function () {
       var t1 = Math.ceil(Math.max.apply(null, main.map(function (p) { return p.e; })) / 15) * 15;
       var n15 = (t1 - t0) / 15, n5 = n15 * 3;
       h += '<div class="sh-grid" style="--n15:' + n15 + ';grid-template-columns:.62in repeat(' + STAGES.length + ', minmax(0, 1fr));' +
-        'grid-template-rows:var(--hdr) repeat(' + n5 + ', minmax(0, 1fr))">';
+        'grid-template-rows:minmax(var(--hdr), auto) repeat(' + n5 + ', minmax(0, 1fr))">';
       h += '<div class="sh-th corner">' + esc(T('pr_time')) + '</div>';
       STAGES.forEach(function (s, i) { h += '<div class="sh-th" style="grid-column:' + (i + 2) + '">' + esc(s.name) + '</div>'; });
       for (var k = 0; k < n15; k++) {
@@ -1323,6 +1325,14 @@ FIL.ready(function () {
     return el.scrollHeight <= el.clientHeight + 0.5;
   }
   function fitClassic() {
+    sheets.querySelectorAll('.sh-th:not(.corner)').forEach(function (el) {
+      var pt = 7.8;
+      el.style.fontSize = '';
+      while (el.scrollWidth > el.clientWidth + 0.5 && pt > 5.8) {
+        pt = Math.round((pt - 0.3) * 10) / 10;
+        el.style.fontSize = pt + 'pt';
+      }
+    });
     sheets.querySelectorAll('.sh-set').forEach(function (el) {
       if (fitBox(el, 0.8)) return;
       el.classList.add('no-o');

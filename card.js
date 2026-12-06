@@ -231,8 +231,14 @@
       day.groups.forEach(function (gr, gi) {
         if (gi > 0) y += spec.groupGap;
         if (gr.kind === 'stage') {
-          blocks.push({ kind: 'stageHead', y: y, h: spec.stageHeadH, label: gr.label, color: gr.color, ink: gr.ink });
-          y += spec.stageHeadH + spec.afterGroup;
+          ctx.font = '700 ' + spec.stageHeadSize + 'px ' + F_DISP;
+          var shLines = wrapLines(ctx, gr.label.toUpperCase(), colW - spec.padX * 2 - 4, 2);
+          var shLH = Math.round(spec.stageHeadSize * 1.12);
+          var shH = shLines.length > 1
+            ? Math.max(spec.stageHeadH, shLines.length * shLH + Math.max(10, spec.stageHeadH - spec.stageHeadSize))
+            : spec.stageHeadH;
+          blocks.push({ kind: 'stageHead', y: y, h: shH, lines: shLines, lh: shLH, color: gr.color, ink: gr.ink });
+          y += shH + spec.afterGroup;
         } else if (gr.kind === 'hour' && spec.showHourHeads) {
           blocks.push({ kind: 'hourHead', y: y, h: spec.hourHeadH, label: gr.label });
           y += spec.hourHeadH + spec.afterHour;
@@ -242,34 +248,56 @@
           if (ii > 0) y += spec.itemGap;
           if (spec.singleLine) {
             // Ultra-compact single-row card (used for dense lock screens / sheets):
-            // [time]  [act]  [stage]  (+ optional slim walk line underneath)
+            // [time]  [act]  [stage]  — long stage names wrap cleanly onto a slim sub-line so text is never squished
             ctx.font = '700 ' + spec.timeSize + 'px ' + F_DISP;
             var timeW = Math.max(spec.timeColW, ctx.measureText(it.time).width + 10);
-            var stW = 0;
+            var stW = 0, stInline = '', stLines = [], stLH = Math.round(spec.stageSize * 1.15);
             if (it.stage) {
               ctx.font = '700 ' + spec.stageSize + 'px ' + F_DISP;
-              stW = Math.min(colW * 0.28, ctx.measureText(it.stage.toUpperCase()).width + 12);
+              var stUpper = it.stage.toUpperCase();
+              var natW = ctx.measureText(stUpper).width + 10;
+              if (colW >= 700 && natW <= innerW * 0.36 && innerW - timeW - natW - 8 >= innerW * 0.34) {
+                stW = natW;
+                stInline = stUpper;
+              } else {
+                stLines = wrapLines(ctx, stUpper, innerW, 2);
+              }
             }
             var actMax = Math.max(80, innerW - timeW - stW - (stW ? 8 : 0));
             ctx.font = '700 ' + spec.actSize + 'px ' + F_BODY;
             var actLines = wrapLines(ctx, it.act, actMax, spec.maxActLines);
             var h = spec.padY * 2 + Math.max(spec.actLH * actLines.length, spec.timeSize + 2);
+            if (stLines.length) h += 3 + stLH * stLines.length;
             var walkLines = [];
             if (it.walkCue) {
               ctx.font = '600 ' + spec.walkSize + 'px ' + F_BODY;
-              walkLines = wrapLines(ctx, it.walkCue, innerW, 1);
+              walkLines = wrapLines(ctx, it.walkCue, innerW, 2);
               h += spec.walkGap + spec.walkLH * walkLines.length;
             }
             blocks.push({
               kind: 'item', singleLine: true, y: y, h: h, item: it,
-              timeW: timeW, stW: stW, actLines: actLines, walkLines: walkLines
+              timeW: timeW, stW: stW, stageInline: stInline, stageLines: stLines, stageLH: stLH,
+              actLines: actLines, walkLines: walkLines
             });
             y += h;
           } else {
-            // Standard crisp 2-row card: Row 1 = time (+ stage pill when grouped by time); Row 2 = act (+ origin); Row 3 = optional walk cue
+            // Standard crisp 2-row card: Row 1 = time (+ stage beside it if it fits, else wrapped cleanly below); Row 2 = act (+ origin); Row 3 = optional walk cue
+            ctx.font = '700 ' + spec.timeSize + 'px ' + F_DISP;
+            var pillW = ctx.measureText(it.time).width + spec.pillPadX * 2;
+            var stageInline = '', stageLines = [], stageLH = Math.round(spec.stageSize * 1.15);
+            if (it.stage) {
+              ctx.font = '700 ' + spec.stageSize + 'px ' + F_DISP;
+              var stageUpper = it.stage.toUpperCase();
+              var stRoom = innerW - pillW - spec.metaGapX;
+              if (ctx.measureText(stageUpper).width <= stRoom) {
+                stageInline = stageUpper;
+              } else {
+                stageLines = wrapLines(ctx, stageUpper, innerW, 2);
+              }
+            }
             ctx.font = '700 ' + spec.actSize + 'px ' + F_BODY;
             var actLines = wrapLines(ctx, it.act, innerW, spec.maxActLines);
-            var h = spec.padY * 2 + spec.metaH + spec.metaGap + spec.actLH * actLines.length;
+            var h = spec.padY * 2 + spec.metaH + (stageLines.length ? 4 + stageLH * stageLines.length : 0) + spec.metaGap + spec.actLH * actLines.length;
             var originLines = [];
             if (it.origin && spec.showOrigin) {
               ctx.font = '500 ' + spec.originSize + 'px ' + F_BODY;
@@ -283,7 +311,8 @@
               h += spec.walkGap + spec.walkLH * walkLines.length;
             }
             blocks.push({
-              kind: 'item', singleLine: false, y: y, h: h, item: it,
+              kind: 'item', singleLine: false, y: y, h: h, item: it, pillW: pillW,
+              stageInline: stageInline, stageLines: stageLines, stageLH: stageLH,
               actLines: actLines, originLines: originLines, walkLines: walkLines
             });
             y += h;
@@ -326,7 +355,12 @@
         ctx.fillStyle = '#ffffff';
         ctx.font = '700 ' + spec.stageHeadSize + 'px ' + F_DISP;
         ctx.textBaseline = 'middle';
-        ctx.fillText(b.label.toUpperCase(), x0 + spec.padX + 2, y + b.h / 2 + 1, colW - spec.padX * 2 - 4);
+        var shTotal = b.lines.length * b.lh;
+        var shY = y + (b.h - shTotal) / 2 + b.lh / 2 + 1;
+        b.lines.forEach(function (ln) {
+          ctx.fillText(ln, x0 + spec.padX + 2, shY);
+          shY += b.lh;
+        });
         ctx.textBaseline = 'alphabetic';
         return;
       }
@@ -391,17 +425,28 @@
             ay += spec.actLH;
           });
 
-          // Stage label right-aligned (when grouped by time)
-          if (it.stage) {
+          // Stage label right-aligned when it fits comfortably, otherwise wrapped cleanly below
+          if (b.stageInline) {
             ctx.fillStyle = stageTxt;
             ctx.font = '700 ' + spec.stageSize + 'px ' + F_DISP;
             ctx.textAlign = 'right';
-            ctx.fillText(it.stage.toUpperCase(), x0 + colW - spec.padX, cy + 2, Math.max(40, b.stW - 4));
+            ctx.fillText(b.stageInline, x0 + colW - spec.padX, cy + 2);
             ctx.textAlign = 'left';
           }
 
+          var curY = cy + Math.max(spec.actLH * b.actLines.length, spec.timeSize + 2);
+          if (b.stageLines && b.stageLines.length) {
+            curY += 3;
+            ctx.fillStyle = stageTxt;
+            ctx.font = '700 ' + spec.stageSize + 'px ' + F_DISP;
+            b.stageLines.forEach(function (ln) {
+              ctx.fillText(ln, tx, curY);
+              curY += b.stageLH;
+            });
+          }
+
           if (b.walkLines.length) {
-            var wy = cy + Math.max(spec.actLH * b.actLines.length, spec.timeSize + 2) + spec.walkGap;
+            var wy = curY + spec.walkGap;
             ctx.fillStyle = it.warn ? pal.warnInk : pal.walkInk;
             ctx.font = '600 ' + spec.walkSize + 'px ' + F_BODY;
             b.walkLines.forEach(function (ln) {
@@ -418,25 +463,33 @@
         var metaMid = cy + spec.metaH / 2;
         // Time badge
         ctx.font = '700 ' + spec.timeSize + 'px ' + F_DISP;
-        var tw = ctx.measureText(it.time).width;
-        var pillW = tw + spec.pillPadX * 2;
+        var pillW = b.pillW || (ctx.measureText(it.time).width + spec.pillPadX * 2);
         roundRect(ctx, tx, cy, pillW, spec.metaH, Math.round(spec.metaH * 0.28));
         ctx.fillStyle = isShop ? BRAND.orange : (pal.dark ? accent : (it.stageInk || BRAND.purple));
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.fillText(it.time, tx + spec.pillPadX, metaMid + 1);
 
-        // Stage name next to time pill (omitted when already under a stage heading)
-        if (it.stage) {
+        // Stage name next to time pill (or wrapped cleanly below when long)
+        if (b.stageInline) {
           ctx.fillStyle = stageTxt;
           ctx.font = '700 ' + spec.stageSize + 'px ' + F_DISP;
-          var stRoom = Math.max(40, x0 + colW - spec.padX - (tx + pillW + spec.metaGapX));
-          ctx.fillText(it.stage.toUpperCase(), tx + pillW + spec.metaGapX, metaMid + 1, stRoom);
+          ctx.fillText(b.stageInline, tx + pillW + spec.metaGapX, metaMid + 1);
         }
 
-        // Act name
+        // Wrapped stage name (when too wide beside the time pill) + Act name
         ctx.textBaseline = 'top';
-        var ay2 = cy + spec.metaH + spec.metaGap;
+        var ay2 = cy + spec.metaH;
+        if (b.stageLines && b.stageLines.length) {
+          ay2 += 4;
+          ctx.fillStyle = stageTxt;
+          ctx.font = '700 ' + spec.stageSize + 'px ' + F_DISP;
+          b.stageLines.forEach(function (ln) {
+            ctx.fillText(ln, tx, ay2);
+            ay2 += b.stageLH;
+          });
+        }
+        ay2 += spec.metaGap;
         ctx.fillStyle = isShop ? (pal.dark ? '#ffb48e' : BRAND.orange) : pal.ink;
         ctx.font = '700 ' + spec.actSize + 'px ' + F_BODY;
         b.actLines.forEach(function (ln) {
