@@ -56,7 +56,7 @@
     host = readCopy(window.name.slice(MARK.length));
     var anc = location.ancestorOrigins;   // the real parent's origin (Chrome, Safari; not Firefox)
     if (host && anc && anc.length && anc[0] !== host.origin) host = null;
-  } else if (!framed && location.hash.indexOf(HASH) === 0 && /\/print\.html$/.test(location.pathname)) {
+  } else if (!framed && location.hash.indexOf(HASH) === 0 && /\/print(?:\.html)?$/.test(location.pathname)) {
     try { host = readCopy(decodeURIComponent(location.hash.slice(HASH.length))); } catch (e) { host = null; }
     copy = !!host;
   }
@@ -91,13 +91,15 @@
     var flowMq = /^\d+$/.test(flowSpec) && window.matchMedia ? window.matchMedia('(max-width: ' + flowSpec + 'px)') : null;
     function isFlow() { return canResize && (flowSpec === 'all' || !!(flowMq && flowMq.matches)); }
 
-    var view = null, lastMode = null, lastHeight = 0, sizeRaf = 0;
+    var view = null, lastMode = null, lastHeight = 0, sizeRaf = 0, readySized = false;
     function syncSize() {
       sizeRaf = 0;
       if (!canResize) return;
       var flow = isFlow();
       root.classList.toggle('fil-embed-flow', flow);
       if (flow) {
+        // Wait for initial data render (FIL.ready -> syncSize) before shrinking from the screen-sized default
+        if (!readySized && window.SCHEDULE_DATA === undefined) return;
         if (!document.body) return;
         var h = Math.ceil(document.body.getBoundingClientRect().height) + 2;
         if (h < 100) return;
@@ -124,6 +126,7 @@
         }
         window.addEventListener('load', syncSize);
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncSize);
+        setTimeout(function () { if (!readySized) { readySized = true; syncSize(); } }, 1500);
         if (flowMq) {
           var onMq = function () { lastMode = null; syncSize(); };
           if (flowMq.addEventListener) flowMq.addEventListener('change', onMq);
@@ -158,6 +161,7 @@
     var embedApi = {
       origin: host.origin, page: host.page, copy: copy, resize: canResize,
       printHash: function () { return HASH + encodeURIComponent(copyText(true)); },
+      syncSize: function () { readySized = true; syncSize(); },
       scrollTo: function (y, smooth) {
         if (!isFlow()) return false;
         post({ fil: 1, type: 'scroll', y: Math.max(0, Math.round(y || 0)), smooth: !!smooth });

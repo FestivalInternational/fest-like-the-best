@@ -13,7 +13,7 @@
 //
 // When you add a file every page needs, add it to CORE and raise VERSION; old saved copies are then
 // cleared the next time the patron opens the site with signal. Editing an existing file needs neither.
-var VERSION = 'fil-v2';
+var VERSION = 'fil-v3';
 var CORE = [
   './', 'index.html', 'lineup.html', 'itinerary.html', 'planner.html', 'print.html',
   'brand.css', 'embed.js', 'i18n.js', 'routes.js', 'common.js', 'plan.js', 'card.js', 'artist.js', 'overlay.js', 'site-overlay.js',
@@ -25,12 +25,23 @@ var CORE = [
 var OTHER_SITES = /^https:\/\/(cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet\/|fonts\.googleapis\.com\/|fonts\.gstatic\.com\/)/;
 var NETWORK_WAIT = 3500; // ms to wait for fresh schedule data before using the saved copy
 
+// Cloudflare Pages redirects *.html -> clean URLs; browsers reject redirected responses on navigate requests.
+function cleanResponse(r) {
+  var c = r.clone();
+  if (!c.redirected) return Promise.resolve(c);
+  return c.blob().then(function (b) {
+    return new Response(b, { status: c.status, statusText: c.statusText, headers: c.headers });
+  });
+}
+
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (cache) {
     // One by one, so a single missing file doesn't stop the rest from being saved.
     return Promise.all(CORE.map(function (url) {
       return fetch(new Request(url, { cache: 'reload' })).then(function (r) {
-        if (r.ok) return cache.put(url, r);
+        if (!r.ok) return;
+        var k = keyOf(new URL(url, self.registration.scope).href, false);
+        return cleanResponse(r).then(function (c) { return cache.put(k, c); });
       }).catch(function () {});
     }));
   }).then(function () { return self.skipWaiting(); }));
@@ -49,10 +60,12 @@ self.addEventListener('message', function (e) {
   if (d.type !== 'save' || !Array.isArray(d.urls)) return;
   e.waitUntil(caches.open(VERSION).then(function (cache) {
     return Promise.all(d.urls.filter(handled).map(function (url) {
-      return cache.match(url).then(function (hit) {
+      var k = keyOf(url, false);
+      return cache.match(k).then(function (hit) {
         if (hit) return;
         return fetch(url, { mode: sameSite(url) ? 'same-origin' : 'cors' }).then(function (r) {
-          if (r.ok) return cache.put(url, r);
+          if (!r.ok) return;
+          return cleanResponse(r).then(function (c) { return cache.put(k, c); });
         }).catch(function () {});
       });
     }));
@@ -67,11 +80,14 @@ function handled(url) {
   }
   return OTHER_SITES.test(url);
 }
-// Pages are saved without their ?lang=… / ?day=… part, so one saved copy serves every variant.
-function key(req) {
-  if (req.mode === 'navigate' || /\.html$|\/$/.test(req.url.split('?')[0])) return req.url.split('?')[0];
-  return req.url;
+// Pages are saved without their ?lang=… / ?day=… part and without .html (Cloudflare Pages pretty URLs),
+// so /lineup and /lineup.html share one saved copy.
+function keyOf(url, isNav) {
+  var u = url.split(/[?#]/)[0];
+  if (isNav || /\.html$|\/$/.test(u)) return u.replace(/\/index\.html$/, '/').replace(/\.html$/, '');
+  return url;
 }
+function key(req) { return keyOf(req.url, req.mode === 'navigate'); }
 
 self.addEventListener('fetch', function (e) {
   var req = e.request;
@@ -83,8 +99,9 @@ self.addEventListener('fetch', function (e) {
 
 function save(k, r) {
   if (!r || !r.ok) return Promise.resolve();
-  var copy = r.clone();
-  return caches.open(VERSION).then(function (cache) { return cache.put(k, copy); });
+  return cleanResponse(r).then(function (copy) {
+    return caches.open(VERSION).then(function (cache) { return cache.put(k, copy); });
+  });
 }
 
 // Each strategy starts the network request and registers saving it (e.waitUntil) straight away, so the
@@ -99,10 +116,12 @@ function savedFirst(req, e) {
   var k = key(req), fresh = fetchAndSave(req, k, e);
   return caches.match(k).then(function (hit) {
     if (hit) return hit;
-    return fresh.catch(function () {
+    return fresh.then(function (r) {
+      return (req.mode === 'navigate' && r.ok && r.redirected) ? cleanResponse(r) : r;
+    }).catch(function () {
       // Offline and never saved: for a page, fall back to the Lineup page rather than an error.
       return req.mode === 'navigate'
-        ? caches.match(self.registration.scope + 'lineup.html').then(function (r) { return r || Response.error(); })
+        ? caches.match(self.registration.scope + 'lineup').then(function (r) { return r || Response.error(); })
         : Response.error();
     });
   });

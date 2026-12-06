@@ -47,7 +47,11 @@ test('embedded: the festival page keeps the picks; My day, share link and print 
   await expect(planner.locator('.brand-logo'), 'the site header has the festival logo, the planner does not repeat it').toBeHidden();
 
   // --- pick two sets inside the frame ---
-  await planner.locator('#days [data-day="' + day.date + '"]').click();
+  await expect(planner.locator('#view [data-id]').first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.getElementById('fest-like-the-best').classList.contains('fltb-auto'))).toBe(true);
+  const dayTab = planner.locator('#days [data-day="' + day.date + '"]');
+  await dayTab.click();
+  await expect(dayTab).toHaveAttribute('aria-selected', 'true');
   for (const p of [first, second]) {
     const set = planner.locator('#view [data-id="' + p.id + '"]');
     await set.scrollIntoViewIfNeeded();
@@ -64,7 +68,10 @@ test('embedded: the festival page keeps the picks; My day, share link and print 
 
   // --- reload the festival page: the picks come back ---
   await page.reload();
-  await planner.locator('#days [data-day="' + day.date + '"]').click();
+  await expect(planner.locator('#view [data-id]').first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.getElementById('fest-like-the-best').classList.contains('fltb-auto'))).toBe(true);
+  await dayTab.click();
+  await expect(dayTab).toHaveAttribute('aria-selected', 'true');
   await expect(planner.locator('#view [data-id="' + first.id + '"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(planner.locator('#view [data-id="' + second.id + '"]')).toHaveAttribute('aria-pressed', 'true');
 
