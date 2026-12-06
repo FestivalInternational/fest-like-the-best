@@ -1,9 +1,10 @@
 <!--
   Fest like the Best, inside a page of the festival website.
-  Paste ALL of this into a Squarespace Code Block (Business, Core or higher plan; JavaScript and frames
-  in Code Blocks don't run on the Basic plan). Leave "Display Source" off. Put the block at the top of
-  the page: the planner fills the screen from there down. README.md → "Embedding in the festival
-  website" has the click-by-click steps.
+  Paste ALL of this into a Squarespace Code Block or Embed Block (Business, Core or higher plan;
+  JavaScript and frames in blocks don't run on the Basic plan). Leave "Display Source" off. Put the
+  block in its own section at the top of the page — no need to drag it tall: the planner sizes itself
+  to fit each day's schedule (and fills the screen on desktop My Day / Stage Map). README.md →
+  "Embedding in the festival website" has the click-by-click steps.
 
   Patrons' picks are saved by this page, in the browser's storage for the festival site (keys starting
   "fil-embed:"), because browsers don't let a page shown in a frame keep its own: Safari on iPhone
@@ -11,13 +12,45 @@
 -->
 <div id="fest-like-the-best" class="fest-like-the-best"></div>
 <style>
+  .fest-like-the-best { width: 100%; }
   .fest-like-the-best iframe {
     display: block; width: 100%; border: 0; min-height: 420px;
-    height: calc(100vh - var(--fltb-top, 0px));
-    height: calc(100svh - var(--fltb-top, 0px));   /* the screen's height with the browser bars showing */
+    /* Before the planner measures itself, and on desktop My Day / Stage Map: fill the visible screen */
+    height: max(540px, calc(100vh - min(var(--fltb-top, 0px), 160px)));
+    height: max(540px, calc(100svh - min(var(--fltb-top, 0px), 160px)));
   }
-  /* phones: edge to edge, past the page's side margins */
-  @media (max-width: 767px) { .fest-like-the-best { width: 100vw; margin-left: calc(50% - 50vw); } }
+  /* Seamless page-scroll mode (Lineup, and mobile My Day / Stage Map): match the planner's full height */
+  .fest-like-the-best.fltb-auto iframe {
+    height: var(--fltb-h, 760px);
+    min-height: 360px;
+  }
+  /* Squarespace 7.1 Fluid Engine: when the planner is the only block in its section, remove the extra
+     section padding (white band below the site header), min-height, and empty grid rows below the frame. */
+  .page-section:has(.fluid-engine > .fe-block:only-child #fest-like-the-best) {
+    min-height: 0 !important;
+  }
+  .page-section:has(.fluid-engine > .fe-block:only-child #fest-like-the-best) > .content-wrapper {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    max-width: none !important;
+  }
+  .fluid-engine:has(> .fe-block:only-child #fest-like-the-best) {
+    grid-template-rows: auto !important;
+    row-gap: 0 !important;
+  }
+  .fluid-engine > .fe-block:only-child:has(#fest-like-the-best) {
+    grid-area: 1 / 1 / -1 / -1 !important;
+  }
+  .sqs-block:has(#fest-like-the-best) { padding: 0 !important; }
+  /* phones in sections with side margins: edge to edge */
+  @media (max-width: 767px) {
+    .fest-like-the-best { width: 100vw; margin-left: calc(50% - 50vw); }
+    .page-section:has(.fluid-engine > .fe-block:only-child #fest-like-the-best) .fest-like-the-best {
+      width: 100%; margin-left: 0;
+    }
+  }
 </style>
 <script>
 (function () {
@@ -47,6 +80,29 @@
     } catch (e) {}
     return null;
   }
+  function siteHeader() {
+    var hdr = document.querySelector('header#header, header[role="banner"], #header');
+    if (!hdr) return null;
+    var cs = getComputedStyle(hdr);
+    return (cs.position === 'fixed' || cs.position === 'sticky') ? hdr : null;
+  }
+  var knownHdrH = 0;
+  function fixedHeaderHeight() {
+    var hdr = siteHeader(), vh = window.innerHeight || 800;
+    if (hdr) {
+      var h = hdr.offsetHeight || Math.round(hdr.getBoundingClientRect().height);
+      if (h > 0 && h < vh * 0.45) knownHdrH = h;
+    }
+    return knownHdrH;
+  }
+  function liveHeaderBottom() {
+    var hdr = siteHeader(), vh = window.innerHeight || 800;
+    if (!hdr) return 0;
+    var cs = getComputedStyle(hdr);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) === 0) return 0;
+    var r = hdr.getBoundingClientRect();
+    return (r.height > 0 && r.height < vh * 0.45 && r.bottom > 0 && r.top < vh * 0.45) ? Math.max(0, Math.round(r.bottom)) : 0;
+  }
 
   // A shared plan (this page's address + #e=2026&p=…) opens on "My day"; the address is then tidied up
   var hash = location.hash, shared = /^#e=\d{4}&/.test(hash);
@@ -57,24 +113,83 @@
   frame.title = 'Fest like the Best: plan your festival';
   frame.allow = 'clipboard-write; web-share';
   // What the planner saved here before, handed over in the frame's name (read by the planner's embed.js)
-  frame.name = 'fil-embed:' + JSON.stringify({ v: 1, origin: location.origin, page: location.origin + location.pathname, store: saved() });
+  frame.name = 'fil-embed:' + JSON.stringify({
+    v: 1, resize: 1, origin: location.origin, page: location.origin + location.pathname, store: saved()
+  });
   frame.src = PLANNER + (shared ? 'itinerary.html' : 'lineup.html') + (lang ? '?lang=' + lang : '') + (shared ? hash : '');
   box.appendChild(frame);
 
-  // Fill the screen from the top of the planner to the bottom of the screen
+  // Measure the planner's top offset (used when filling the screen on desktop My Day / Stage Map)
   function fit() {
+    fixedHeaderHeight();
     var top = box.getBoundingClientRect().top + (window.pageYOffset || 0);
     box.style.setProperty('--fltb-top', Math.max(0, Math.round(top)) + 'px');
   }
-  fit();
-  window.addEventListener('load', fit);
-  var width = window.innerWidth;
-  window.addEventListener('resize', function () { if (window.innerWidth !== width) { width = window.innerWidth; fit(); } });
+  // Tell the planner which vertical slice of its frame is visible (for centering modals and mobile map height)
+  var lastView = null, viewRaf = 0;
+  function sendView() {
+    viewRaf = 0;
+    if (!frame.contentWindow) return;
+    var r = box.getBoundingClientRect();
+    var vh = Math.round(window.innerHeight || document.documentElement.clientHeight || 800);
+    var hdr = liveHeaderBottom();
+    var top = Math.max(0, Math.round(hdr - r.top));
+    var bot = Math.min(Math.round(r.height), Math.round(vh - r.top));
+    var height = Math.max(240, bot - top);
+    var frameH = Math.round(r.height);
+    if (lastView && Math.abs(lastView.top - top) < 2 && Math.abs(lastView.height - height) < 2 &&
+        lastView.vh === vh && Math.abs(lastView.frameH - frameH) < 2) return;
+    lastView = { top: top, height: height, vh: vh, frameH: frameH };
+    try { frame.contentWindow.postMessage({ fil: 1, type: 'view', top: top, height: height, vh: vh, frameH: frameH }, PLANNER_ORIGIN); } catch (e) {}
+  }
+  function scheduleView() { if (!viewRaf) viewRaf = requestAnimationFrame(sendView); }
 
-  // Save what the planner sends: only from the planner's frame, only its own keys
+  function scrollToPlanner(y, smooth) {
+    var boxTop = box.getBoundingClientRect().top + (window.pageYOffset || 0);
+    var target = Math.max(0, Math.round(boxTop + Math.max(0, y) - fixedHeaderHeight()));
+    try { window.scrollTo({ top: target, behavior: smooth ? 'smooth' : 'auto' }); }
+    catch (e) { window.scrollTo(0, target); }
+  }
+
+  fit();
+  window.addEventListener('load', function () { fit(); sendView(); });
+  window.addEventListener('scroll', scheduleView, { passive: true });
+  var width = window.innerWidth;
+  window.addEventListener('resize', function () {
+    if (window.innerWidth !== width) { width = window.innerWidth; knownHdrH = 0; fit(); }
+    scheduleView();
+  });
+  var loads = 0;
+  frame.addEventListener('load', function () {
+    loads++;
+    lastView = null;
+    // Navigating between planner pages while scrolled down: bring the new page's top into view
+    if (loads > 1 && box.getBoundingClientRect().top < fixedHeaderHeight() - 10) scrollToPlanner(0, false);
+    sendView();
+  });
+
+  // Messages from the planner: sizing, scrolling, viewport request, and saved picks
   window.addEventListener('message', function (e) {
     var m = e.data;
     if (e.origin !== PLANNER_ORIGIN || e.source !== frame.contentWindow || !m || m.fil !== 1) return;
+    if (m.type === 'size') {
+      if (m.mode === 'auto' && typeof m.height === 'number' && isFinite(m.height)) {
+        var h = Math.max(360, Math.min(20000, Math.ceil(m.height)));
+        box.classList.add('fltb-auto');
+        box.style.setProperty('--fltb-h', h + 'px');
+      } else if (m.mode === 'viewport') {
+        box.classList.remove('fltb-auto');
+        box.style.removeProperty('--fltb-h');
+        fit();
+      }
+      scheduleView();
+      return;
+    }
+    if (m.type === 'scroll' && typeof m.y === 'number' && isFinite(m.y)) {
+      scrollToPlanner(m.y, !!m.smooth);
+      return;
+    }
+    if (m.type === 'needView') { lastView = null; sendView(); return; }
     if (typeof m.key !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(m.key)) return;
     try {
       if (m.type === 'set' && typeof m.value === 'string' && m.value.length <= 100000) localStorage.setItem(KEY + m.key, m.value);

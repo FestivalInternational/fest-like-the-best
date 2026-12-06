@@ -130,9 +130,9 @@ The planner can sit inside a page of festivalinternational.org, so patrons use i
 
 **Put it on a page** (Squarespace admin, a few minutes):
 
-1. Open the page (keep it hidden while testing), **Edit**, add a block, choose **Code**.
-2. Open [`embed/squarespace-code-block.html`](embed/squarespace-code-block.html) (on GitHub: open the file, then **Raw**), copy all of it and paste it into the Code Block. Leave **Display Source** off. Save.
-3. Put the block at the top of the page, stretched to the full width of its section, with nothing above it: the planner fills the screen from there down to the bottom (edge to edge on phones).
+1. Open the page (keep it hidden while testing), **Edit**, add a block, choose **Code** (or **Embed** → Code Snippet).
+2. Open [`embed/squarespace-code-block.html`](embed/squarespace-code-block.html) (on GitHub: open the file, then **Raw**), copy all of it and paste it into the block. Leave **Display Source** off. Save.
+3. Put the block in its own section at the top of the page. No need to drag the block tall or tweak section padding: when it is the only block in its section, the embed removes Squarespace's extra top/bottom padding and empty grid rows automatically, and resizes itself to fit each day's full schedule (desktop *My Day* and *Stage Map* stay screen-sized so the map stays in view).
 4. Look at the page logged out (or in a private window): code blocks don't always run inside the Squarespace editor.
 
 This needs the Business, Core or a higher plan (Squarespace doesn't run JavaScript or frames in Code Blocks on Basic). The festival site is on Squarespace 7.1, so there is no "Ajax loading" setting to switch off.

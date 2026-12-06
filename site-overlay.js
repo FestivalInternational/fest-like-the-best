@@ -61,6 +61,17 @@
       map.setMinZoom(map.getZoom() - 0.5);
     }
     fitAll();
+    // Keep Leaflet's viewport in sync if CSS changes the map's height (e.g. embedded mobile --fltb-vh), without re-zooming.
+    if (window.ResizeObserver) {
+      var box = map.getContainer(), lastW = box.offsetWidth, lastH = box.offsetHeight;
+      new ResizeObserver(function () {
+        var w = box.offsetWidth, h = box.offsetHeight;
+        if (w > 0 && h > 0 && (w !== lastW || h !== lastH)) {
+          lastW = w; lastH = h;
+          map.invalidateSize({ pan: false });
+        }
+      }).observe(box);
+    }
 
     // ---------- the illustration ----------
     // Patrons get the lightweight WebP base map plus a separate vector icons overlay (g.icon[data-kind],

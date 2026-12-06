@@ -130,3 +130,105 @@ test('another site framing the planner gets the normal planner, not the festival
   await expect(planner.locator('html')).not.toHaveClass(/fil-embed/);
   await expect(planner.locator('.brand-logo')).toBeVisible();
 });
+
+test('embedded: seamless auto-height eliminates Squarespace padding/whitespace gaps, inner scrollbars, and off-screen modals', async ({ page, request, baseURL }, testInfo) => {
+  const errors = watchErrors(page, baseURL);
+  const schedule = await (await request.get(baseURL + '/data/schedule.json')).json();
+  const wed = schedule.days.find((d) => d.weekday === 'Wednesday');
+  const sat = schedule.days.find((d) => d.weekday === 'Saturday');
+  const isPhone = testInfo.project.name === 'phone';
+  const planner = page.frameLocator('#fest-like-the-best iframe');
+
+  await page.goto(hostPage(baseURL));
+  await expect(planner.locator('html')).toHaveClass(/fil-embed-flow/);
+  await expect(planner.locator('#view [data-id]').first()).toBeVisible();
+
+  // --- Squarespace 7.1 Fluid Engine trap check: flush under header, no dead whitespace above footer ---
+  await expect.poll(async () => page.evaluate(() => {
+    const hdr = document.getElementById('header').getBoundingClientRect();
+    const ifr = document.querySelector('#fest-like-the-best iframe').getBoundingClientRect();
+    const foot = document.querySelector('footer').getBoundingClientRect();
+    return { topGap: Math.round(ifr.top - hdr.bottom), bottomGap: Math.round(foot.top - ifr.bottom), h: Math.round(ifr.height) };
+  })).toEqual(expect.objectContaining({ topGap: 0, bottomGap: 0 }));
+
+  // --- Switch to Saturday (longest day): grows to fit with ZERO inner vertical scrollbar ---
+  await planner.locator('#days [data-day="' + sat.date + '"]').click();
+  await expect(planner.locator('#days [data-day="' + sat.date + '"]')).toHaveAttribute('aria-selected', 'true');
+  const frame = page.frames().find((f) => f.url().startsWith(baseURL + '/lineup.html'));
+  expect(frame, 'lineup frame').toBeTruthy();
+
+  await expect.poll(async () => frame.evaluate(() => {
+    const gw = document.querySelector('.grid-wrap');
+    return {
+      docOverflow: document.documentElement.scrollHeight - window.innerHeight,
+      gridOverflow: gw ? gw.scrollHeight - gw.clientHeight : 0,
+      h: window.innerHeight
+    };
+  })).toEqual(expect.objectContaining({ docOverflow: 0, gridOverflow: 0 }));
+  const satHeight = await page.evaluate(() => Math.round(document.querySelector('#fest-like-the-best iframe').getBoundingClientRect().height));
+  expect(satHeight, 'Saturday schedule expands past one screen').toBeGreaterThan(1000);
+
+  // --- Scroll halfway down Saturday and open an artist Bio dialog: modal appears inside visible viewport ---
+  await page.evaluate(() => window.scrollTo(0, 700));
+  await page.waitForTimeout(150);
+  const bioBtn = planner.locator('#view [data-info]').nth(Math.min(10, (await planner.locator('#view [data-info]').count()) - 1));
+  await bioBtn.click();
+  await expect(planner.locator('dialog.artist-sheet[open]')).toBeVisible();
+  // Wait for any slide-up animation + fresh parent viewport positioning to settle
+  await expect.poll(async () => {
+    const dlgScreen = await page.evaluate(() => {
+      const ifr = document.querySelector('#fest-like-the-best iframe').getBoundingClientRect();
+      return { ifrTop: ifr.top, vh: window.innerHeight };
+    });
+    const dlgLocal = await frame.evaluate(() => {
+      const r = document.querySelector('dialog.artist-sheet[open]').getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom };
+    });
+    return {
+      topOk: dlgScreen.ifrTop + dlgLocal.top >= 0,
+      bottomOk: dlgScreen.ifrTop + dlgLocal.bottom <= dlgScreen.vh + 2
+    };
+  }).toEqual({ topOk: true, bottomOk: true });
+  await planner.locator('dialog.artist-sheet .as-close').click();
+  await expect(planner.locator('dialog.artist-sheet[open]')).toHaveCount(0);
+
+  // --- Next/Prev day button at the bottom of Saturday scrolls parent page back to top ---
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(100);
+  await planner.locator('#dayNav .day-prev').click();
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeLessThanOrEqual(5);
+
+  // --- Switch to Wednesday (shorter day): iframe shrinks back down cleanly (no 100vh lock-in) ---
+  await planner.locator('#days [data-day="' + wed.date + '"]').click();
+  await expect(planner.locator('#days [data-day="' + wed.date + '"]')).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(async () => page.evaluate(() => Math.round(document.querySelector('#fest-like-the-best iframe').getBoundingClientRect().height)))
+    .toBeLessThan(satHeight - 250);
+  // Still zero dead whitespace above footer after shrinking
+  const afterShrink = await page.evaluate(() => {
+    const ifr = document.querySelector('#fest-like-the-best iframe').getBoundingClientRect();
+    const foot = document.querySelector('footer').getBoundingClientRect();
+    return Math.round(foot.top - ifr.bottom);
+  });
+  expect(afterShrink, 'no whitespace left below after shrinking to Wednesday').toBe(0);
+
+  // --- Stage Map: desktop stays screen-sized (viewport mode); phone stays in flow mode without vh growth loop ---
+  await planner.locator('.brand-nav a[href="planner.html"]').click();
+  await expect(planner.locator('#matrix')).toBeVisible();
+  if (!isPhone) {
+    await expect(planner.locator('html')).not.toHaveClass(/fil-embed-flow/);
+    await expect.poll(async () => page.evaluate(() => {
+      const box = document.getElementById('fest-like-the-best');
+      const ifr = box.querySelector('iframe').getBoundingClientRect();
+      return { auto: box.classList.contains('fltb-auto'), fitsViewport: ifr.height <= window.innerHeight + 2 && ifr.height >= 540 };
+    })).toEqual({ auto: false, fitsViewport: true });
+  } else {
+    await expect(planner.locator('html')).toHaveClass(/fil-embed-flow/);
+    // Confirm mobile map height settles cleanly (no vh feedback loop)
+    const h1 = await page.evaluate(() => Math.round(document.querySelector('#fest-like-the-best iframe').getBoundingClientRect().height));
+    await page.waitForTimeout(300);
+    const h2 = await page.evaluate(() => Math.round(document.querySelector('#fest-like-the-best iframe').getBoundingClientRect().height));
+    expect(Math.abs(h2 - h1), 'mobile Stage Map height is stable (no vh loop)').toBeLessThanOrEqual(4);
+  }
+
+  expect(errors, 'no JavaScript errors').toEqual([]);
+});

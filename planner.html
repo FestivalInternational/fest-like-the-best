@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-embed-flow="760">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -94,6 +94,9 @@
     body { grid-template-columns: 1fr; grid-template-rows: auto 45vh auto; height: auto; }
     aside { border-right: none; padding: 16px; order: 3; }
     #map { height: 45vh; order: 2; }
+    /* Embedded seamless phone mode: size map from the host viewport height, not the tall iframe's vh */
+    html.fil-embed-flow body { grid-template-rows: auto auto auto; }
+    .fil-embed-flow #map { height: clamp(280px, calc(var(--fltb-vh, 720px) * 0.45), 420px); }
     .foot { display: none; }
   }
 </style>
