@@ -29,15 +29,16 @@
   h1 { margin: 0; font-size: 1.65rem; }
   .back { color: var(--blue-ink); font-size: .85rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
   .back:hover { text-decoration: underline; }
-  .days { display: flex; gap: 20px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
+  .days { display: flex; gap: 8px; margin-top: 12px; padding-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
   .days::-webkit-scrollbar { display: none; }
   .day {
-    border: none; background: none; color: var(--muted); padding: 5px 0 8px; border-radius: 0; border-bottom: 3px solid transparent;
+    border: 1.5px solid #d4d4df; background: #f4f4f8; color: var(--ink); padding: 7px 12px; border-radius: 6px;
     cursor: pointer; white-space: nowrap; text-align: left; line-height: 1.15; font-size: .9rem;
   }
-  .day span { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; }
-  .day:hover { color: var(--ink); }
-  .day[aria-selected="true"] { background: none; color: var(--blue-ink); border-bottom-color: var(--blue); }
+  .day span { display: block; font-size: .66rem; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; }
+  .day:hover { background: #eaebf3; border-color: #9e9eb5; }
+  .day[aria-selected="true"] { background: var(--blue-ink); border-color: var(--blue-ink); color: #fff; }
+  .day[aria-selected="true"] span { color: #fff; }
 
   .scroll { overflow-y: auto; padding: 16px 20px 28px; flex: 1; min-height: 0; }
 
@@ -255,7 +256,8 @@
     .brand-bar { order: 1; }
     header { order: 2; padding: 10px 14px 0; }
     .day-actions { margin-top: 8px; }
-    .days { margin-top: 8px; }
+    .days { margin-top: 8px; padding-bottom: 10px; gap: 6px; }
+    .day { padding: 6px 10px; }
     #shared { order: 2; }                       /* a shared plan's banner sits above the map */
     #shared:not(:empty) { padding: 12px 16px; }
     .map-wrap { order: 3; }

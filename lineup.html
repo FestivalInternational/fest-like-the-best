@@ -30,22 +30,24 @@
   .total { font-size: .88rem; color: var(--muted); text-align: right; line-height: 1.45; }
   .total b { font-variant-numeric: tabular-nums; color: var(--ink); }
   .total .stamp { display: block; font-size: .72rem; color: var(--muted); margin-top: 2px; }
-  .days { display: flex; gap: 24px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+  .days { display: flex; gap: 8px; margin-top: 12px; padding-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
   /* Same height before and after the schedule loads, so nothing below jumps (layout shift) */
-  .days { min-height: 44px; }
+  .days { min-height: 62px; }
   .days::-webkit-scrollbar { display: none; }
   .day {
-    border: none; background: none; color: var(--muted); padding: 5px 0 8px;
-    border-radius: 0; border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; text-align: left; line-height: 1.15;
+    border: 1.5px solid #d4d4df; background: #f4f4f8; color: var(--ink); padding: 8px 14px;
+    border-radius: 6px; cursor: pointer; white-space: nowrap; text-align: left; line-height: 1.15;
   }
-  .day span { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; }
+  .day span { display: block; font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; }
   .day strong { font-size: 1.02rem; }
-  .day:hover { color: var(--ink); }
+  .day:hover { background: #eaebf3; border-color: #9e9eb5; }
   .day .badge {
     display: inline-block; min-width: 18px; padding: 1px 6px; margin-left: 6px; border-radius: 999px;
     background: var(--purple); color: #fff; font-size: .72rem; font-weight: 700; text-align: center; vertical-align: 2px;
   }
-  .day[aria-selected="true"] { background: none; color: var(--blue-ink); border-bottom-color: var(--blue); }
+  .day[aria-selected="true"] { background: var(--blue-ink); border-color: var(--blue-ink); color: #fff; }
+  .day[aria-selected="true"] span { color: #fff; }
+  .day[aria-selected="true"] .badge { background: #fff; color: var(--blue-ink); }
 
   /* ---------- toolbar ---------- */
   .toolbar {
@@ -86,42 +88,44 @@
 
   /* ---------- grid view ---------- */
   .grid-wrap {
-    overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: #fff;
+    overflow: auto; border: 1px solid #cfcfe0; border-radius: 6px; background: #fff;
     max-height: calc(100vh - 190px); min-height: 360px;
   }
-  .grid .corner { left: 0; z-index: 4; }
-  .times { position: sticky; left: 0; z-index: 2; background: #fff; }
+  .grid .corner { left: 0; z-index: 4; background: #f4f4f8; border-right: 1px solid #d4d4df; border-bottom: 4px solid #d4d4df; }
+  .times { position: sticky; left: 0; z-index: 2; background: #f7f7fa; }
   .grid { display: grid; position: relative; min-width: 880px; }
-  /* Column heads filled with each stage's poster colour (the "ink" shade, so the white name stays readable) */
+  /* Column heads filled with each stage's poster colour (the "ink" shade, so white text passes WCAG AA) */
   .grid .corner, .grid .stage-head {
-    position: sticky; top: 0; z-index: 3; background: #fff; border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; z-index: 3; border-bottom: 1px solid #d4d4df;
     padding: 8px 6px; font-size: .8rem; font-weight: 700; text-align: center; line-height: 1.15;
   }
-  /* Airy editorial stage headers: dark uppercase name over a bold stage-colour stripe */
   .grid .stage-head {
-    background: #fff; color: var(--ink); border-bottom: 4px solid var(--stage); box-shadow: inset -1px 0 var(--line);
-    display: flex; align-items: center; justify-content: center; padding: 8px 6px 7px;
+    background: var(--stage-ink); color: #fff; border-bottom: 4px solid var(--stage);
+    box-shadow: inset -1px 0 rgba(255, 255, 255, .28);
+    display: flex; align-items: center; justify-content: center; padding: 9px 6px 8px;
     font-family: var(--font-nav); font-weight: 700; font-size: .8rem; line-height: 1.12;
     text-transform: uppercase; letter-spacing: .04em;
     text-wrap: balance; overflow-wrap: break-word; hyphens: none;
   }
   .grid .corner { border-bottom-width: 4px; }
-  .times { border-right: 1px solid var(--line); }
+  .times { border-right: 1px solid #d4d4df; }
   .times div {
     position: absolute; right: 8px; font-size: .74rem; font-weight: 600; color: var(--ink);
     transform: translateY(-50%); font-variant-numeric: tabular-nums; white-space: nowrap;
   }
-  .col { position: relative; border-right: 1px solid var(--line); background: #fff; }
+  .col { position: relative; border-right: 1px solid #d4d4df; background: color-mix(in srgb, var(--stage) 4%, #f4f4f8); }
   .col:last-child { border-right: none; }
-  .hourline { position: absolute; left: 0; right: 0; border-top: 1px solid #ececf0; }
-  .hourline.half { border-top: 1px dashed #f3f3f6; }
+  .hourline { position: absolute; left: 0; right: 0; border-top: 1px solid #d7d7e2; }
+  .hourline.half { border-top: 1px dashed #e6e6ef; }
 
   /* ---------- a set on the grid ----------
-     Airy editorial card: white card with a crisp stage-colour left stripe and stage-ink time header.
-     Picked: the block turns solid stage colour and the time bar flips to white. */
+     High-contrast stage card: soft stage-tinted fill + solid stage-ink time bar over a neutral grid canvas.
+     Picked: the whole card flips solid stage-ink and the time bar flips to white. */
   .set {
     position: absolute; left: 3px; right: 3px; border-radius: 5px; overflow: hidden; container-type: inline-size;
-    background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--stage);
+    background: color-mix(in srgb, var(--stage) 11%, #fff);
+    border: 1px solid color-mix(in srgb, var(--stage) 48%, #d2d2de); border-left: 4px solid var(--stage);
+    box-shadow: 0 1px 2px rgba(20, 20, 30, .06);
     transition: box-shadow .12s, background-color .12s;
   }
   /* The whole block adds/removes the set; the artist button in its corner opens the artist sheet (artist.js) */
@@ -129,12 +133,12 @@
     display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0;
     border: none; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit;
   }
-  .set:hover { box-shadow: 0 3px 10px rgba(0,0,0,.12); border-color: color-mix(in srgb, var(--stage) 45%, var(--line)); border-left-color: var(--stage); z-index: 2; }
+  .set:hover { box-shadow: 0 3px 10px rgba(0,0,0,.14); border-color: var(--stage-ink); z-index: 2; }
   .set:has(.set-hit:focus-visible) { outline: 3px solid var(--orange); outline-offset: 1px; }
   .set-hit:focus-visible { outline: none; }
   .set .when {
-    flex: none; min-height: 24px; padding: 4px 7px 0; line-height: 1.15;
-    background: none; color: var(--stage-ink); letter-spacing: .01em;
+    flex: none; min-height: 24px; padding: 4px 7px; line-height: 1.15;
+    background: var(--stage-ink); color: #fff; letter-spacing: .01em;
     font-size: .75rem; font-weight: 700; overflow: hidden;
   }
   .set .body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 4px 7px 5px; overflow: hidden; }
@@ -296,7 +300,7 @@
   /* "Also: Sat 2:15 PM · Sun 2 PM" pinned to the bottom of each grid block */
   .set .also-days {
     flex-shrink: 0; margin-top: auto; padding-top: 3px; border-top: 1px dashed color-mix(in srgb, var(--stage) 45%, transparent);
-    font-size: .68rem; font-weight: 700; line-height: 1.25; color: var(--stage-ink);
+    font-size: .68rem; font-weight: 700; line-height: 1.25; color: color-mix(in srgb, var(--stage-ink) 70%, var(--ink));
   }
   .set.picked .also-days { color: #fff; border-top-color: rgba(255, 255, 255, .5); }
   .set.has-also .act { -webkit-line-clamp: 2; }                 /* leave room for the "Also" line */
@@ -372,10 +376,10 @@
     header h1 small { display: none; }
     .total { font-size: .78rem; line-height: 1.2; text-align: right; }
     .total .stamp { display: none; }
-    .days { gap: 18px; margin-top: 8px; min-height: 40px; }
-    .day { padding: 4px 0 7px; }
-    .day span { font-size: .66rem; }
-    .day strong { font-size: .98rem; }
+    .days { gap: 6px; margin-top: 8px; padding-bottom: 10px; min-height: 52px; }
+    .day { padding: 6px 10px; }
+    .day span { font-size: .64rem; }
+    .day strong { font-size: .95rem; }
     .toolbar { padding: 7px 14px; gap: 7px 8px; }
     .search { order: 1; flex: 1 1 130px; height: 36px; font-size: .86rem; }
     .print-link { order: 2; margin-left: 0; height: 36px; padding: 0 10px; font-size: .82rem; }
