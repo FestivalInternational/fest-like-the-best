@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-embed-flow="all">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -328,6 +328,13 @@
   .dup-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .btn.link { background: none; color: var(--muted); text-decoration: underline; padding-left: 6px; padding-right: 6px; }
 
+  /* Embedded seamless page-scroll mode (embed.js): full schedule flows with the website page (no inner vertical scrollbars) */
+  html.fil-embed-flow body { display: flow-root; min-height: 0; }
+  .fil-embed-flow .toolbar { position: static; }
+  .fil-embed-flow .grid-wrap { max-height: none; min-height: 0; overflow-y: hidden; }
+  .fil-embed-flow .grid { padding-bottom: 4px; }
+  .fil-embed-flow .panel { position: static; max-height: none; overflow-y: visible; }
+
   @media (max-width: 900px) {
     .dock {
       display: flex; align-items: center; gap: 12px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
@@ -344,6 +351,16 @@
     /* The picks panel sits under the schedule here: show it only once the schedule is drawn,
        so it appears in place instead of jumping (layout shift) when the sets load */
     main:has(#view:empty) .panel { display: none; }
+    /* Embedded seamless phone mode: keep the Plan bar right under the toolbar instead of stranded at the bottom of a tall frame */
+    html.fil-embed-flow body { display: flex; flex-direction: column; padding-bottom: 0; }
+    .fil-embed-flow .brand-bar { order: 1; }
+    .fil-embed-flow header { order: 2; }
+    .fil-embed-flow .toolbar { order: 3; }
+    .fil-embed-flow .dock {
+      order: 4; position: static; border-top: none; border-bottom: 1px solid var(--line);
+      box-shadow: none; padding: 8px 16px;
+    }
+    .fil-embed-flow main { order: 5; }
   }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -513,7 +530,8 @@ FIL.ready(function () {
       else return;
       commit();
     };
-    dlg.showModal();
+    if (FIL.embed && FIL.embed.showModal) FIL.embed.showModal(dlg);
+    else dlg.showModal();
   }
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close('cancel'); }); // tap outside = cancel
 
@@ -749,7 +767,17 @@ FIL.ready(function () {
     // Start the new day from the top, with its tab in view and focused
     window.scrollTo(0, 0);
     var tab = document.querySelector('#days [aria-selected="true"]');
-    if (tab) { tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); tab.focus({ preventScroll: true }); }
+    if (FIL.embed && FIL.embed.flow) {
+      FIL.embed.scrollTo(0);
+      if (tab) {
+        var days = document.getElementById('days');
+        days.scrollLeft = Math.max(0, tab.offsetLeft - 16);
+        tab.focus({ preventScroll: true });
+      }
+    } else if (tab) {
+      tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      tab.focus({ preventScroll: true });
+    }
   });
 
   // ---------- events ----------
@@ -776,7 +804,9 @@ FIL.ready(function () {
   document.getElementById('planBtn').addEventListener('click', goPlan);
   document.getElementById('dockPlan').addEventListener('click', goPlan);
   document.getElementById('dockInfo').addEventListener('click', function () {
-    document.querySelector('.panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    var panel = document.querySelector('.panel');
+    if (FIL.embed && FIL.embed.flow) FIL.embed.scrollTo(panel.getBoundingClientRect().top + window.scrollY, true);
+    else panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   document.getElementById('clearDay').addEventListener('click', function () {
     dayPicks(state.day).forEach(function (p) { picks.delete(p.id); });

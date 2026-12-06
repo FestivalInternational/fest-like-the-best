@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-embed-flow="860">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -256,6 +256,8 @@
     #shared:not(:empty) { padding: 12px 16px; }
     .map-wrap { order: 3; }
     #map { height: 40vh; }
+    /* Embedded seamless phone mode: size map from the host viewport height, not the tall iframe's vh */
+    .fil-embed-flow #map { height: clamp(260px, calc(var(--fltb-vh, 720px) * 0.4), 380px); }
     /* Phones: a full-width bar right under the map, easy to hit with a thumb */
     .map-toggle, body.map-off .map-toggle {
       position: static; display: flex; width: 100%; margin: 0; min-height: 48px; border: none; border-radius: 0;
@@ -776,7 +778,17 @@ FIL.ready(function () {
     // Start the new day from the top, with its tab in view and focused
     document.querySelector('.scroll').scrollTop = 0; window.scrollTo(0, 0);
     var tab = document.querySelector('#days [aria-selected="true"]');
-    if (tab) { tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); tab.focus({ preventScroll: true }); }
+    if (FIL.embed && FIL.embed.flow) {
+      FIL.embed.scrollTo(0);
+      if (tab) {
+        var days = document.getElementById('days');
+        days.scrollLeft = Math.max(0, tab.offsetLeft - 16);
+        tab.focus({ preventScroll: true });
+      }
+    } else if (tab) {
+      tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      tab.focus({ preventScroll: true });
+    }
   });
 
   // ---------- shopping checklist ----------
@@ -977,7 +989,9 @@ FIL.ready(function () {
   document.getElementById('shareBtn').addEventListener('click', function () {
     nameIn.value = loadRaw('fil-name') || '';
     refreshShare();
-    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    if (FIL.embed && FIL.embed.showModal) FIL.embed.showModal(dlg);
+    else if (dlg.showModal) dlg.showModal();
+    else dlg.setAttribute('open', '');
   });
   document.getElementById('shareClose').addEventListener('click', function () { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); });
   dlg.addEventListener('click', function (e) { if (e.target === dlg && dlg.close) dlg.close(); }); // tap outside

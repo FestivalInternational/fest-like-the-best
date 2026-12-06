@@ -97,6 +97,8 @@ body > .brand-bar { grid-column: 1 / -1; }
 .fil-embed .brand-logo { display: none; }
 .fil-embed .brand-bar { padding-top: 8px; padding-bottom: 8px; min-height: 85px; }
 .fil-embed .preview-note { margin-top: -8px; }
+/* Seamless auto-height mode (embed.js): let the document shrink and grow to its real content height */
+html.fil-embed-flow, html.fil-embed-flow body { height: auto; min-height: 0; }
 /* A print copy (the new tab "Print" opens from the embedded planner): page links would leave the
    patron's picks behind, so the logo (back to the festival page) and the language menu stay */
 .fil-copy .brand-nav { display: none; }

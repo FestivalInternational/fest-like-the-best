@@ -227,7 +227,9 @@
       if (current !== id) return;
       build();
       if (!dlg.open) {
-        if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+        if (FIL.embed && FIL.embed.showModal) FIL.embed.showModal(dlg);
+        else if (dlg.showModal) dlg.showModal();
+        else dlg.setAttribute('open', '');
       }
       refresh();
     });

@@ -17,23 +17,31 @@
   Used by tests/embed.spec.js.
 -->
 <style>
-  /* Roughly a Squarespace 7.1 page: dark header, a section with margins, a footer */
+  /* Mirrors Squarespace 7.1 Fluid Engine (fixed header, section-height--medium 95px top/bottom padding,
+     and a 49-row Fluid Engine block) so embed/squarespace-code-block.html is verified against the real traps. */
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1d1d1f; background: #fff; }
-  #header { display: flex; align-items: center; gap: 24px; padding: 22px 4vw; background: #1f1a3d; color: #fff; }
+  #header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10; height: 80px;
+    display: flex; align-items: center; gap: 24px; padding: 0 4vw; background: #1f1a3d; color: #fff;
+  }
   #header .site-title { font-weight: 800; font-size: 1.3rem; letter-spacing: .02em; margin-right: auto; }
   #header nav { display: flex; gap: 18px; font-size: .95rem; }
   #header a { color: #fff; text-decoration: none; }
   #header .lang button { background: none; border: 1px solid #fff6; color: #fff; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
   #header .lang button[aria-pressed="true"] { background: #fff; color: #1f1a3d; }
-  .page-section { padding: 24px 4vw; }
-  .content-wrapper { max-width: 1400px; margin: 0 auto; }
-  .note { margin: 0 0 12px; color: #6e6e73; font-size: .85rem; }
+  .page-section { padding-top: 80px; min-height: 66vh; }
+  .content-wrapper { max-width: 1400px; margin: 0 auto; padding: 95px 4vw; }
+  .fluid-engine { display: grid; grid-template-rows: repeat(49, minmax(24px, auto)); row-gap: 11px; }
+  .fe-block { grid-area: 1 / 1 / 50 / -1; }
+  .sqs-block { padding: 17px; }
+  .note { margin: 0 0 8px; color: #6e6e73; font-size: .85rem; }
   footer { padding: 40px 4vw; background: #f2f2f2; color: #6e6e73; }
   @media (max-width: 767px) {
-    #header { padding: 16px 6vw; }
+    #header { height: 64px; padding: 0 6vw; }
     #header nav { display: none; }
-    .page-section { padding: 16px 6vw; }
+    .page-section { padding-top: 64px; }
+    .content-wrapper { padding: 64px 6vw; }
   }
 </style>
 </head>
@@ -44,14 +52,20 @@
   <span class="lang" id="langs" hidden></span>
 </header>
 <main>
-  <section class="page-section">
+  <section class="page-section section-height--medium">
     <div class="content-wrapper">
-      <p class="note" id="note">Test page standing in for the festival website. The planner below is the code block from embed/squarespace-code-block.html.</p>
-      <div class="code-block" id="block"></div>
+      <div class="fluid-engine">
+        <div class="fe-block">
+          <div class="sqs-block sqs-block-embed" id="block"></div>
+        </div>
+      </div>
     </div>
   </section>
 </main>
-<footer>Footer of the festival website</footer>
+<footer>
+  <p class="note" id="note">Test page standing in for the festival Squarespace 7.1 page (fixed header, section padding, 49-row Fluid Engine block). The planner above is embed/squarespace-code-block.html.</p>
+  Footer of the festival website
+</footer>
 <script>
 (function () {
   var host = location.hostname, port = location.port ? ':' + location.port : '';
