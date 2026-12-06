@@ -126,6 +126,34 @@
   body.clean-shot .clean-exit { display: inline-flex; align-items: center; gap: 6px; }
   body.clean-shot .sheets { padding: 12px 10px 24px; }
 
+  /* Full-screen image viewer for in-app WebViews (Grandstand Android/iOS, FB/IG) that block blob: downloads */
+  .img-fs {
+    position: fixed; inset: 0; z-index: 60; background: #14122b; overflow: auto;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  }
+  .img-fs.light { background: #f6f5f9; }
+  .img-fs[hidden] { display: none; }
+  .img-fs-stage {
+    width: 100%; min-height: 100%; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 12px;
+  }
+  .img-fs-stage img {
+    display: block; max-width: 100%; height: auto; -webkit-touch-callout: default; cursor: pointer;
+  }
+  .img-fs.fit .img-fs-stage img { max-height: 100vh; max-height: 100dvh; width: auto; object-fit: contain; }
+  .img-fs-bar {
+    position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 61;
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 14px; border-radius: 999px;
+    background: rgba(20, 18, 43, .88); color: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, .38);
+    backdrop-filter: blur(8px);
+  }
+  .img-fs.bare .img-fs-bar { opacity: 0; pointer-events: none; }
+  .img-fs-hint { flex: 1; font-size: .78rem; line-height: 1.25; opacity: .94; }
+  .img-fs-close {
+    flex: none; border: none; border-radius: 999px; background: var(--orange); color: #fff;
+    padding: 7px 14px; font-weight: 700; font-size: .82rem; cursor: pointer;
+  }
+
   /* ---------- preview stage ---------- */
   .sheets { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 22px 16px 48px; }
 
@@ -375,7 +403,7 @@
 
   @media print {
     body { background: #fff; }
-    .brand-bar, .pr-bar, .pr-msg, .clean-exit, .phone-hold, .lock-warn, .clock-ov { display: none !important; }
+    .brand-bar, .pr-bar, .pr-msg, .clean-exit, .img-fs, .phone-hold, .lock-warn, .clock-ov { display: none !important; }
     .sheets { display: block; padding: 0; }
     .page-wrap, .page-wrap.op-wrap { width: auto; height: auto; }
     .page, .page.op {
@@ -496,6 +524,14 @@
 
 <main class="sheets" id="sheets" aria-live="polite"></main>
 
+<div class="img-fs" id="imgFs" hidden role="dialog" aria-modal="true" data-i18n-aria="pr_view_img" aria-label="Full-screen to save">
+  <div class="img-fs-stage" id="imgFsStage"></div>
+  <div class="img-fs-bar" id="imgFsBar">
+    <span class="img-fs-hint" data-i18n="pr_fs_hint">Take a screenshot or press and hold the image · Tap image to hide this bar</span>
+    <button type="button" class="img-fs-close" id="imgFsClose" data-i18n="art_close">Close</button>
+  </div>
+</div>
+
 <script src="i18n.js"></script>
 <script src="routes.js"></script>
 <script src="overlay.js"></script>   <!-- only so FIL.ready also loads the shops (assets/poster-routes.json) -->
@@ -527,6 +563,37 @@ FIL.ready(function () {
     return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
       /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
   };
+  var isWebView = function () { return !!window.FILWebView; };
+  var imgFs = document.getElementById('imgFs'), imgFsStage = document.getElementById('imgFsStage');
+  var imgFsClose = document.getElementById('imgFsClose'), imgFsReturnFocus = null;
+  function openFullscreenImages(urls, opts) {
+    opts = opts || {};
+    imgFsReturnFocus = document.activeElement;
+    imgFs.classList.toggle('light', !!opts.light);
+    imgFs.classList.toggle('fit', !!opts.fit);
+    imgFs.classList.remove('bare');
+    imgFsStage.innerHTML = '';
+    urls.forEach(function (src) {
+      var im = document.createElement('img');
+      im.src = src;
+      im.alt = opts.alt || '';
+      imgFsStage.appendChild(im);
+    });
+    imgFs.hidden = false;
+    imgFs.scrollTop = 0;
+    imgFsClose.focus();
+  }
+  function closeFullscreenImages() {
+    if (imgFs.hidden) return;
+    imgFs.hidden = true;
+    imgFsStage.innerHTML = '';
+    if (imgFsReturnFocus && imgFsReturnFocus.focus) imgFsReturnFocus.focus();
+  }
+  imgFsStage.addEventListener('click', function () { imgFs.classList.toggle('bare'); });
+  imgFsClose.addEventListener('click', closeFullscreenImages);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !imgFs.hidden) closeFullscreenImages();
+  });
 
   // ---------- initial state from URL params + saved preferences ----------
   var params = new URLSearchParams(location.search);
@@ -808,8 +875,8 @@ FIL.ready(function () {
   }
 
   // ---------- 1. Phone image (Canvas PNG) ----------
-  var currentBlobUrl = null, cachedFile = null, cachedFilename = 'fest-like-the-best.png', cachedCanvas = null;
-  function revokeBlob() { if (currentBlobUrl) { URL.revokeObjectURL(currentBlobUrl); currentBlobUrl = null; } }
+  var currentBlobUrl = null, currentDataUrl = null, cachedFile = null, cachedFilename = 'fest-like-the-best.png', cachedCanvas = null, currentEffStyle = 'lock';
+  function revokeBlob() { if (currentBlobUrl) { URL.revokeObjectURL(currentBlobUrl); currentBlobUrl = null; } currentDataUrl = null; }
 
   function effectiveCardStyle(models) {
     if (state.style) return state.style;
@@ -862,6 +929,7 @@ FIL.ready(function () {
     });
     cachedCanvas = res.canvas;
     cachedFilename = meta.filename;
+    currentEffStyle = effStyle;
 
     // Build preview stage with real <img> (long-pressable on iOS/Android WebViews) + accessible summary
     var stage = document.createElement('div');
@@ -903,6 +971,7 @@ FIL.ready(function () {
     stage.appendChild(frame);
     var hold = document.createElement('p');
     hold.className = 'phone-hold';
+    hold.id = 'phoneHold';
     hold.textContent = T('pr_img_hold');
     stage.appendChild(hold);
 
@@ -918,11 +987,19 @@ FIL.ready(function () {
 
     sheets.appendChild(stage);
 
+    if (isWebView()) {
+      try { currentDataUrl = res.canvas.toDataURL('image/png'); img.src = currentDataUrl; } catch (e) {}
+    }
+
     return new Promise(function (resolve) {
       res.canvas.toBlob(function (blob) {
-        if (!blob) { resolve(); return; }
+        if (!blob) {
+          if (currentDataUrl) { updateSaveBtnLabel(); saveImgBtn.disabled = false; }
+          resolve();
+          return;
+        }
         currentBlobUrl = URL.createObjectURL(blob);
-        img.src = currentBlobUrl;
+        if (!currentDataUrl) img.src = currentBlobUrl;
         try { cachedFile = new File([blob], cachedFilename, { type: 'image/png' }); } catch (e) { cachedFile = null; }
         updateSaveBtnLabel();
         saveImgBtn.disabled = false;
@@ -931,9 +1008,16 @@ FIL.ready(function () {
     });
   }
 
+  function canShareFiles() {
+    return !!(isTouch() && navigator.canShare && cachedFile && navigator.canShare({ files: [cachedFile] }));
+  }
+
   function updateSaveBtnLabel() {
-    var shareCapable = isTouch() && navigator.canShare && cachedFile && navigator.canShare({ files: [cachedFile] });
-    saveImgLbl.textContent = T(shareCapable ? 'pr_save_img' : 'pr_download_img');
+    var shareCapable = canShareFiles();
+    var wvFallback = isWebView() && !shareCapable;
+    saveImgLbl.textContent = T(shareCapable ? 'pr_save_img' : wvFallback ? 'pr_view_img' : 'pr_download_img');
+    var hold = document.getElementById('phoneHold');
+    if (hold) hold.textContent = T(wvFallback ? 'pr_img_webview_tip' : 'pr_img_hold');
   }
 
   function triggerDownload(url, filename) {
@@ -950,14 +1034,21 @@ FIL.ready(function () {
   }
 
   function saveCurrentPhoneImage() {
-    if (!currentBlobUrl) return;
+    var src = currentDataUrl || currentBlobUrl;
+    if (!src) return;
     var orig = saveImgLbl.textContent;
-    if (isTouch() && navigator.canShare && cachedFile && navigator.canShare({ files: [cachedFile] })) {
+    if (canShareFiles()) {
       // Called synchronously inside click handler so iOS Safari never drops user activation
       navigator.share({ files: [cachedFile], title: document.title }).catch(function (err) {
         if (err && err.name === 'AbortError') return;
-        triggerDownload(currentBlobUrl, cachedFilename);
+        if (isWebView()) openFullscreenImages([src], { light: state.theme === 'light', fit: currentEffStyle === 'lock', alt: document.title });
+        else if (currentBlobUrl) triggerDownload(currentBlobUrl, cachedFilename);
       });
+      return;
+    }
+    if (isWebView()) {
+      // In-app WebViews (e.g. Grandstand InAppBrowser) reject blob:/data: link clicks; show clean full-screen PNG instead.
+      openFullscreenImages([src], { light: state.theme === 'light', fit: currentEffStyle === 'lock', alt: document.title });
       return;
     }
     triggerDownload(currentBlobUrl, cachedFilename);
@@ -1054,6 +1145,7 @@ FIL.ready(function () {
     var orig = sheetImgBtn.querySelector('span').textContent;
     var meta = cardMeta(lastOnePagerPlan.models);
     var pages = lastOnePagerPlan.pages;
+    var dataUrls = [];
     pages.forEach(function (pg, idx) {
       var res = FIL.card.draw({
         kind: 'sheet',
@@ -1069,6 +1161,10 @@ FIL.ready(function () {
         days: lastOnePagerPlan.models,
         swirl: swirl
       });
+      if (isWebView()) {
+        try { dataUrls.push(res.canvas.toDataURL('image/png')); } catch (e) {}
+        return;
+      }
       var suffix = pages.length > 1 ? '-p' + (idx + 1) : '';
       var fn = meta.filename.replace(/\.png$/, suffix + '.png');
       res.canvas.toBlob(function (blob) {
@@ -1078,6 +1174,10 @@ FIL.ready(function () {
         setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
       }, 'image/png');
     });
+    if (isWebView() && dataUrls.length) {
+      openFullscreenImages(dataUrls, { light: true, fit: false, alt: meta.title });
+      return;
+    }
     flashSaved(sheetImgBtn, orig);
   }
 
@@ -1293,6 +1393,7 @@ FIL.ready(function () {
     // Primary action buttons
     saveImgBtn.hidden = !card;
     sheetImgBtn.hidden = !one;
+    sheetImgBtn.querySelector('span').textContent = T(isWebView() ? 'pr_view_img' : 'pr_download_img');
     printBtn.hidden = card;
 
     // Contextual tip text
