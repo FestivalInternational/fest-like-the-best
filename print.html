@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Printable schedule · Fest like the Best</title>
-<meta name="description" content="Pick the sets you want at Festival International de Louisiane, get a walking plan between stages, and print your schedule. A preview built with the 2026 lineup: try it and tell us what you think.">
+<title>Save &amp; print schedule · Fest like the Best</title>
+<meta name="description" content="Save your Festival International de Louisiane schedule as a phone lock screen or image, view a clean one-pager, or print black-and-white sheets.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Fest like the Best">
-<meta property="og:title" content="Printable schedule · Fest like the Best">
-<meta property="og:description" content="Pick the sets you want at Festival International de Louisiane, get a walking plan between stages, and print your schedule. A preview built with the 2026 lineup: try it and tell us what you think.">
+<meta property="og:title" content="Save &amp; print schedule · Fest like the Best">
+<meta property="og:description" content="Save your Festival International de Louisiane schedule as a phone lock screen or image, view a clean one-pager, or print black-and-white sheets.">
 <meta property="og:url" content="https://marceneaux98.github.io/fest-like-the-best/print.html">
 <meta property="og:image" content="https://marceneaux98.github.io/fest-like-the-best/assets/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -16,29 +16,52 @@
 <meta property="og:image:alt" content="Fest like the Best: the festival site map with walking routes between stages">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-  /* Colours, fonts and base styles come from brand.css. This page prints black-and-white sheets on Letter
-     paper, one day per sheet, modelled on the festival's own daily B&W schedule. Every sheet has a fixed
-     size in inches, so what the screen preview shows (and measures, see fit()) is exactly what prints. */
-  @page { size: letter portrait; margin: 0; }
+  /* Colours, fonts and base styles come from brand.css.
+     This page is the unified Save & Print hub with three formats:
+       1. Phone image  — zero-dependency Canvas PNG (Lock screen wallpaper or full Save card)
+       2. One-pager    — clean line-item schedule (Group by Time or Stage), days shoulder-to-shoulder on Landscape Letter, stacked cleanly on phones
+       3. Classic print — black-and-white Letter portrait sheets (full 7-stage grid, or My Day walking agenda) */
   :root { --sheet-w: 8.5in; --sheet-h: 10.98in; --hdr: .36in; }   /* a hair under 11in: no blank page after each sheet */
   body { background: #dddce3; }
 
   /* ---------- screen controls (never printed) ---------- */
   .pr-bar {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px;
-    background: #fff; border-bottom: 1px solid var(--line); padding: 16px 24px;
+    display: flex; flex-direction: column; gap: 10px;
+    background: #fff; border-bottom: 1px solid var(--line); padding: 14px 24px 16px;
   }
+  .pr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
   .pr-bar h1 {
-    flex: 1 0 100%; margin: 0; color: var(--purple); font-size: 1.35rem; line-height: 1.1;
+    margin: 0; color: var(--purple); font-size: 1.35rem; line-height: 1.1; margin-right: auto;
     font-family: var(--font-headline); font-style: italic; font-weight: 700; text-transform: uppercase;
   }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
-  .seg button { border: none; background: none; padding: 8px 14px; cursor: pointer; font-size: .9rem; color: var(--muted); }
+  .pr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .pr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .pr-opts {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+    padding-top: 8px; border-top: 1px solid var(--line);
+  }
+  .pr-opts[hidden] { display: none; }
+  .pr-lbl { font-size: .8rem; font-weight: 700; color: var(--muted); }
+  .pr-grp { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pr-grp[hidden] { display: none; }
+
+  .seg { display: inline-flex; border: 1.5px solid var(--purple); border-radius: 9px; overflow: hidden; background: #fff; }
+  .seg button {
+    border: none; background: none; min-height: 36px; padding: 6px 13px; cursor: pointer;
+    font-size: .88rem; font-weight: 600; color: var(--purple); white-space: nowrap;
+  }
+  .seg button + button { border-left: 1.5px solid var(--purple); }
+  .seg button:hover { background: color-mix(in srgb, var(--purple) 8%, #fff); }
   .seg button[aria-pressed="true"] { background: var(--purple); color: #fff; }
+  .seg.sm { border-color: var(--line); border-width: 1px; border-radius: 8px; }
+  .seg.sm button { min-height: 32px; padding: 4px 11px; font-size: .82rem; color: var(--muted); }
+  .seg.sm button + button { border-left: 1px solid var(--line); }
+  .seg.sm button[aria-pressed="true"] { background: var(--purple); color: #fff; }
+
   .pr-days { display: flex; flex-wrap: wrap; gap: 6px; }
   .pr-days button {
-    border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; cursor: pointer;
-    font-size: .88rem; white-space: nowrap; font-variant-numeric: tabular-nums;
+    border: 1px solid var(--line); background: #fff; border-radius: 999px; min-height: 34px; padding: 5px 12px; cursor: pointer;
+    font-size: .86rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums;
   }
   .pr-days button[aria-pressed="true"] { background: var(--purple); border-color: var(--purple); color: #fff; }
   .pr-days button:disabled { opacity: .45; cursor: not-allowed; }
@@ -46,25 +69,110 @@
     display: inline-block; min-width: 18px; margin-left: 5px; padding: 0 5px; border-radius: 999px;
     background: var(--orange); color: #fff; font-size: .72rem; font-weight: 700; text-align: center;
   }
-  .btn {
-    display: inline-flex; align-items: center; gap: 8px; border: none; border-radius: 8px; padding: 10px 16px;
-    cursor: pointer; background: var(--orange); color: #fff; margin-left: auto;
-  }
-  .btn:disabled { background: #e9e6ef; color: var(--muted); cursor: not-allowed; }
-  .btn:focus-visible, .seg button:focus-visible, .pr-days button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
-  .pr-tip { flex: 1 0 100%; margin: 0; font-size: .82rem; color: var(--muted); }
-  .pr-msg {
-    max-width: 520px; margin: 40px auto; padding: 28px 20px; text-align: center; background: #fff;
-    border-radius: 12px; color: var(--muted);
-  }
-  .pr-msg a { color: var(--purple); font-weight: 600; }
 
-  /* ---------- the paper ---------- */
-  .sheets { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 24px 16px 48px; }
-  /* The preview is scaled down to fit narrow screens (--k, set by the script); the wrapper takes the scaled size. */
+  .pr-chk {
+    display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; font-weight: 600;
+    color: var(--ink); cursor: pointer; white-space: nowrap; min-height: 32px;
+  }
+  .pr-chk input { accent-color: var(--purple); width: 16px; height: 16px; margin: 0; }
+  .pr-chk[hidden] { display: none; }
+
+  .pr-lost { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 230px; max-width: 360px; }
+  .pr-lost[hidden] { display: none; }
+  .pr-lost label { font-size: .8rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+  .pr-lost input {
+    flex: 1 1 140px; min-width: 0; height: 32px; padding: 0 10px; font: inherit; font-size: .84rem;
+    border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: #fff;
+  }
+  .pr-lost input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: none; border-radius: 8px;
+    min-height: 40px; padding: 8px 15px; cursor: pointer; font-weight: 700; font-size: .88rem; white-space: nowrap;
+  }
+  .btn.primary { background: var(--orange); color: #fff; }
+  .btn.primary:hover:not(:disabled) { filter: brightness(.95); }
+  .btn.secondary { background: #fff; color: var(--purple); border: 1.5px solid var(--purple); }
+  .btn.secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--purple) 7%, #fff); }
+  .btn.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); min-height: 34px; padding: 5px 11px; font-size: .82rem; font-weight: 600; }
+  .btn.ghost:hover { background: var(--bg); }
+  .btn[hidden] { display: none; }
+  .btn:disabled { background: #e9e6ef; color: var(--muted); border-color: #e9e6ef; cursor: not-allowed; }
+  .btn:focus-visible, .seg button:focus-visible, .pr-days button:focus-visible, .pr-chk input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .pr-tip { margin: 0; font-size: .82rem; color: var(--muted); line-height: 1.35; }
+  .pr-msg {
+    max-width: 520px; margin: 36px auto; padding: 28px 20px; text-align: center; background: #fff;
+    border-radius: 12px; color: var(--muted); box-shadow: 0 2px 10px rgba(28, 27, 34, .08);
+  }
+  .pr-msg a, .pr-msg button.link-btn {
+    color: var(--purple); font-weight: 700; background: none; border: none; padding: 0;
+    text-decoration: underline; cursor: pointer; font: inherit;
+  }
+  .pr-msg .alt { margin-top: 10px; font-size: .88rem; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0;
+    clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+  }
+
+  /* Clean screenshot mode (hides page chrome on One-pager) */
+  .clean-exit {
+    display: none; position: fixed; top: 12px; right: 12px; z-index: 40;
+    border: 2px solid var(--purple); border-radius: 999px; background: rgba(255, 255, 255, .95);
+    color: var(--purple); font-weight: 700; font-size: .82rem; padding: 7px 14px; cursor: pointer;
+    box-shadow: 0 4px 16px rgba(28, 27, 34, .22);
+  }
+  body.clean-shot { background: #fff; }
+  body.clean-shot .brand-bar, body.clean-shot .pr-bar { display: none !important; }
+  body.clean-shot .clean-exit { display: inline-flex; align-items: center; gap: 6px; }
+  body.clean-shot .sheets { padding: 12px 10px 24px; }
+
+  /* ---------- preview stage ---------- */
+  .sheets { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 22px 16px 48px; }
+
+  /* ---------- Phone image preview ---------- */
+  .phone-stage {
+    width: 100%; max-width: 440px; display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  .lock-warn {
+    width: 100%; background: #fff4e6; color: #7a4100; border: 1px solid #f7d2a6; border-radius: 10px;
+    padding: 10px 14px; font-size: .85rem; line-height: 1.4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  }
+  .lock-warn button {
+    margin-left: auto; border: 1.5px solid #7a4100; background: #fff; color: #7a4100;
+    border-radius: 999px; padding: 5px 12px; font-size: .8rem; font-weight: 700; cursor: pointer;
+  }
+  .lock-warn button:hover { background: #fff8f0; }
+  .phone-frame {
+    position: relative; width: 100%; border-radius: 22px; overflow: hidden;
+    box-shadow: 0 12px 36px rgba(20, 16, 48, .28); background: #221f5c;
+  }
+  .phone-frame.lock { max-width: 340px; aspect-ratio: 1170 / 2532; border-radius: 34px; border: 6px solid #1c1b22; }
+  .phone-frame.card { max-width: 420px; border-radius: 16px; }
+  .phone-frame img { display: block; width: 100%; height: auto; -webkit-touch-callout: default; }
+  /* Optional translucent lock-screen clock preview overlay (screen only, never baked into PNG) */
+  .clock-ov {
+    position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column;
+    align-items: center; justify-content: space-between; padding: 13% 8% 4.5%;
+    color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, .42);
+  }
+  .clock-ov.light-img { color: #221f5c; text-shadow: 0 1px 6px rgba(255, 255, 255, .8); }
+  .clock-ov .ck-top { text-align: center; opacity: .78; }
+  .clock-ov .ck-date { font-size: .85rem; font-weight: 600; letter-spacing: .01em; }
+  .clock-ov .ck-time { font-size: 3.6rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .clock-ov .ck-bot { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: .72; }
+  .clock-ov .ck-btns { width: 100%; display: flex; justify-content: space-between; padding: 0 6%; }
+  .clock-ov .ck-dot {
+    width: 34px; height: 34px; border-radius: 50%; background: rgba(0, 0, 0, .35);
+    border: 1px solid rgba(255, 255, 255, .35); display: grid; place-items: center; color: #fff;
+  }
+  .clock-ov .ck-bar { width: 38%; height: 4px; border-radius: 999px; background: currentColor; opacity: .65; }
+  .phone-hold { margin: 0; font-size: .82rem; color: var(--muted); text-align: center; line-height: 1.4; }
+
+  /* ---------- the paper (Classic print + Desktop One-pager) ---------- */
   .page-wrap { width: calc(var(--sheet-w) * var(--k, 1)); height: calc(var(--sheet-h) * var(--k, 1)); flex: none; }
+  .page-wrap.wide { --sheet-w: 11in; --sheet-h: 8.48in; }
   .page {
-    width: var(--sheet-w); height: var(--sheet-h); padding: .4in .42in .32in; overflow: hidden;
+    width: var(--sheet-w); height: var(--sheet-h); padding: .38in .4in .3in; overflow: hidden;
     display: flex; flex-direction: column; background: #fff; color: #000;
     transform: scale(var(--k, 1)); transform-origin: 0 0; box-shadow: 0 3px 14px rgba(28, 27, 34, .22);
     font-family: var(--font-body); font-weight: 500;
@@ -80,7 +188,89 @@
   .sh-kind { margin-top: 3pt; font: 700 8pt/1 var(--font-display); letter-spacing: .12em; text-transform: uppercase; }
   .sh-extra { margin: 5pt 0 0; font-size: 8pt; line-height: 1.25; flex: none; }
 
-  /* full schedule: stages across, time down the side, every 15 minutes a row */
+  /* ---------- One-pager (clean line-item schedule, color or ink-saver B&W) ---------- */
+  .page.op { color: var(--ink); padding: .34in .38in .26in; }
+  .page.op .sh-head { border-bottom-color: var(--purple); }
+  .page.op .sh-fest { color: var(--blue); }
+  .page.op .sh-date { color: var(--purple); font-size: 17.5pt; }
+  .page.op .sh-brand { color: var(--purple); }
+  .page.op .sh-sub, .page.op .sh-kind { color: var(--muted); }
+  .op-cols {
+    flex: 1 1 0; min-height: 0; overflow: hidden; margin-top: 8pt; display: grid; gap: 12pt;
+    align-items: start; font-size: calc(9pt * var(--op-fit, 1));
+  }
+  .op-col { min-width: 0; display: flex; flex-direction: column; gap: .45em; }
+  .op-day-h {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 6pt;
+    padding: .3em .55em; border-radius: 5pt; background: var(--purple); color: #fff;
+    font: italic 700 1.08em/1.1 var(--font-headline); text-transform: uppercase; letter-spacing: .02em;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .op-day-h .cnt { font: 700 .78em/1 var(--font-display); font-style: normal; opacity: .88; letter-spacing: .05em; }
+  .op-stage-h {
+    margin-top: .25em; padding: .2em .5em; border-radius: 4pt;
+    background: var(--stage-ink); color: #fff;
+    font: 700 .95em/1.1 var(--font-display); text-transform: uppercase; letter-spacing: .05em;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .op-hour-h {
+    margin-top: .28em; padding-bottom: 1.5pt; border-bottom: .75pt solid var(--line);
+    color: var(--purple); font: 700 .88em/1 var(--font-display); text-transform: uppercase; letter-spacing: .06em;
+  }
+  .op-list { display: flex; flex-direction: column; gap: .26em; }
+  .op-item {
+    border-left: 3pt solid var(--stage, var(--purple)); padding: .2em .35em .22em .48em;
+    border-radius: 0 4pt 4pt 0; background: color-mix(in srgb, var(--stage, var(--purple)) 5%, #fff);
+    line-height: 1.18; break-inside: avoid;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .op-item.shop {
+    --stage: var(--orange); background: #fff6f1; border: .75pt dashed var(--orange); border-left: 3pt solid var(--orange);
+  }
+  .op-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1pt 5pt; }
+  .op-t {
+    font: 700 .9em/1.1 var(--font-display); color: var(--stage-ink, var(--purple));
+    font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: .02em;
+  }
+  .op-stg {
+    font: 700 .82em/1.1 var(--font-display); color: var(--stage-ink, var(--purple));
+    text-transform: uppercase; letter-spacing: .04em;
+  }
+  .op-act { font-weight: 700; font-size: 1em; color: var(--ink); overflow-wrap: anywhere; margin-top: .08em; }
+  .op-item.shop .op-act { color: var(--orange); }
+  .op-ori { font-weight: 500; font-size: .84em; color: var(--muted); margin-left: 4pt; }
+  .op-walk {
+    margin-top: .18em; font-size: .82em; font-weight: 600; color: var(--purple); line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  .op-walk.warn { color: var(--danger); }
+
+  /* Compact stage legend tucked beneath light days (e.g., Wed on Page 1 of Full Schedule) */
+  .op-legend {
+    margin-top: .7em; padding: .55em .65em; border: .75pt solid var(--line); border-radius: 5pt; background: #faf9fc;
+  }
+  .op-legend h4 {
+    margin: 0 0 .35em; font: 700 .86em/1 var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--purple);
+  }
+  .op-legend ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .25em; }
+  .op-legend li { display: flex; align-items: center; gap: 6pt; font-size: .86em; font-weight: 600; }
+  .op-legend i { width: 9pt; height: 9pt; border-radius: 2pt; flex: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  /* Ink-saver Black & White mode for One-pager */
+  .page.op.bw { color: #000; }
+  .page.op.bw .sh-head { border-bottom-color: #000; }
+  .page.op.bw .sh-fest, .page.op.bw .sh-date, .page.op.bw .sh-brand, .page.op.bw .sh-sub, .page.op.bw .sh-kind { color: #000; }
+  .page.op.bw .op-day-h { background: #000; color: #fff; }
+  .page.op.bw .op-stage-h { background: #fff; color: #000; border: 1.25pt solid #000; }
+  .page.op.bw .op-hour-h { color: #000; border-bottom-color: #000; }
+  .page.op.bw .op-item { background: #fff; border-left-color: #000; border-bottom: .4pt solid #ccc; border-radius: 0; }
+  .page.op.bw .op-item.shop { background: #fff; border: .75pt dashed #000; border-left: 3pt solid #000; }
+  .page.op.bw .op-t, .page.op.bw .op-stg, .page.op.bw .op-act, .page.op.bw .op-walk, .page.op.bw .op-ori { color: #000; }
+  .page.op.bw .op-legend { background: #fff; border-color: #000; }
+  .page.op.bw .op-legend h4 { color: #000; }
+  .page.op.bw .op-legend i { background: #000 !important; }
+
+  /* ---------- Classic print: full schedule grid ---------- */
   .sh-grid {
     display: grid; margin-top: 7pt; min-height: 0; flex: 0 1 calc(var(--hdr) + var(--n15) * .42in);
     border-bottom: .75pt solid #000;
@@ -109,15 +299,12 @@
   .sh-set .t { font-weight: 700; font-size: .9em; font-variant-numeric: tabular-nums; margin-bottom: 1pt; white-space: nowrap; }
   .sh-set .a { font-weight: 700; }
   .sh-set .o { font-weight: 500; font-size: .86em; margin-top: .5pt; }
-  .sh-set .bx { display: inline-block; width: 1.05em; height: 1.05em; margin-right: .35em; vertical-align: -.2em; border: 1.25pt solid #000; border-radius: 1.5pt; }   /* tick box */
-  /* very short slots: time and name on one line, no origin */
+  .sh-set .bx { display: inline-block; width: 1.05em; height: 1.05em; margin-right: .35em; vertical-align: -.2em; border: 1.25pt solid #000; border-radius: 1.5pt; }
   .sh-set.one { display: block; }
-  .sh-set.one .t { display: inline; }
-  .sh-set.one .a { display: inline; }
+  .sh-set.one .t, .sh-set.one .a { display: inline; }
   .sh-set.one .o, .sh-set.no-o .o { display: none; }
   .sh-empty { margin: .5in 0; text-align: center; font-size: 11pt; }
 
-  /* space to write on light days (only shown when there's at least ~0.7in left) */
   .sh-notes { flex: 1 1 0; min-height: 0; margin-top: 10pt; overflow: hidden; }
   .sh-notes h3 { margin: 0; font: 700 8.5pt/1 var(--font-display); letter-spacing: .12em; text-transform: uppercase; }
   .sh-notes i { display: block; height: .3in; border-bottom: .5pt dotted #000; }
@@ -128,7 +315,7 @@
   }
   .sh-foot span:last-child { text-align: right; white-space: nowrap; }
 
-  /* my agenda: one patron's picks for a day, with the My Day leave-by times */
+  /* ---------- Classic print: My picks walking agenda ---------- */
   .ag-list { margin-top: 10pt; flex: none; }
   .ag-item { break-inside: avoid; }
   .ag-stop {
@@ -152,23 +339,56 @@
   }
   .ag-leg b { font: 700 11pt/1 var(--font-display); letter-spacing: .02em; margin-right: 4pt; }
   .ag-leg .sub { display: block; font-size: 8.5pt; font-style: italic; }
-  .ag-list .ag-item:first-child > .ag-leg:first-child { border-left-style: dotted; }   /* continued from the sheet before */
+  .ag-list .ag-item:first-child > .ag-leg:first-child { border-left-style: dotted; }
   .page.mine .sh-notes { min-height: .9in; }
+
+  /* ---------- Mobile screen overrides: One-pager reads natively at 100% phone width (never shrunk!) ---------- */
+  @media screen and (max-width: 760px) {
+    .pr-bar { padding: 12px 14px 14px; }
+    .pr-bar h1 { font-size: 1.2rem; }
+    .pr-actions { width: 100%; }
+    .pr-actions .btn { flex: 1 1 auto; }
+    .seg button { padding: 6px 10px; font-size: .82rem; }
+    .sheets { padding: 14px 10px 40px; gap: 14px; }
+    .page-wrap.op-wrap { width: 100%; height: auto; }
+    .page.op {
+      width: 100%; height: auto; transform: none; padding: 16px 14px 18px; border-radius: 12px;
+      overflow: visible;
+    }
+    .page.op .sh-date { font-size: 1.3rem; }
+    .page.op .sh-brand { font-size: 1.25rem; }
+    .page.op .op-cols {
+      flex: 0 0 auto; grid-template-columns: 1fr !important; gap: 16px; font-size: 15px; margin-top: 12px; overflow: visible;
+    }
+    .page.op .op-day-h { padding: 7px 11px; border-radius: 8px; font-size: 1rem; }
+    .page.op .op-stage-h { padding: 6px 10px; border-radius: 7px; font-size: .95rem; }
+    .page.op .op-hour-h { font-size: .85rem; margin-top: 6px; }
+    .page.op .op-list { gap: 7px; }
+    .page.op .op-item { padding: 8px 10px; border-left-width: 4px; border-radius: 0 8px 8px 0; }
+    .page.op .op-t { font-size: .9rem; }
+    .page.op .op-stg { font-size: .85rem; }
+    .page.op .op-act { font-size: 1rem; }
+    .page.op .op-walk { font-size: .84rem; margin-top: 4px; }
+    .page.op .sh-foot { font-size: .76rem; margin-top: 14px; }
+    .page.op .sh-notes { display: none; }
+  }
 
   @media print {
     body { background: #fff; }
-    .brand-bar, .pr-bar, .pr-msg { display: none !important; }
+    .brand-bar, .pr-bar, .pr-msg, .clean-exit, .phone-hold, .lock-warn, .clock-ov { display: none !important; }
     .sheets { display: block; padding: 0; }
-    .page-wrap { width: auto; height: auto; }
-    .page { transform: none; box-shadow: none; break-after: page; }
+    .page-wrap, .page-wrap.op-wrap { width: auto; height: auto; }
+    .page, .page.op {
+      width: var(--sheet-w); height: var(--sheet-h); transform: none; box-shadow: none;
+      border-radius: 0; overflow: hidden; break-after: page;
+    }
     .page-wrap:last-child .page { break-after: auto; }
-  }
-  @media (max-width: 560px) {
-    .pr-bar { padding: 14px 16px; }
-    .btn { margin-left: 0; }
-    .sheets { padding: 16px 12px 40px; gap: 14px; }
+    .phone-stage { max-width: none; }
+    .phone-frame { box-shadow: none; border: none; max-width: none; border-radius: 0; }
+    .phone-frame img { max-height: 10.5in; width: auto; margin: 0 auto; }
   }
 </style>
+<style id="pageOrientation">@page { size: letter portrait; margin: 0; }</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,400;0,500;0,600;0,700;1,700&family=Saira+Condensed:wght@500;700;800&family=Yellowtail&display=swap">
@@ -184,19 +404,96 @@
 </head>
 <body>
 <div class="brand-bar" data-page="print"></div>
+<button type="button" class="clean-exit" id="cleanExit">
+  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+  <span data-i18n="pr_clean_exit">Show controls</span>
+</button>
+
 <div class="pr-bar">
-  <h1 data-i18n="pr_title">Printable schedule</h1>
-  <div class="seg" role="group" data-i18n-aria="pr_view_aria" aria-label="What to print">
-    <button type="button" id="viewFull" aria-pressed="true" data-i18n="pr_full">Full schedule</button>
-    <button type="button" id="viewMine" aria-pressed="false" data-i18n="pr_mine">My picks</button>
+  <div class="pr-top">
+    <h1 data-i18n="pr_title">Save &amp; print schedule</h1>
+    <div class="pr-actions">
+      <button class="btn primary" id="saveImgBtn" type="button" hidden disabled>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <span id="saveImgLbl" data-i18n="pr_save_img">Save / Share image</span>
+      </button>
+      <button class="btn secondary" id="sheetImgBtn" type="button" hidden disabled>
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>
+        <span data-i18n="pr_download_img">Download image</span>
+      </button>
+      <button class="btn primary" id="printBtn" type="button" disabled>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>
+        <span data-i18n="pr_btn">Print / Save as PDF</span>
+      </button>
+    </div>
   </div>
-  <div class="pr-days" id="days" role="group" data-i18n-aria="pr_days_aria" aria-label="Days to print"></div>
-  <button class="btn primary" id="printBtn" type="button" disabled>
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>
-    <span data-i18n="pr_btn">Print / Save as PDF</span>
-  </button>
-  <p class="pr-tip" data-i18n="pr_tip">Prints in black and white on Letter paper, one day per page. To keep a PDF, choose “Save as PDF” as the printer.</p>
+
+  <div class="pr-row">
+    <div class="seg" role="group" data-i18n-aria="pr_view_aria" aria-label="What to include">
+      <button type="button" id="viewMine" aria-pressed="false" data-i18n="pr_mine">My picks</button>
+      <button type="button" id="viewFull" aria-pressed="true" data-i18n="pr_full">Full schedule</button>
+    </div>
+    <div class="seg" role="group" data-i18n-aria="pr_fmt_aria" aria-label="Format">
+      <button type="button" id="fmtCard" aria-pressed="false" data-i18n="pr_fmt_card">Phone image</button>
+      <button type="button" id="fmtOne" aria-pressed="false" data-i18n="pr_fmt_onepager">One-pager</button>
+      <button type="button" id="fmtClassic" aria-pressed="false" data-i18n="pr_fmt_classic">Classic print</button>
+    </div>
+  </div>
+
+  <div class="pr-days" id="days" role="group" data-i18n-aria="pr_days_aria" aria-label="Days to include"></div>
+
+  <div class="pr-opts" id="optsRow" hidden>
+    <div class="pr-grp" id="groupWrap">
+      <span class="pr-lbl" id="groupLbl" data-i18n="lu_group_by">Group by</span>
+      <div class="seg sm" role="group" aria-labelledby="groupLbl">
+        <button type="button" id="byTime" aria-pressed="true" data-i18n="lu_by_time">Time</button>
+        <button type="button" id="byStage" aria-pressed="false" data-i18n="lu_by_stage">Stage</button>
+      </div>
+    </div>
+
+    <div class="pr-grp" id="styleWrap" hidden>
+      <div class="seg sm" role="group" data-i18n-aria="pr_style_aria" aria-label="Image style">
+        <button type="button" id="styleLock" aria-pressed="true" data-i18n="pr_style_lock">Lock screen</button>
+        <button type="button" id="styleCard" aria-pressed="false" data-i18n="pr_style_card">Save card</button>
+      </div>
+    </div>
+
+    <div class="pr-grp" id="themeWrap" hidden>
+      <div class="seg sm" role="group" data-i18n-aria="pr_theme_aria" aria-label="Color theme">
+        <button type="button" id="themeDark" aria-pressed="true" data-i18n="pr_theme_dark">Dark</button>
+        <button type="button" id="themeLight" aria-pressed="false" data-i18n="pr_theme_light">Light</button>
+      </div>
+    </div>
+
+    <label class="pr-chk" id="walkWrap" hidden>
+      <input type="checkbox" id="walkChk" checked>
+      <span data-i18n="pr_walk_times">Walk times</span>
+    </label>
+
+    <label class="pr-chk" id="clockWrap" hidden>
+      <input type="checkbox" id="clockChk">
+      <span data-i18n="pr_clock_preview">Preview phone clock</span>
+    </label>
+
+    <label class="pr-chk" id="bwWrap" hidden>
+      <input type="checkbox" id="bwChk">
+      <span data-i18n="pr_bw">Black &amp; white</span>
+    </label>
+
+    <button type="button" class="btn ghost" id="cleanBtn" hidden>
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+      <span data-i18n="pr_clean_view">Clean view</span>
+    </button>
+
+    <div class="pr-lost" id="lostWrap" hidden>
+      <label for="ifLostIn" data-i18n="pr_iflost_label">If lost (optional)</label>
+      <input id="ifLostIn" type="text" maxlength="60" autocomplete="off" data-i18n-ph="pr_iflost_ph" placeholder="e.g. Call/text Sam (337) 555-0199">
+    </div>
+  </div>
+
+  <p class="pr-tip" id="tip" data-i18n="pr_tip">Prints in black and white on Letter paper, one day per page. To keep a PDF, choose “Save as PDF” as the printer.</p>
 </div>
+
 <main class="sheets" id="sheets" aria-live="polite"></main>
 
 <script src="i18n.js"></script>
@@ -204,80 +501,587 @@
 <script src="overlay.js"></script>   <!-- only so FIL.ready also loads the shops (assets/poster-routes.json) -->
 <script src="common.js"></script>
 <script src="plan.js"></script>
+<script src="card.js"></script>
 <script>
 FIL.ready(function () {
   var S = window.SCHEDULE_DATA, R = window.ROUTE_DATA || {}, T = I18N.t, TN = I18N.tn;
   var esc = FIL.esc, toMin = FIL.toMin, store = FIL.store;
-  var sheets = document.getElementById('sheets'), printBtn = document.getElementById('printBtn');
+  var sheets = document.getElementById('sheets');
+  var printBtn = document.getElementById('printBtn');
+  var saveImgBtn = document.getElementById('saveImgBtn');
+  var saveImgLbl = document.getElementById('saveImgLbl');
+  var sheetImgBtn = document.getElementById('sheetImgBtn');
+  var pageOri = document.getElementById('pageOrientation');
   if (!S) { sheets.innerHTML = '<div class="pr-msg">' + esc(FIL.loadError(window.SCHEDULE_ERROR || 'no schedule')) + '</div>'; return; }
 
-  // Stages (names and column order) come from locations.json via routes.js; all of them print every day,
-  // so each stage keeps the same column on every sheet.
+  // Stages (names, colours, and canonical order) come from locations.json via routes.js.
   var STAGES = FIL.stages, stageById = FIL.stageById;
+  var stageOrder = Object.create(null);
+  STAGES.forEach(function (s, i) { stageOrder[s.id] = i; });
   var perfs = S.performances.map(function (p) { return Object.assign({}, p, { s: toMin(p.start), e: toMin(p.end) }); });
-  var byId = {}; perfs.forEach(function (p) { byId[p.id] = p; });
+  var byId = Object.create(null); perfs.forEach(function (p) { byId[p.id] = p; });
   var picks = new Set(store.get('fil-picks', []).filter(function (id) { return byId[id]; }));
   var isDay = function (d) { return S.days.some(function (x) { return x.date === d; }); };
+  var isPhone = function () { return window.innerWidth < 760; };
+  var isTouch = function () {
+    return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+      /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+  };
 
-  // ---------- what to print: ?view=full|mine & ?day=YYYY-MM-DD|all ----------
+  // ---------- initial state from URL params + saved preferences ----------
   var params = new URLSearchParams(location.search);
-  var state = { view: params.get('view') === 'mine' ? 'mine' : 'full', day: params.get('day') };
+  var urlLayout = params.get('layout');
+  var initView = params.get('view') === 'mine' ? 'mine' : 'full';
+  var initLayout = (urlLayout === 'card' || urlLayout === 'onepager' || urlLayout === 'classic')
+    ? urlLayout
+    : (isPhone() ? 'card' : 'onepager');
+  var urlBy = params.get('by');
+  var savedBy = store.get('fil-listby', 'time');
+  var initBy = (urlBy === 'stage' || urlBy === 'time') ? urlBy : (savedBy === 'stage' ? 'stage' : 'time');
+
   function defaultDay(view) {
-    if (view === 'mine') return 'all';            // a patron's own plan: every day with picks
-    var last = store.get('fil-day', null);        // the day last open on the Lineup page
+    if (view === 'mine') return 'all';
+    var last = store.get('fil-day', null);
     return isDay(last) ? last : S.days[0].date;
   }
-  if (state.day !== 'all' && !isDay(state.day)) state.day = defaultDay(state.view);
+  var initDay = params.get('day');
+  if (initDay !== 'all' && !isDay(initDay)) initDay = defaultDay(initView);
+
+  var savedStyle = store.raw('fil-card-style');
+  var state = {
+    view: initView,
+    layout: initLayout,
+    day: initDay,
+    by: initBy,
+    style: (savedStyle === 'lock' || savedStyle === 'card') ? savedStyle : null, // null = smart auto per content
+    theme: store.raw('fil-card-theme') === 'light' ? 'light' : 'dark',
+    walk: store.raw('fil-pr-walk') !== '0',      // ON by default for My picks + Time
+    bw: store.raw('fil-pr-bw') === '1',
+    clock: false,
+    ifLost: (store.raw('fil-iflost') || '').slice(0, 60)
+  };
+  document.getElementById('ifLostIn').value = state.ifLost;
 
   // ---------- helpers ----------
-  function byTime(a, b) { return a.s - b.s || a.e - b.e; }
+  function byTime(a, b) { return a.s - b.s || (stageOrder[a.stage] - stageOrder[b.stage]) || a.e - b.e; }
   function dayPerfs(date) { return perfs.filter(function (p) { return p.date === date; }).sort(byTime); }
   function dayPicks(date) { return perfs.filter(function (p) { return p.date === date && picks.has(p.id); }).sort(byTime); }
   function fmt(m) { return I18N.time(m, true); }
-  function fmtRange(p) {   // same style as the Lineup grid: "4–5:15 PM"
-    var a = fmt(p.s), b = fmt(p.e);
-    if (I18N.lang === 'en' && (p.s < 720) === (p.e < 720)) a = a.replace(/\s?(AM|PM)$/, '');
-    return a + '–' + b;
-  }
-  // Inside the grid boxes: "6:30–7:45" without AM/PM (the time column has it), as on the festival's own sheet
+  function fmtRange(p) { return FIL.timeRange(p.s, p.e); }
+  function fmtPair(a, b) { return FIL.timeRange(a, b); }
   var hmFmt = new Intl.DateTimeFormat(I18N.locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
-  function clock(m) {
+  function clockStr(m) {
     var d = new Date(Date.UTC(2026, 0, 1, Math.floor(m / 60) % 24, m % 60));
     return hmFmt.formatToParts(d).filter(function (x) { return x.type !== 'dayPeriod'; })
       .map(function (x) { return x.value; }).join('').trim();
   }
-  function boxRange(p) { return clock(p.s) + '–' + clock(p.e); }
-  function wrapSlash(text) { return esc(text).replace(/\//g, '/<wbr>'); }   // "DR Congo/Columbia/Louisiana" may wrap after a slash
+  function boxRange(p) { return clockStr(p.s) + '–' + clockStr(p.e); }
+  function wrapSlash(text) { return esc(text).replace(/\//g, '/<wbr>'); }
   function longDate(date) {
     var s = new Intl.DateTimeFormat(I18N.locale, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
       .format(new Date(date + 'T12:00:00Z'));
     return s.charAt(0).toLocaleUpperCase(I18N.locale) + s.slice(1);
   }
+  function shortDayHead(date) { return I18N.weekdayShort(date) + ' · ' + I18N.monthDay(date); }
+  function fullDayHead(date) { return I18N.weekday(date) + ' · ' + I18N.monthDay(date); }
   function num(n, digits) { return new Intl.NumberFormat(I18N.locale, { minimumFractionDigits: digits || 0, maximumFractionDigits: digits || 0 }).format(n); }
-  // Feet for English (US festival), metres otherwise, as on My Day
   function feet(meters) { return num(Math.round(meters * 3.28084 / 10) * 10); }
+  function patronName() { return (store.raw('fil-name') || '').trim().slice(0, 30); }
 
+  function slug(s) {
+    return String(s || 'schedule').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'schedule';
+  }
+
+  // ---------- shared walking plan (plan.js) ----------
+  var cf = FIL.crowd;
+  var buf = +(store.raw('fil-buffer') || 5), shop = +(store.raw('fil-shop') || 15);
+  var legModes = store.get('fil-legmodes', {}), shopChoices = FIL.plan.loadShops();
+  var PRS = window.POSTER_ROUTES || {};
+  var shopData = FIL.plan.shops(PRS, R, stageById);
+  var booths = shopData.booths, boothById = shopData.boothById, KINDS = shopData.kinds;
+  var hasRoutes = !!R.routes;
+  function route(a, b, when) {
+    if (a === b || !hasRoutes) return { meters: 0, seconds: 0, alt: null };
+    return FIL.plan.routeWalk(a, b, when, PRS);
+  }
+  function stageName(id) { return stageById[id] ? stageById[id].name : id; }
+  function buildPlan(date, shopStops) {
+    return FIL.plan.build({
+      date: date, list: dayPicks(date), legModes: legModes, shopStops: shopStops,
+      buffer: buf, shopMin: shop, crowd: cf, boothById: boothById, resolveRoute: route
+    });
+  }
+  function planFor(date) {
+    var list = dayPicks(date);
+    var stops = FIL.plan.dayStops(list, shopChoices, date, KINDS, boothById, hasRoutes ? route : null);
+    return buildPlan(date, stops.length && list.length ? stops : null);
+  }
+  function boothName(b) {
+    var stage = stageName(b.near || b.at);
+    if (b.kind === 'merch') return T('it_booth_name', { stage: stage });
+    var many = booths.filter(function (x) { return x.kind === b.kind; }).length > 1;
+    return many ? T('shop_near', { kind: T('shop_kind_' + b.kind), stage: stage }) : T('shop_kind_' + b.kind);
+  }
+
+  // ---------- unified structured day model for One-pager + Phone image ----------
+  function buildDayModel(date) {
+    var mine = state.view === 'mine', byStage = state.by === 'stage', showWalk = mine && !byStage && state.walk;
+    var list = mine ? dayPicks(date) : dayPerfs(date);
+    var heading = fullDayHead(date), countLabel = TN('sets', list.length);
+    var groups = [];
+
+    if (byStage) {
+      STAGES.forEach(function (s) {
+        var items = list.filter(function (p) { return p.stage === s.id; }).sort(byTime);
+        if (!items.length) return;
+        groups.push({
+          kind: 'stage', label: s.name, color: s.color, ink: s.ink,
+          items: items.map(function (p) {
+            return {
+              type: 'set', time: fmtRange(p), stage: '', stageColor: s.color, stageInk: s.ink,
+              act: p.act, origin: p.origin || '', walkCue: '', warn: false
+            };
+          })
+        });
+      });
+      return { date: date, heading: heading, shortHeading: shortDayHead(date), countLabel: countLabel, totalSets: list.length, groups: groups };
+    }
+
+    // Grouped by Time
+    if (mine) {
+      var plan = planFor(date);
+      var flat = [];
+      if (showWalk && plan.pre) {
+        flat.push({
+          type: 'shop', time: fmtPair(plan.pre.start, plan.pre.end), stage: boothName(plan.pre.booth),
+          stageColor: '#f26631', stageInk: '#b93f10', act: T('shop_kind_' + plan.pre.booth.kind),
+          origin: '', walkCue: '', warn: false
+        });
+      }
+      plan.stops.forEach(function (st, i) {
+        var p = st.p, s = stageById[p.stage] || { name: p.stage, color: '#542e91', ink: '#542e91' };
+        var leg = plan.legs[i], cue = '', warn = hasRoutes && st.watched <= 0;
+        if (showWalk && leg && hasRoutes) {
+          if (leg.merch) {
+            var m = leg.merch;
+            cue = m.m1 ? T('pr_leave_short', { time: fmt(leg.leave), n: Math.round(m.w1), stage: boothName(m.booth) }) : '';
+          } else if (!leg.same) {
+            cue = T((leg.overlap || leg.tight) ? 'pr_leave_overlap' : 'pr_leave_short', {
+              time: fmt(leg.leave), n: Math.round(leg.walk), stage: stageName(leg.to.p.stage)
+            });
+          }
+        }
+        flat.push({
+          type: 'set', time: fmtRange(p), stage: s.name, stageColor: s.color, stageInk: s.ink,
+          act: p.act, origin: p.origin || '', walkCue: cue, warn: warn || (showWalk && leg && leg.overlap)
+        });
+        if (showWalk && leg && leg.merch) {
+          var mm = leg.merch, shStart = leg.leave + mm.w1;
+          var afterCue = mm.m2 ? T('pr_leave_short', { time: fmt(shStart + shop), n: Math.round(mm.w2), stage: stageName(leg.to.p.stage) }) : '';
+          flat.push({
+            type: 'shop', time: fmtPair(shStart, shStart + shop), stage: boothName(mm.booth),
+            stageColor: '#f26631', stageInk: '#b93f10', act: T('shop_kind_' + mm.booth.kind),
+            origin: '', walkCue: afterCue, warn: false
+          });
+        }
+      });
+      if (showWalk && plan.post) {
+        flat.push({
+          type: 'shop', time: fmtPair(plan.post.start, plan.post.end), stage: boothName(plan.post.booth),
+          stageColor: '#f26631', stageInk: '#b93f10', act: T('shop_kind_' + plan.post.booth.kind),
+          origin: '', walkCue: '', warn: false
+        });
+      }
+      if (flat.length) groups.push({ kind: 'flat', label: '', items: flat });
+      return { date: date, heading: heading, shortHeading: shortDayHead(date), countLabel: countLabel, totalSets: list.length, groups: groups };
+    }
+
+    // Full schedule by Time: grouped by the hour (matching Lineup List view)
+    var cur = null;
+    list.forEach(function (p) {
+      var hr = Math.floor(p.s / 60) * 60;
+      if (!cur || cur.hr !== hr) { cur = { hr: hr, kind: 'hour', label: fmt(hr), items: [] }; groups.push(cur); }
+      var s = stageById[p.stage] || { name: p.stage, color: '#542e91', ink: '#542e91' };
+      cur.items.push({
+        type: 'set', time: fmtRange(p), stage: s.name, stageColor: s.color, stageInk: s.ink,
+        act: p.act, origin: p.origin || '', walkCue: '', warn: false
+      });
+    });
+    return { date: date, heading: heading, shortHeading: shortDayHead(date), countLabel: countLabel, totalSets: list.length, groups: groups };
+  }
+
+  // Split a dense day model (e.g., Saturday's 36 sets) cleanly into two balanced half-day columns,
+  // keeping stage/hour groups whole whenever a clean group boundary falls near the midpoint.
+  function splitDayModel(day) {
+    var total = 0;
+    day.groups.forEach(function (g) { total += g.items.length; });
+    var half = total / 2;
+    var bestIdx = -1, bestDiff = Infinity, acc = 0;
+    for (var i = 0; i < day.groups.length - 1; i++) {
+      acc += day.groups[i].items.length;
+      var diff = Math.abs(acc - half);
+      if (diff < bestDiff) { bestDiff = diff; bestIdx = i + 1; }
+    }
+    var leftG = [], rightG = [];
+    if (bestIdx > 0 && bestDiff <= 4) {
+      leftG = day.groups.slice(0, bestIdx);
+      rightG = day.groups.slice(bestIdx);
+    } else {
+      var target = Math.ceil(half), count = 0;
+      day.groups.forEach(function (g) {
+        if (count + g.items.length <= target || (!leftG.length && g.items.length <= target + 3)) {
+          leftG.push(g);
+          count += g.items.length;
+        } else if (count >= target) {
+          rightG.push(g);
+        } else {
+          var take = Math.max(1, target - count);
+          leftG.push(Object.assign({}, g, { items: g.items.slice(0, take) }));
+          rightG.push(Object.assign({}, g, { items: g.items.slice(take) }));
+          count += g.items.length;
+        }
+      });
+    }
+    if (!rightG.length) return [day];
+    return [
+      Object.assign({}, day, { groups: leftG, countLabel: '' }),
+      Object.assign({}, day, { heading: T('pr_cont', { day: day.heading }), shortHeading: T('pr_cont', { day: day.shortHeading }), groups: rightG, countLabel: '' })
+    ];
+  }
+
+  // Build One-pager sheet column assignments:
+  //   - My picks + All days: all picked days shoulder-to-shoulder on 1 Landscape sheet (1 Portrait if single day)
+  //   - Full schedule + All days (Option B): 2 Landscape sheets (up to 3 balanced cols/sheet; days >24 sets split cleanly into 2 cols -> Wed|Thu|Fri on Sheet 1, Sat(2 cols)|Sun on Sheet 2)
+  //   - Single day: 1 Portrait sheet (2 balanced columns when >14 sets, 1 column otherwise)
+  function planOnePagerSheets(models) {
+    var mine = state.view === 'mine';
+    if (models.length === 1) {
+      var m = models[0];
+      var cols = m.totalSets > 14 ? splitDayModel(m).map(function (d) { return [d]; }) : [[m]];
+      return [{ portrait: true, columns: cols, showLegend: false }];
+    }
+    if (mine) {
+      return [{ portrait: false, columns: models.map(function (d) { return [d]; }), showLegend: false }];
+    }
+    // Full schedule, multiple days: split peak days (>28 sets, e.g. Saturday) into 2 cols, pack up to 3 cols per Landscape sheet
+    var units = [];
+    models.forEach(function (d) {
+      if (d.totalSets > 28) {
+        var parts = splitDayModel(d);
+        units.push({ cols: [[parts[0]], [parts[1]]], light: false });
+      } else {
+        units.push({ cols: [[d]], light: d.totalSets <= 4 });
+      }
+    });
+    var pages = [], curCols = [], curLight = -1;
+    units.forEach(function (u) {
+      if (curCols.length && curCols.length + u.cols.length > 3) {
+        pages.push({ portrait: false, columns: curCols, legendCol: curLight });
+        curCols = []; curLight = -1;
+      }
+      if (u.light && curLight < 0) curLight = curCols.length;
+      u.cols.forEach(function (c) { curCols.push(c); });
+    });
+    if (curCols.length) pages.push({ portrait: false, columns: curCols, legendCol: curLight });
+    return pages;
+  }
+
+  // ---------- shared sheet helpers ----------
   function head(date, title, sub, kind) {
+    var year = S.edition || (date ? date.slice(0, 4) : '2026');
     return '<div class="sh-head"><div>' +
-      '<div class="sh-fest">' + esc(T('pr_festival', { year: S.edition || date.slice(0, 4) })) + '</div>' +
+      '<div class="sh-fest">' + esc(T('pr_festival', { year: year })) + '</div>' +
       '<h2 class="sh-date">' + esc(title) + '</h2>' + (sub ? '<div class="sh-sub">' + esc(sub) + '</div>' : '') + '</div>' +
-      '<div class="sh-right"><div><div class="sh-brand">' + esc(I18N.product) + '</div><div class="sh-kind">' + esc(kind) + '</div></div></div></div>';   // no logo: saves ink
+      '<div class="sh-right"><div><div class="sh-brand">' + esc(I18N.product) + '</div>' +
+      (kind ? '<div class="sh-kind">' + esc(kind) + '</div>' : '') + '</div></div></div>';
   }
   function notes() {
     return '<div class="sh-notes"><h3>' + esc(T('pr_notes')) + '</h3>' + new Array(31).join('<i></i>') + '</div>';
   }
-  function foot(left) { return '<div class="sh-foot"><span>' + left + '</span><span class="pg"></span></div>'; }   // .pg: "Page 2 of 3" on long days
-  function sheet(cls, inner) {
+  function foot(left, right) { return '<div class="sh-foot"><span>' + left + '</span><span class="pg">' + esc(right || '') + '</span></div>'; }
+  function sheet(cls, inner, wrapCls) {
     var wrap = document.createElement('div');
-    wrap.className = 'page-wrap';
+    wrap.className = 'page-wrap' + (wrapCls ? ' ' + wrapCls : '');
     wrap.innerHTML = '<section class="page ' + cls + '">' + inner + '</section>';
     sheets.appendChild(wrap);
     return wrap.firstChild;
   }
 
-  // ---------- full schedule: one sheet per day ----------
-  // A set two hours or more away from the rest of the day (Saturday's early-morning 5K performance) would stretch
-  // the grid over empty hours, so it is listed under the header instead, as the festival's own sheet does.
+  // ---------- 1. Phone image (Canvas PNG) ----------
+  var currentBlobUrl = null, cachedFile = null, cachedFilename = 'fest-like-the-best.png', cachedCanvas = null;
+  function revokeBlob() { if (currentBlobUrl) { URL.revokeObjectURL(currentBlobUrl); currentBlobUrl = null; } }
+
+  function effectiveCardStyle(models) {
+    if (state.style) return state.style;
+    var sets = 0; models.forEach(function (m) { sets += m.totalSets; });
+    return (models.length === 1 && sets <= 20) ? 'lock' : 'card';
+  }
+
+  function cardMeta(models) {
+    var mine = state.view === 'mine', name = patronName();
+    var totalSets = 0; models.forEach(function (m) { totalSets += m.totalSets; });
+    var year = S.edition || (models[0] ? models[0].date.slice(0, 4) : '2026');
+    var title;
+    if (models.length === 1) {
+      title = mine ? T('lu_my_day', { weekday: I18N.weekday(models[0].date) }) : fullDayHead(models[0].date);
+    } else {
+      title = mine ? (name ? T('pr_mine_named', { name: name }) : T('pr_mine')) : T('pr_full');
+    }
+    var sub = models.length === 1
+      ? (mine ? longDate(models[0].date) + ' · ' + TN('sets', totalSets) : TN('sets', totalSets))
+      : TN('sets', totalSets);
+    var fname = slug('fest-like-the-best-' + (mine ? 'my-picks' : 'schedule') + '-' + (models.length === 1 ? models[0].date : year)) + '.png';
+    return {
+      kicker: T('pr_festival', { year: year }),
+      title: title,
+      subtitle: sub,
+      brand: I18N.product,
+      footer: I18N.product + ' · ' + T('pr_foot_change'),
+      filename: fname
+    };
+  }
+
+  function renderPhoneImage(models, swirl) {
+    revokeBlob(); cachedFile = null; cachedCanvas = null;
+    var effStyle = effectiveCardStyle(models);
+    var meta = cardMeta(models);
+    var lostText = state.ifLost.trim() ? T('pr_iflost_prefix', { text: state.ifLost.trim() }) : '';
+    var res = FIL.card.draw({
+      kind: effStyle === 'lock' ? 'wallpaper' : 'card',
+      theme: state.theme,
+      mode: state.view,
+      groupBy: state.by,
+      kicker: meta.kicker,
+      title: meta.title,
+      subtitle: meta.subtitle,
+      brand: meta.brand,
+      footer: meta.footer,
+      ifLost: lostText,
+      days: models,
+      swirl: swirl
+    });
+    cachedCanvas = res.canvas;
+    cachedFilename = meta.filename;
+
+    // Build preview stage with real <img> (long-pressable on iOS/Android WebViews) + accessible summary
+    var stage = document.createElement('div');
+    stage.className = 'phone-stage';
+
+    if (effStyle === 'lock' && res.overflow) {
+      var warn = document.createElement('div');
+      warn.className = 'lock-warn';
+      warn.innerHTML = '<span>' + esc(T('pr_lock_crowd')) + '</span><button type="button" id="switchCardBtn">' + esc(T('pr_switch_card')) + '</button>';
+      stage.appendChild(warn);
+      warn.querySelector('#switchCardBtn').addEventListener('click', function () {
+        state.style = 'card'; store.setRaw('fil-card-style', 'card'); render();
+      });
+    }
+
+    var frame = document.createElement('div');
+    frame.className = 'phone-frame ' + (effStyle === 'lock' ? 'lock' : 'card');
+    var img = document.createElement('img');
+    img.id = 'cardImg';
+    img.width = res.width; img.height = res.height;
+    img.alt = T('pr_img_alt', { title: meta.title });
+    frame.appendChild(img);
+
+    // Optional translucent lock-screen clock preview overlay (screen only, never in PNG)
+    if (effStyle === 'lock' && state.clock) {
+      var ov = document.createElement('div');
+      ov.className = 'clock-ov' + (state.theme === 'light' ? ' light-img' : '');
+      ov.setAttribute('aria-hidden', 'true');
+      var sampleDate = models[0] ? longDate(models[0].date).replace(/,?\s*\d{4}$/, '') : '';
+      ov.innerHTML =
+        '<div class="ck-top"><div class="ck-date">' + esc(sampleDate) + '</div><div class="ck-time">9:41</div></div>' +
+        '<div class="ck-bot"><div class="ck-btns">' +
+        '<span class="ck-dot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2h6v4l2 3v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3V2z"/></svg></span>' +
+        '<span class="ck-dot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>' +
+        '</div><span class="ck-bar"></span></div>';
+      frame.appendChild(ov);
+    }
+
+    stage.appendChild(frame);
+    var hold = document.createElement('p');
+    hold.className = 'phone-hold';
+    hold.textContent = T('pr_img_hold');
+    stage.appendChild(hold);
+
+    // Screen-reader text summary of the rendered image
+    var sr = document.createElement('div');
+    sr.className = 'sr-only';
+    sr.textContent = meta.title + ' — ' + models.map(function (d) {
+      return d.heading + ': ' + d.groups.map(function (g) {
+        return g.items.map(function (it) { return it.time + ' ' + it.act + (it.stage ? ' (' + it.stage + ')' : ''); }).join(', ');
+      }).join('; ');
+    }).join('. ');
+    stage.appendChild(sr);
+
+    sheets.appendChild(stage);
+
+    return new Promise(function (resolve) {
+      res.canvas.toBlob(function (blob) {
+        if (!blob) { resolve(); return; }
+        currentBlobUrl = URL.createObjectURL(blob);
+        img.src = currentBlobUrl;
+        try { cachedFile = new File([blob], cachedFilename, { type: 'image/png' }); } catch (e) { cachedFile = null; }
+        updateSaveBtnLabel();
+        saveImgBtn.disabled = false;
+        resolve();
+      }, 'image/png');
+    });
+  }
+
+  function updateSaveBtnLabel() {
+    var shareCapable = isTouch() && navigator.canShare && cachedFile && navigator.canShare({ files: [cachedFile] });
+    saveImgLbl.textContent = T(shareCapable ? 'pr_save_img' : 'pr_download_img');
+  }
+
+  function triggerDownload(url, filename) {
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }
+
+  function flashSaved(btn, origText) {
+    var span = btn.querySelector('span');
+    if (!span) return;
+    span.textContent = T('pr_img_saved');
+    setTimeout(function () { span.textContent = origText; }, 1800);
+  }
+
+  function saveCurrentPhoneImage() {
+    if (!currentBlobUrl) return;
+    var orig = saveImgLbl.textContent;
+    if (isTouch() && navigator.canShare && cachedFile && navigator.canShare({ files: [cachedFile] })) {
+      // Called synchronously inside click handler so iOS Safari never drops user activation
+      navigator.share({ files: [cachedFile], title: document.title }).catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        triggerDownload(currentBlobUrl, cachedFilename);
+      });
+      return;
+    }
+    triggerDownload(currentBlobUrl, cachedFilename);
+    flashSaved(saveImgBtn, orig);
+  }
+
+  // ---------- 2. One-pager (HTML + Print + optional Sheet PNG download) ----------
+  var lastOnePagerPlan = null;
+  function renderOnePager(models) {
+    var pages = planOnePagerSheets(models);
+    lastOnePagerPlan = { models: models, pages: pages };
+    var landscape = pages.some(function (pg) { return !pg.portrait; });
+    pageOri.textContent = '@page { size: letter ' + (landscape ? 'landscape' : 'portrait') + '; margin: 0; }';
+
+    var meta = cardMeta(models);
+    var showOrigin = models.length === 1 && models[0].totalSets <= 14;
+    var showHourHeads = state.view === 'full' && state.by === 'time';
+
+    function renderDayColumn(dayList, showLegend) {
+      var h = '<div class="op-col">';
+      dayList.forEach(function (d) {
+        if (models.length > 1 || d.heading !== fullDayHead(d.date)) {
+          h += '<div class="op-day-h"><span>' + esc(d.heading) + '</span>' +
+            (d.countLabel ? '<span class="cnt">' + esc(d.countLabel) + '</span>' : '') + '</div>';
+        }
+        d.groups.forEach(function (g) {
+          if (g.kind === 'stage') {
+            h += '<div class="op-stage-h" style="--stage-ink:' + g.ink + '">' + esc(g.label) + '</div>';
+          } else if (g.kind === 'hour' && showHourHeads) {
+            h += '<div class="op-hour-h">' + esc(g.label) + '</div>';
+          }
+          h += '<div class="op-list">';
+          g.items.forEach(function (it) {
+            h += '<div class="op-item' + (it.type === 'shop' ? ' shop' : '') + '" style="--stage:' + it.stageColor + ';--stage-ink:' + it.stageInk + '">' +
+              '<div class="op-meta"><span class="op-t">' + esc(it.time) + '</span>' +
+              (it.stage ? '<span class="op-stg">' + esc(it.stage) + '</span>' : '') + '</div>' +
+              '<div class="op-act">' + wrapSlash(it.act) + (showOrigin && it.origin ? '<span class="op-ori">' + wrapSlash(it.origin) + '</span>' : '') + '</div>' +
+              (it.walkCue ? '<div class="op-walk' + (it.warn ? ' warn' : '') + '">↳ ' + esc(it.walkCue) + '</div>' : '') +
+              '</div>';
+          });
+          h += '</div>';
+        });
+      });
+      if (showLegend) {
+        h += '<div class="op-legend"><h4>' + esc(T('pr_stages_key')) + '</h4><ul>' +
+          STAGES.map(function (s) { return '<li><i style="background:' + s.color + '"></i><span>' + esc(s.name) + '</span></li>'; }).join('') +
+          '</ul></div>';
+      }
+      return h + '</div>';
+    }
+
+    var footLeft = (state.view === 'mine' && state.walk && state.by === 'time' && hasRoutes
+      ? esc(T('pr_foot_walk', { buf: T('min', { n: buf }) })) + ' ' : '') + esc(T('pr_foot_change'));
+
+    pages.forEach(function (pg, idx) {
+      var kind = state.by === 'stage' ? T('lu_by_stage') : T('lu_by_time');
+      var h = head(models[0].date, meta.title, meta.subtitle, kind);
+      h += '<div class="op-cols" style="grid-template-columns:repeat(' + pg.columns.length + ', minmax(0, 1fr))">';
+      pg.columns.forEach(function (colDays, ci) {
+        h += renderDayColumn(colDays, pg.legendCol === ci);
+      });
+      h += '</div>';
+      if (pg.portrait && models.length === 1 && models[0].totalSets <= 10) h += notes();
+      var pgNum = pages.length > 1 ? T('pr_page', { n: idx + 1, total: pages.length }) : '';
+      h += foot(footLeft, pgNum);
+      var cls = 'op' + (state.bw ? ' bw' : '') + (pg.portrait ? '' : ' wide');
+      var wcls = 'op-wrap' + (pg.portrait ? '' : ' wide');
+      sheet(cls, h, wcls);
+    });
+  }
+
+  // Fit One-pager sheets on desktop/print so no column clips vertically or collides with the footer
+  function fitOnePager(force) {
+    if (isPhone() && !force) return;
+    sheets.querySelectorAll('.page.op').forEach(function (pg) {
+      var cols = pg.querySelector('.op-cols');
+      if (!cols) return;
+      var f = 1;
+      cols.style.setProperty('--op-fit', f);
+      while ((cols.scrollHeight > cols.clientHeight + 1 || pg.scrollHeight > pg.clientHeight + 1) && f > 0.56) {
+        f = Math.round((f - 0.03) * 100) / 100;
+        cols.style.setProperty('--op-fit', f);
+      }
+      var n = pg.querySelector('.sh-notes');
+      if (n && n.clientHeight < 0.65 * 96) n.remove();
+    });
+  }
+  window.addEventListener('beforeprint', function () {
+    if (state.layout === 'onepager') fitOnePager(true);
+  });
+
+  function downloadOnePagerImages(swirl) {
+    if (!lastOnePagerPlan) return;
+    var orig = sheetImgBtn.querySelector('span').textContent;
+    var meta = cardMeta(lastOnePagerPlan.models);
+    var pages = lastOnePagerPlan.pages;
+    pages.forEach(function (pg, idx) {
+      var res = FIL.card.draw({
+        kind: 'sheet',
+        portrait: pg.portrait,
+        theme: 'light',
+        kicker: meta.kicker,
+        title: meta.title,
+        subtitle: meta.subtitle,
+        brand: meta.brand,
+        footer: meta.footer,
+        pageLabel: pages.length > 1 ? T('pr_page', { n: idx + 1, total: pages.length }) : '',
+        columns: pg.columns,
+        days: lastOnePagerPlan.models,
+        swirl: swirl
+      });
+      var suffix = pages.length > 1 ? '-p' + (idx + 1) : '';
+      var fn = meta.filename.replace(/\.png$/, suffix + '.png');
+      res.canvas.toBlob(function (blob) {
+        if (!blob) return;
+        var u = URL.createObjectURL(blob);
+        triggerDownload(u, fn);
+        setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+      }, 'image/png');
+    });
+    flashSaved(sheetImgBtn, orig);
+  }
+
+  // ---------- 3. Classic print: existing B&W grid + walking agenda ----------
   function splitOutliers(list) {
     var main = list.slice(), extra = [];
     while (main.length > 2 && main[1].s - main[0].e >= 120) extra.push(main.shift());
@@ -301,7 +1105,7 @@ FIL.ready(function () {
     } else {
       var t0 = Math.floor(Math.min.apply(null, main.map(function (p) { return p.s; })) / 15) * 15;
       var t1 = Math.ceil(Math.max.apply(null, main.map(function (p) { return p.e; })) / 15) * 15;
-      var n15 = (t1 - t0) / 15, n5 = n15 * 3;   // 5-minute grid rows, so any start time lands in place
+      var n15 = (t1 - t0) / 15, n5 = n15 * 3;
       h += '<div class="sh-grid" style="--n15:' + n15 + ';grid-template-columns:.62in repeat(' + STAGES.length + ', minmax(0, 1fr));' +
         'grid-template-rows:var(--hdr) repeat(' + n5 + ', minmax(0, 1fr))">';
       h += '<div class="sh-th corner">' + esc(T('pr_time')) + '</div>';
@@ -326,48 +1130,12 @@ FIL.ready(function () {
     return sheet('full', h);
   }
 
-  // ---------- my picks: the My Day plan for a day ----------
-  // Uses the shared planning engine (plan.js) so walk times, time-of-day alternate routes,
-  // overlap splits and shopping stops always match itinerary.html.
-  var cf = FIL.crowd;                            // festival-crowd pace, the same everywhere (common.js)
-  var buf = +(store.raw('fil-buffer') || 5), shop = +(store.raw('fil-shop') || 15);
-  var legModes = store.get('fil-legmodes', {}), shopChoices = FIL.plan.loadShops();
-  var PRS = window.POSTER_ROUTES || {};
-  var shopData = FIL.plan.shops(PRS, R, stageById);
-  var booths = shopData.booths, boothById = shopData.boothById, KINDS = shopData.kinds;
-  var hasRoutes = !!R.routes;
-  function route(a, b, when) {                   // measured along the drawn route, with time-of-day alternates
-    if (a === b || !hasRoutes) return { meters: 0, seconds: 0, alt: null };
-    return FIL.plan.routeWalk(a, b, when, PRS);
-  }
-  function stageName(id) { return stageById[id] ? stageById[id].name : id; }
-  function buildPlan(date, shopStops) {
-    return FIL.plan.build({
-      date: date, list: dayPicks(date), legModes: legModes, shopStops: shopStops,
-      buffer: buf, shopMin: shop, crowd: cf, boothById: boothById, resolveRoute: route
-    });
-  }
-  function planFor(date) {
-    var list = dayPicks(date);
-    var stops = FIL.plan.dayStops(list, shopChoices, date, KINDS, boothById, hasRoutes ? route : null);
-    return buildPlan(date, stops.length && list.length ? stops : null);
-  }
-
   var BAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>';
-  // "Pavillon merch booth", "Marché des Arts" or, when there are several, "Marché des Arts near Pavillon" (as on My Day)
-  function boothName(b) {
-    var stage = stageName(b.near || b.at);
-    if (b.kind === 'merch') return T('it_booth_name', { stage: stage });
-    var many = booths.filter(function (x) { return x.kind === b.kind; }).length > 1;
-    return many ? T('shop_near', { kind: T('shop_kind_' + b.kind), stage: stage }) : T('shop_kind_' + b.kind);
-  }
   function toShop(n, meters, b) { return meters ? T('it_to_shop', { n: Math.round(n), name: boothName(b) }) : T('it_shop_here', { name: boothName(b) }); }
   function walkArrive(n, meters, time) {
     return T('it_walk_arrive', { n: Math.round(n), m: num(Math.round(meters / 10) * 10), ft: feet(meters), time: fmt(time) });
   }
   function stopHTML(st, i) {
-    // Kept short on paper: the leave-by times say it all, so no "Catch 29 min of 1h · miss the last 31 min";
-    // only a set that can't be seen at all is flagged.
     var p = st.p, catchTxt = hasRoutes && st.watched <= 0 ? T('it_miss_all') : '';
     var be = i === 0 && hasRoutes ? T('it_be_at', { stage: esc(stageById[p.stage].name), time: '<b>' + esc(fmt(st.arrive)) + '</b>' }) : '';
     return '<div class="ag-stop"><span class="ag-num">' + (i + 1) + '</span><div class="ag-time">' + esc(fmtRange(p)) + '</div>' +
@@ -398,7 +1166,6 @@ FIL.ready(function () {
       (leg.free >= 20 ? T('it_free_food') : '')) + '</span>';
     return '<div class="ag-leg">' + h + '</div>';
   }
-  // Each item is kept whole on a sheet: the walk to a set travels with that set.
   function agendaItems(plan) {
     var items = [], pre = '';
     if (plan.pre) {
@@ -429,14 +1196,14 @@ FIL.ready(function () {
       item.innerHTML = html;
       list.appendChild(item);
       var page = pages[pages.length - 1];
-      if (page.scrollHeight > page.clientHeight + 1 && list.children.length > 1) {   // full: start the next sheet
+      if (page.scrollHeight > page.clientHeight + 1 && list.children.length > 1) {
         pages.push(newSheet());
         list = pages[pages.length - 1].querySelector('.ag-list');
         list.appendChild(item);
       }
     });
     pages.forEach(function (pg, i) {
-      if (i < pages.length - 1) pg.querySelector('.sh-notes').remove();   // space to write on the last sheet only
+      if (i < pages.length - 1) pg.querySelector('.sh-notes').remove();
       if (pages.length > 1) {
         var span = pg.querySelector('.sh-foot .pg');
         span.textContent = T('pr_page', { n: i + 1, total: pages.length }) + (span.textContent ? ' · ' + span.textContent : '');
@@ -444,8 +1211,6 @@ FIL.ready(function () {
     });
   }
 
-  // ---------- fitting text into the boxes ----------
-  // Shrink a set's text until it fits its box; then drop the origin; very short slots go on one line.
   function fitBox(el, min) {
     var f = 1;
     el.style.setProperty('--fit', f);
@@ -455,7 +1220,7 @@ FIL.ready(function () {
     }
     return el.scrollHeight <= el.clientHeight + 0.5;
   }
-  function fit() {
+  function fitClassic() {
     sheets.querySelectorAll('.sh-set').forEach(function (el) {
       if (fitBox(el, 0.8)) return;
       el.classList.add('no-o');
@@ -464,21 +1229,76 @@ FIL.ready(function () {
       fitBox(el, 0.62);
     });
     sheets.querySelectorAll('.page.full .sh-notes').forEach(function (n) {
-      if (n.clientHeight < 0.7 * 96) n.remove();       // under ~0.7in left: no room to write, leave it white
+      if (n.clientHeight < 0.7 * 96) n.remove();
     });
   }
 
-  // ---------- screen preview ----------
+  // ---------- preview scaling ----------
   function scale() {
-    var k = Math.min(1, (sheets.clientWidth - 24) / (8.5 * 96));
-    sheets.style.setProperty('--k', Math.max(0.2, k));
+    sheets.querySelectorAll('.page-wrap').forEach(function (wrap) {
+      if (wrap.classList.contains('op-wrap') && isPhone()) {
+        wrap.style.removeProperty('--k');
+        return;
+      }
+      var wide = wrap.classList.contains('wide');
+      var wPx = (wide ? 11 : 8.5) * 96;
+      var k = Math.min(1, (sheets.clientWidth - 24) / wPx);
+      wrap.style.setProperty('--k', Math.max(0.2, k));
+    });
   }
-  window.addEventListener('resize', scale);
+  window.addEventListener('resize', function () {
+    scale();
+    if (state.layout === 'onepager') fitOnePager();
+  });
+
+  // ---------- controls rendering ----------
+  function selectedDays() {
+    var days = state.day === 'all' ? S.days.map(function (d) { return d.date; }) : [state.day];
+    if (state.view === 'mine') days = days.filter(function (d) { return dayPicks(d).length; });
+    return days;
+  }
 
   function renderControls() {
-    document.getElementById('viewFull').setAttribute('aria-pressed', state.view === 'full');
-    document.getElementById('viewMine').setAttribute('aria-pressed', state.view === 'mine');
     var mine = state.view === 'mine';
+    var card = state.layout === 'card', one = state.layout === 'onepager', classic = state.layout === 'classic';
+    document.getElementById('viewMine').setAttribute('aria-pressed', mine);
+    document.getElementById('viewFull').setAttribute('aria-pressed', !mine);
+    document.getElementById('fmtCard').setAttribute('aria-pressed', card);
+    document.getElementById('fmtOne').setAttribute('aria-pressed', one);
+    document.getElementById('fmtClassic').setAttribute('aria-pressed', classic);
+    document.getElementById('byTime').setAttribute('aria-pressed', state.by === 'time');
+    document.getElementById('byStage').setAttribute('aria-pressed', state.by === 'stage');
+
+    var models = selectedDays().map(buildDayModel);
+    var effStyle = effectiveCardStyle(models);
+    document.getElementById('styleLock').setAttribute('aria-pressed', effStyle === 'lock');
+    document.getElementById('styleCard').setAttribute('aria-pressed', effStyle === 'card');
+    document.getElementById('themeDark').setAttribute('aria-pressed', state.theme === 'dark');
+    document.getElementById('themeLight').setAttribute('aria-pressed', state.theme === 'light');
+    document.getElementById('walkChk').checked = state.walk;
+    document.getElementById('bwChk').checked = state.bw;
+    document.getElementById('clockChk').checked = state.clock;
+
+    // Show only contextual options that apply to the active format
+    document.getElementById('optsRow').hidden = classic;
+    document.getElementById('groupWrap').hidden = classic;
+    document.getElementById('styleWrap').hidden = !card;
+    document.getElementById('themeWrap').hidden = !card;
+    document.getElementById('walkWrap').hidden = classic || !mine || state.by !== 'time';
+    document.getElementById('clockWrap').hidden = !card || effStyle !== 'lock';
+    document.getElementById('bwWrap').hidden = !one;
+    document.getElementById('cleanBtn').hidden = !one;
+    document.getElementById('lostWrap').hidden = !card;
+
+    // Primary action buttons
+    saveImgBtn.hidden = !card;
+    sheetImgBtn.hidden = !one;
+    printBtn.hidden = card;
+
+    // Contextual tip text
+    document.getElementById('tip').textContent = card ? T('pr_card_tip') : one ? T('pr_onepager_tip') : T('pr_tip');
+
+    // Day pills
     var chip = function (value, label, n, disabled) {
       return '<button type="button" data-day="' + value + '" aria-pressed="' + (state.day === value) + '"' + (disabled ? ' disabled' : '') + '>' +
         esc(label) + (n ? '<span class="n">' + n + '</span>' : '') + '</button>';
@@ -490,35 +1310,83 @@ FIL.ready(function () {
       }).join('');
   }
 
-  var fonts = Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise(function (r) { setTimeout(r, 4000); })]);
+  // ---------- main render ----------
+  var fontsReady = Promise.race([
+    document.fonts ? document.fonts.ready : Promise.resolve(),
+    new Promise(function (r) { setTimeout(r, 4000); })
+  ]);
+  var assetsReady = Promise.all([fontsReady, FIL.card.loadSwirl()]);
+  var renderSeq = 0;
+
   function render() {
+    var seq = ++renderSeq;
     renderControls();
+
+    // Keep URL parameters tidy while preserving any '#fil-embed=' hash copy
     var u = new URL(location.href);
     u.searchParams.set('day', state.day);
     if (state.view === 'mine') u.searchParams.set('view', 'mine'); else u.searchParams.delete('view');
-    history.replaceState(null, '', u.pathname + u.search + u.hash);   // a print copy keeps its picks after '#' (embed.js)
-    // The title is also the file name the browser suggests for "Save as PDF"
+    u.searchParams.set('layout', state.layout);
+    if (state.layout !== 'classic') u.searchParams.set('by', state.by); else u.searchParams.delete('by');
+    history.replaceState(null, '', u.pathname + u.search + u.hash);
+
     var all = state.day === 'all';
     document.title = (state.view === 'mine'
       ? (all ? T('pr_mine') : T('lu_my_day', { weekday: I18N.weekday(state.day) }))
       : T('pr_full') + (all ? '' : ' · ' + longDate(state.day))) + ' · ' + I18N.product;
+
     printBtn.disabled = true;
-    fonts.then(function () {
+    saveImgBtn.disabled = true;
+    sheetImgBtn.disabled = true;
+    sheets.dataset.ready = '0';
+
+    assetsReady.then(function (res) {
+      if (seq !== renderSeq) return;
+      var swirl = res[1];
       sheets.innerHTML = '';
-      scale();
-      var days = state.day === 'all' ? S.days.map(function (d) { return d.date; }) : [state.day];
-      if (state.view === 'mine') {
-        days = days.filter(function (d) { return dayPicks(d).length; });
-        if (!days.length) {
-          sheets.innerHTML = '<div class="pr-msg">' + esc(T(picks.size ? 'lu_empty_picks' : 'it_empty')) +
-            '<br><a href="lineup.html">' + esc(T('it_empty_link')) + '</a></div>';
-          return;
-        }
-        days.forEach(mineSheets);
-      } else {
-        days.forEach(fullSheet);
+
+      var days = selectedDays();
+      if (!days.length) {
+        revokeBlob(); cachedFile = null; cachedCanvas = null;
+        sheets.innerHTML = '<div class="pr-msg">' + esc(T(picks.size ? 'lu_empty_picks' : 'it_empty')) +
+          '<br><a href="lineup.html">' + esc(T('it_empty_link')) + '</a>' +
+          '<div class="alt"><button type="button" class="link-btn" id="tryFullBtn">' + esc(T('pr_try_full')) + '</button></div></div>';
+        sheets.querySelector('#tryFullBtn').addEventListener('click', function () {
+          state.view = 'full';
+          if (state.day !== 'all' && !isDay(state.day)) state.day = defaultDay('full');
+          render();
+        });
+        sheets.dataset.ready = '1';
+        return;
       }
-      fit();
+
+      if (state.layout === 'card') {
+        pageOri.textContent = '@page { size: letter portrait; margin: 0; }';
+        var models = days.map(buildDayModel);
+        renderPhoneImage(models, swirl).then(function () {
+          if (seq !== renderSeq) return;
+          sheets.dataset.ready = '1';
+        });
+        return;
+      }
+
+      if (state.layout === 'onepager') {
+        var opModels = days.map(buildDayModel);
+        renderOnePager(opModels);
+        scale();
+        fitOnePager();
+        printBtn.disabled = false;
+        sheetImgBtn.disabled = false;
+        sheets.dataset.ready = '1';
+        return;
+      }
+
+      // Classic print (existing B&W sheets)
+      pageOri.textContent = '@page { size: letter portrait; margin: 0; }';
+      if (state.view === 'mine') days.forEach(mineSheets);
+      else days.forEach(fullSheet);
+      scale();
+      fitClassic();
       printBtn.disabled = false;
       sheets.dataset.ready = '1';
     });
@@ -527,7 +1395,9 @@ FIL.ready(function () {
   // ---------- events ----------
   document.getElementById('viewFull').addEventListener('click', function () {
     if (state.view === 'full') return;
-    state.view = 'full'; if (state.day !== 'all' && !isDay(state.day)) state.day = defaultDay('full'); render();
+    state.view = 'full';
+    if (state.day !== 'all' && !isDay(state.day)) state.day = defaultDay('full');
+    render();
   });
   document.getElementById('viewMine').addEventListener('click', function () {
     if (state.view === 'mine') return;
@@ -535,11 +1405,78 @@ FIL.ready(function () {
     state.day = defaultDay('mine');
     render();
   });
+  document.getElementById('fmtCard').addEventListener('click', function () {
+    if (state.layout === 'card') return;
+    state.layout = 'card'; render();
+  });
+  document.getElementById('fmtOne').addEventListener('click', function () {
+    if (state.layout === 'onepager') return;
+    state.layout = 'onepager'; render();
+  });
+  document.getElementById('fmtClassic').addEventListener('click', function () {
+    if (state.layout === 'classic') return;
+    state.layout = 'classic'; render();
+  });
+  document.getElementById('byTime').addEventListener('click', function () {
+    if (state.by === 'time') return;
+    state.by = 'time'; store.set('fil-listby', 'time'); render();
+  });
+  document.getElementById('byStage').addEventListener('click', function () {
+    if (state.by === 'stage') return;
+    state.by = 'stage'; store.set('fil-listby', 'stage'); render();
+  });
+  document.getElementById('styleLock').addEventListener('click', function () {
+    state.style = 'lock'; store.setRaw('fil-card-style', 'lock'); render();
+  });
+  document.getElementById('styleCard').addEventListener('click', function () {
+    state.style = 'card'; store.setRaw('fil-card-style', 'card'); render();
+  });
+  document.getElementById('themeDark').addEventListener('click', function () {
+    if (state.theme === 'dark') return;
+    state.theme = 'dark'; store.setRaw('fil-card-theme', 'dark'); render();
+  });
+  document.getElementById('themeLight').addEventListener('click', function () {
+    if (state.theme === 'light') return;
+    state.theme = 'light'; store.setRaw('fil-card-theme', 'light'); render();
+  });
+  document.getElementById('walkChk').addEventListener('change', function (e) {
+    state.walk = e.target.checked; store.setRaw('fil-pr-walk', state.walk ? '1' : '0'); render();
+  });
+  document.getElementById('bwChk').addEventListener('change', function (e) {
+    state.bw = e.target.checked; store.setRaw('fil-pr-bw', state.bw ? '1' : '0'); render();
+  });
+  document.getElementById('clockChk').addEventListener('change', function (e) {
+    state.clock = e.target.checked; render();
+  });
+  var lostTimer = null;
+  document.getElementById('ifLostIn').addEventListener('input', function (e) {
+    state.ifLost = e.target.value.slice(0, 60);
+    store.setRaw('fil-iflost', state.ifLost);
+    clearTimeout(lostTimer);
+    lostTimer = setTimeout(render, 180);
+  });
   document.getElementById('days').addEventListener('click', function (e) {
     var b = e.target.closest('[data-day]'); if (!b || b.disabled) return;
     state.day = b.dataset.day; render();
   });
+
+  // Clean screenshot mode toggle
+  function setClean(on) {
+    document.body.classList.toggle('clean-shot', on);
+    if (on) document.getElementById('cleanExit').focus();
+    else document.getElementById('cleanBtn').focus();
+  }
+  document.getElementById('cleanBtn').addEventListener('click', function () { setClean(true); });
+  document.getElementById('cleanExit').addEventListener('click', function () { setClean(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && document.body.classList.contains('clean-shot')) setClean(false);
+  });
+
   printBtn.addEventListener('click', function () { window.print(); });
+  saveImgBtn.addEventListener('click', saveCurrentPhoneImage);
+  sheetImgBtn.addEventListener('click', function () {
+    assetsReady.then(function (res) { downloadOnePagerImages(res[1]); });
+  });
 
   render();
 });

@@ -113,9 +113,9 @@ test('stage map: swap keeps zoom and hides developer text', async ({ page }) => 
   expect(errors, 'no JavaScript errors on Stage map').toEqual([]);
 });
 
-// Printable schedules (print.html): every festival day prints as one Letter page with every set on it and no text
-// cut off, and "My picks" (opened from My day) lists the picked sets with their leave-by times.
-test('printable schedules: one page per day, and my picks with leave-by times', async ({ page, request, baseURL }) => {
+// Classic printable schedules (print.html?layout=classic): every festival day prints as one Letter page with
+// every set on it and no text cut off, and "My picks" lists the picked sets with their leave-by times.
+test('printable schedules: classic one page per day, and my picks with leave-by times', async ({ page, request, baseURL }) => {
   const schedule = await (await request.get(baseURL + '/data/schedule.json')).json();
   const errors = [];
   page.on('pageerror', (err) => errors.push('pageerror: ' + err.message));
@@ -126,11 +126,10 @@ test('printable schedules: one page per day, and my picks with leave-by times', 
     errors.push('console: ' + msg.text() + (url ? ' (' + url + ')' : ''));
   });
 
-  // --- full schedule, all days ---
-  await page.goto('/print.html?day=all');
+  // --- classic full schedule, all days ---
+  await page.goto('/print.html?layout=classic&day=all');
   await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
   await expect(page.locator('.page.full')).toHaveCount(schedule.days.length);
-  // every set is a box on its day's grid, or listed under the header ("Also this day: …") when far from the rest
   const boxes = await page.locator('.sh-set').count();
   const extras = (await page.locator('.sh-extra').allTextContents()).reduce((n, t) => n + t.split('; ').length, 0);
   expect(boxes + extras, 'every set in schedule.json is on the printout').toBe(schedule.performances.length);
@@ -146,20 +145,130 @@ test('printable schedules: one page per day, and my picks with leave-by times', 
   expect(pages, 'one printed page per festival day').toBe(schedule.days.length);
   await page.emulateMedia({ media: 'screen' });
 
-  // --- my picks: two Thursday sets, opened from My day ---
+  // --- classic my picks: two Thursday sets ---
   const thursday = schedule.days.find((d) => d.weekday === 'Thursday');
   const dayPerfs = schedule.performances.filter((p) => p.date === thursday.date).sort((a, b) => toMin(a.start) - toMin(b.start));
   const first = dayPerfs[0];
   const second = dayPerfs.find((p) => p.stage !== first.stage && toMin(p.start) >= toMin(first.end));
   await page.evaluate((ids) => localStorage.setItem('fil-picks', JSON.stringify(ids)), [first.id, second.id]);
-  await page.goto('/itinerary.html?day=' + thursday.date);
-  await page.locator('a.print-btn').click();
-  await expect(page).toHaveURL(/\/print\.html\?view=mine&day=all$/);   // My Day prints every day with picks
+  await page.goto('/print.html?layout=classic&view=mine&day=all');
   await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
   await expect(page.locator('.ag-stop')).toHaveCount(2);
   await expect(page.locator('.ag-list')).toContainText(first.act);
   await expect(page.locator('.ag-list')).toContainText(second.act);
-  await expect(page.locator('.ag-leg b').first()).toHaveText(/\d{1,2}[:h]\d{2}/); // "Leave 6:03 PM"
+  await expect(page.locator('.ag-leg b').first()).toHaveText(/\d{1,2}[:h]\d{2}/);
 
-  expect(errors, 'no JavaScript errors on print.html').toEqual([]);
+  expect(errors, 'no JavaScript errors on classic print.html').toEqual([]);
+});
+
+// Unified Save & Print hub: Phone image (Lock screen + Save card PNG), One-pager (Time/Stage grouping,
+// shoulder-to-shoulder multi-day Landscape sheets, clean screenshot mode).
+test('save & print hub: phone image, one-pager (time/stage) and shoulder-to-shoulder sheets', async ({ page, request, baseURL }) => {
+  const schedule = await (await request.get(baseURL + '/data/schedule.json')).json();
+  const errors = [];
+  page.on('pageerror', (err) => errors.push('pageerror: ' + err.message));
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error') return;
+    const url = msg.location().url || '';
+    if (/Failed to load resource/.test(msg.text()) && url && !url.startsWith(baseURL)) return;
+    errors.push('console: ' + msg.text() + (url ? ' (' + url + ')' : ''));
+  });
+
+  // Seed picks across 3 days (two sets on Thursday on different stages, plus one on Friday and one on Saturday)
+  const thu = schedule.days.find((d) => d.weekday === 'Thursday');
+  const fri = schedule.days.find((d) => d.weekday === 'Friday');
+  const sat = schedule.days.find((d) => d.weekday === 'Saturday');
+  const thuPerfs = schedule.performances.filter((p) => p.date === thu.date).sort((a, b) => toMin(a.start) - toMin(b.start));
+  const t1 = thuPerfs[0];
+  const t2 = thuPerfs.find((p) => p.stage !== t1.stage && toMin(p.start) >= toMin(t1.end));
+  const f1 = schedule.performances.find((p) => p.date === fri.date);
+  const s1 = schedule.performances.find((p) => p.date === sat.date);
+
+  await page.goto('/lineup.html');
+  await page.evaluate((ids) => localStorage.setItem('fil-picks', JSON.stringify(ids)), [t1.id, t2.id, f1.id, s1.id]);
+
+  // Open Save / Print from My Day
+  await page.goto('/itinerary.html?day=' + thu.date);
+  await page.locator('a.print-btn').click();
+  await expect(page).toHaveURL(/\/print\.html\?.*view=mine/);
+  await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
+
+  const phone = (page.viewportSize()?.width || 1000) < 760;
+  if (phone) {
+    // Phone defaults straight into Phone image (savable PNG)
+    await expect(page.locator('#fmtCard')).toHaveAttribute('aria-pressed', 'true');
+    const dims = await page.locator('#cardImg').evaluate((el) => ({ w: el.naturalWidth, h: el.naturalHeight }));
+    expect(dims.w).toBeGreaterThan(0);
+    expect(dims.h).toBeGreaterThan(0);
+  } else {
+    // Desktop defaults into One-pager (all 3 picked days shoulder-to-shoulder on 1 Landscape sheet)
+    await expect(page.locator('#fmtOne')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.page.op.wide')).toHaveCount(1);
+    await expect(page.locator('.op-day-h')).toHaveCount(3);
+  }
+
+  // Test One-pager: Time -> Walk times -> Stage -> Clean view (phone-image-only options stay hidden)
+  await page.locator('#fmtOne').click();
+  await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
+  await expect(page.locator('#styleWrap')).toBeHidden();
+  await expect(page.locator('#themeWrap')).toBeHidden();
+  await expect(page.locator('.op-item')).toHaveCount(4);
+  // Footer must sit cleanly below the schedule columns (never overlapping on mobile or desktop)
+  const footClear = await page.locator('.page.op').first().evaluate((pg) => {
+    const cols = pg.querySelector('.op-cols').getBoundingClientRect();
+    const foot = pg.querySelector('.sh-foot').getBoundingClientRect();
+    return foot.top >= cols.bottom - 1;
+  });
+  expect(footClear, 'one-pager footer sits cleanly below columns').toBe(true);
+  await expect(page.locator('.op-walk').first()).toBeVisible();
+  await page.locator('#walkChk').uncheck();
+  await expect(page.locator('.op-walk')).toHaveCount(0);
+  await page.locator('#walkChk').check();
+  await page.locator('#byStage').click();
+  await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
+  await expect(page.locator('.op-stage-h').first()).toBeVisible();
+  await expect(page.locator('.op-walk')).toHaveCount(0);
+  await page.locator('#byTime').click();
+  await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
+
+  // Clean screenshot mode
+  await page.locator('#cleanBtn').click();
+  await expect(page.locator('.pr-bar')).toBeHidden();
+  await page.locator('#cleanExit').click();
+  await expect(page.locator('.pr-bar')).toBeVisible();
+
+  // Full schedule + All days in One-pager: 2 Landscape sheets (Wed|Thu|Fri, Sat(2 cols)|Sun) with all 91 sets
+  await page.locator('#viewFull').click();
+  await page.locator('#days [data-day="all"]').click();
+  await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
+  await expect(page.locator('.page.op.wide')).toHaveCount(2);
+  await expect(page.locator('.op-item')).toHaveCount(schedule.performances.length);
+  if (!phone) {
+    const clippedOp = await page.$$eval('.page.op, .page.op .op-cols', (els) =>
+      els.filter((el) => el.scrollHeight > el.clientHeight + 2).length);
+    expect(clippedOp, 'no clipping or footer overlap on full-schedule 2-page one-pager').toBe(0);
+    await page.emulateMedia({ media: 'print' });
+    const pdf = await page.pdf({ preferCSSPageSize: true });
+    const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page(?!s)/g) || []).length;
+    expect(pages, 'full-schedule one-pager prints cleanly on 2 landscape sheets').toBe(2);
+    await page.emulateMedia({ media: 'screen' });
+  }
+
+  // Phone image: Lock screen (1170x2532) on Thursday My Picks + Light theme + Clock preview + If lost
+  await page.locator('#viewMine').click();
+  await page.locator('#fmtCard').click();
+  await page.locator('#days [data-day="' + thu.date + '"]').click();
+  await page.locator('#styleLock').click();
+  await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
+  const lockDims = await page.locator('#cardImg').evaluate((el) => ({ w: el.naturalWidth, h: el.naturalHeight }));
+  expect(lockDims).toEqual({ w: 1170, h: 2532 });
+  await page.locator('#clockChk').check();
+  await expect(page.locator('.clock-ov')).toBeVisible();
+  await page.locator('#themeLight').click();
+  await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
+  await page.locator('#ifLostIn').fill('Call Sam (337) 555-0199');
+  await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
+  await expect(page.locator('#saveImgBtn')).toBeEnabled();
+
+  expect(errors, 'no JavaScript errors in Save & Print hub').toEqual([]);
 });

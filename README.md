@@ -21,7 +21,7 @@ An internet connection is needed for the fonts and the Leaflet map library. The 
 | `lineup.html` | Pick sets (grid or list), search, overlap warnings, "already in your schedule" prompt; the round "i" on each set opens the artist's photo, bio and links |
 | `itinerary.html` | My day: walking plan, leave-by times, overlap choices, merch suggestion, map, **Share** (the whole plan in a link to email or text; opening one shows that plan and lets the patron use it, add it to their own picks, or go back) |
 | `planner.html` | Stage map: walk time between any two stages, all-pairs table |
-| `print.html` | Black-and-white schedules to print or save as PDF (Letter, one day per page): the full schedule with every stage as a column, or *My picks* with the My day leave-by times. Opened from the Lineup's "Print / Save as PDF" button and My day's "Print my day"; direct links: `print.html?day=2026-04-25`, `print.html?day=all`, `print.html?view=mine&day=all` |
+| `print.html` | Unified **Save & Print** hub: savable **Phone image** PNGs (Lock screen wallpaper with clock clearance & optional "if lost" contact, or full Save card), clean line-item **One-pager** (Time or Stage grouping; days shoulder-to-shoulder on Landscape Letter, stacked cleanly on phones), and **Classic print** B&W Letter sheets (7-stage grid or My picks walking agenda). Opened from Lineup and My Day's **Save / Print** button |
 | `phones.html` | All three pages side by side in phone frames, for reviewing the mobile layout |
 
 Language: menu in the top bar (Français, English, Español, Tiếng Việt; English is the default). Link to a language with `?lang=fr`.
