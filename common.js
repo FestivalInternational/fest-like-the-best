@@ -132,11 +132,11 @@
     var a = e.target.closest && e.target.closest('a[href]');
     if (!a || e.defaultPrevented) return;
     var href = a.getAttribute('href');
-    if (!EMBED.copy && /^print\.html(?:[?#]|$)/.test(href)) {
+    if (!EMBED.copy && /^print(?:\.html)?(?:[?#]|$)/.test(href)) {
       e.preventDefault();
       var url = new URL(href, location.href).href.split('#')[0] + EMBED.printHash();
       if (!window.open(url, '_blank')) location.href = href;   // pop-ups blocked: print from the frame instead
-    } else if (EMBED.copy && /^(lineup|itinerary|planner)\.html(?:[?#]|$)/.test(href)) {
+    } else if (EMBED.copy && /^(lineup|itinerary|planner)(?:\.html)?(?:[?#]|$)/.test(href)) {
       e.preventDefault();
       location.href = EMBED.page;
     }
@@ -167,7 +167,10 @@
         : Promise.resolve();
       loading = Promise.all([schedule, routes]);
     }
-    loading.then(fn);
+    loading.then(function () {
+      fn();
+      if (EMBED && EMBED.syncSize) EMBED.syncSize();
+    });
   }
   // A strip at the top of the brand bar (the preview strip's place) saying the schedule is the saved copy.
   function showSaved(when) {
