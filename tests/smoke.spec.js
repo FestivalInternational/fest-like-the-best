@@ -67,6 +67,15 @@ test('pick two Thursday sets and get a walking plan', async ({ page, request, ba
   await timeline.locator('.stop .decided .fold-btn').first().click();
   await expect(timeline.locator('.leg .leave').first()).toBeVisible();
 
+  // Shopping sits collapsed at the top above the timeline when "Help me plan my day" is checked
+  const shopsBox = page.locator('#shops details.shops');
+  await expect(shopsBox).toBeVisible();
+  await expect(shopsBox).not.toHaveAttribute('open', '');
+  const shopsAboveTimeline = await page.evaluate(() =>
+    document.getElementById('shops').getBoundingClientRect().bottom <= document.getElementById('timeline').getBoundingClientRect().top + 1
+  );
+  expect(shopsAboveTimeline, 'collapsed Shopping section sits above timeline').toBe(true);
+
   // "Help me plan my day" toggle: checked by default; unchecking strips walk times, leave-by times and shopping suggestions
   const planHelp = page.locator('#planHelp');
   await expect(planHelp).toBeChecked();
