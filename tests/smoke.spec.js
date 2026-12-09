@@ -76,6 +76,22 @@ test('pick two Thursday sets and get a walking plan', async ({ page, request, ba
   await timeline.locator('.stop .decided .fold-btn').first().click();
   await expect(timeline.locator('.leg .leave').first()).toBeVisible();
 
+  // "Help me plan my day" toggle: checked by default; unchecking strips walk times, leave-by times and shopping suggestions
+  const planHelp = page.locator('#planHelp');
+  await expect(planHelp).toBeChecked();
+  await planHelp.uncheck();
+  await expect(timeline.locator('.stop:not(.merchstop)')).toHaveCount(2);
+  await expect(timeline.locator('.leg')).toHaveCount(0);
+  await expect(timeline.locator('.decided')).toHaveCount(0);
+  await expect(timeline.locator('.arrive')).toHaveCount(0);
+  await expect(page.locator('#shops')).toBeEmpty();
+  // Choice survives reload; re-checking restores walking plan details
+  await page.reload();
+  await expect(planHelp).not.toBeChecked();
+  await expect(timeline.locator('.leg')).toHaveCount(0);
+  await planHelp.check();
+  await expect(timeline.locator('.leg .leave, .stop .decided b').first()).toBeVisible();
+
   expect(errors, 'no JavaScript errors on lineup.html or itinerary.html').toEqual([]);
 });
 
