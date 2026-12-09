@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Save-to-Gallery Probe · Fest like the Best</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 14px 14px 72px;
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f5f5f8; color: #1a1a1f;
+  }
+  h1 { margin: 0 0 4px; font-size: 1.2rem; color: #542e91; }
+  .sub { margin: 0 0 14px; font-size: .86rem; color: #555; }
+  .card {
+    background: #fff; border: 1px solid #e0dfe8; border-radius: 10px;
+    padding: 12px; margin-bottom: 12px;
+  }
+  .card h2 {
+    margin: 0 0 6px; font-size: .95rem; color: #1984c7;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .card p { margin: 0 0 8px; font-size: .82rem; color: #555; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 42px; padding: 8px 13px; border-radius: 8px;
+    border: 1.5px solid #542e91; background: #542e91; color: #fff;
+    font: 600 .88rem/1.2 inherit; text-decoration: none; cursor: pointer;
+    flex: 1 1 140px; text-align: center;
+  }
+  .btn.alt { background: #fff; color: #542e91; }
+  .btn.orange { background: #f26631; border-color: #f26631; color: #fff; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  pre {
+    margin: 0; padding: 10px; border-radius: 8px; background: #191828; color: #e8e6f8;
+    font: 12px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+    white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto;
+  }
+  .preview-row { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .thumb { flex: 1 1 140px; text-align: center; }
+  .thumb img {
+    display: block; width: 100%; max-width: 170px; height: auto; margin: 0 auto 4px;
+    border-radius: 8px; border: 1px solid #d5d3e0; -webkit-touch-callout: default;
+  }
+  .thumb span { font-size: .76rem; color: #555; }
+</style>
+</head>
+<body>
+  <h1>Save-to-Gallery Test Lab</h1>
+  <p class="sub">Tap each test inside Grandstand InAppBrowser and note which ones save to your Gallery/Photos or open Chrome/Safari.</p>
+
+  <div class="card">
+    <h2>0. Environment Info</h2>
+    <pre id="envBox">Loading...</pre>
+    <div class="btns" style="margin-top:8px">
+      <button type="button" class="btn alt" id="copyDiagBtn">Copy info + log</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>1. Real HTTPS PNG Download (GET)</h2>
+    <p>Tests whether Grandstand downloads a normal <code>https://</code> image from Cloudflare Pages.</p>
+    <div class="btns">
+      <a class="btn" id="t1Attach" href="/api/probe-img?mode=attachment&name=fest-get-png.png">1a. GET image/png (attachment)</a>
+      <a class="btn alt" id="t1Octet" href="/api/probe-img?mode=octet&name=fest-get-octet.png">1b. GET octet-stream (attachment)</a>
+      <a class="btn alt" id="t1Blank" href="/api/probe-img?mode=attachment&name=fest-get-blank.png" target="_blank" rel="noopener">1c. GET attachment (target=_blank)</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Canvas PNG via Stateless POST Echo</h2>
+    <p>Draws a fresh test lock screen on canvas and POSTs it to Cloudflare, which returns it immediately as a downloadable PNG (zero server storage).</p>
+    <div class="btns">
+      <button type="button" class="btn orange" id="t2Post">2a. POST Canvas PNG (attachment)</button>
+      <button type="button" class="btn alt" id="t2PostOctet">2b. POST Canvas PNG (octet-stream)</button>
+      <button type="button" class="btn alt" id="t2PostBlank">2c. POST Canvas PNG (target=_blank)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3. Web Share API (Canvas PNG File)</h2>
+    <p>Calls <code>navigator.share({ files })</code> directly inside Grandstand (bypasses our current WebView block).</p>
+    <div class="btns">
+      <button type="button" class="btn" id="t3Share">3a. Share PNG file</button>
+      <button type="button" class="btn alt" id="t3ShareUrl">3b. Share URL only</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>4. Break Out to Chrome / Safari</h2>
+    <p>Tests whether any link pops out of Grandstand into your phone's real browser (where 1-tap Gallery/Photos saving works).</p>
+    <div class="btns">
+      <a class="btn" id="t4Blank" href="https://schedule.festivalinternational.org/print?day=2026-04-23" target="_blank" rel="noopener">4a. target="_blank"</a>
+      <button type="button" class="btn alt" id="t4System">4b. window.open('_system')</button>
+      <a class="btn alt" id="t4IntentChrome" href="intent://schedule.festivalinternational.org/print?day=2026-04-23#Intent;scheme=https;package=com.android.chrome;end">4c. Android intent (Chrome)</a>
+      <a class="btn alt" id="t4IntentAny" href="intent://schedule.festivalinternational.org/print?day=2026-04-23#Intent;scheme=https;action=android.intent.action.VIEW;end">4d. Android intent (default)</a>
+      <a class="btn alt" id="t4IosSafari" href="x-safari-https://schedule.festivalinternational.org/print?day=2026-04-23">4e. iOS x-safari-https</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>5. Long-Press Test (HTTPS vs Data URI)</h2>
+    <p>Try pressing and holding each image below for 2 seconds. Does either show "Download image" or "Save to Photos"?</p>
+    <div class="preview-row">
+      <div class="thumb">
+        <img id="httpsImg" src="/api/probe-img?mode=inline&name=fest-inline.png" alt="HTTPS PNG test">
+        <span>5a. Real HTTPS image</span>
+      </div>
+      <div class="thumb">
+        <img id="dataImg" alt="Canvas Data PNG test">
+        <span>5b. Canvas data: image</span>
+      </div>
+    </div>
+    <div class="btns" style="margin-top:8px">
+      <a class="btn alt" href="/api/probe-img?mode=inline&name=fest-inline.png">5c. Open HTTPS PNG full page</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>6. Copy PNG to Clipboard</h2>
+    <div class="btns">
+      <button type="button" class="btn alt" id="t6Clip">6. Copy image to clipboard</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>7. Top-Right Blue Share Icon Check</h2>
+    <p>Tap Grandstand's blue <strong>↑</strong> share icon in the red top bar while on this page — does it share <code>/save-test</code> or the original starting URL?</p>
+  </div>
+
+  <div class="card">
+    <h2>Event Log</h2>
+    <pre id="logBox">Ready.</pre>
+  </div>
+
+  <form id="postForm" method="POST" action="/api/probe-img" hidden>
+    <input type="hidden" name="png" id="postPng">
+    <input type="hidden" name="mode" id="postMode" value="attachment">
+    <input type="hidden" name="name" id="postName" value="fest-lockscreen-test.png">
+  </form>
+
+<script>
+(function () {
+  var envBox = document.getElementById('envBox');
+  var logBox = document.getElementById('logBox');
+  var logs = [];
+  function log(msg) {
+    var t = new Date().toTimeString().slice(0, 8);
+    logs.push('[' + t + '] ' + msg);
+    logBox.textContent = logs.join('\n');
+  }
+
+  // Draw a crisp sample PNG on canvas (simulates card.js output)
+  var canvas = document.createElement('canvas');
+  canvas.width = 720;
+  canvas.height = 1280;
+  var ctx = canvas.getContext('2d');
+  var g = ctx.createLinearGradient(0, 0, 300, 1280);
+  g.addColorStop(0, '#171442');
+  g.addColorStop(0.5, '#221f5c');
+  g.addColorStop(1, '#542e91');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 720, 1280);
+  ctx.fillStyle = '#f26631';
+  ctx.fillRect(0, 0, 720, 14);
+  ctx.fillStyle = '#93d8ff';
+  ctx.font = '700 28px system-ui, sans-serif';
+  ctx.fillText('FESTIVAL INTERNATIONAL', 48, 360);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 56px system-ui, sans-serif';
+  ctx.fillText('SAVE TEST OK!', 48, 440);
+  ctx.fillStyle = '#d5d2ec';
+  ctx.font = '500 28px system-ui, sans-serif';
+  ctx.fillText('Generated: ' + new Date().toLocaleTimeString(), 48, 500);
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillRect(48, 560, 624, 140);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 32px system-ui, sans-serif';
+  ctx.fillText('5:15–6:15 PM · Beauséjour', 72, 620);
+  ctx.fillStyle = '#ffb48e';
+  ctx.font = '600 26px system-ui, sans-serif';
+  ctx.fillText('Scène Ochsner Fais Do Do', 72, 668);
+
+  var dataUrl = canvas.toDataURL('image/png');
+  document.getElementById('dataImg').src = dataUrl;
+
+  var pngBlob = null, pngFile = null;
+  canvas.toBlob(function (b) {
+    pngBlob = b;
+    try { pngFile = new File([b], 'fest-lockscreen-test.png', { type: 'image/png' }); } catch (e) {}
+    updateEnv();
+  }, 'image/png');
+
+  function updateEnv() {
+    var ua = navigator.userAgent || '';
+    var bridges = [];
+    if (window.cordova) bridges.push('cordova');
+    if (window.Capacitor) bridges.push('Capacitor');
+    if (window.webkit && window.webkit.messageHandlers) bridges.push('webkit.messageHandlers(' + Object.keys(window.webkit.messageHandlers).join(',') + ')');
+    if (window.ReactNativeWebView) bridges.push('ReactNativeWebView');
+    if (window.Android) bridges.push('Android');
+    if (window.InAppBrowser) bridges.push('InAppBrowser');
+
+    var canShareFile = false;
+    try { canShareFile = !!(navigator.canShare && pngFile && navigator.canShare({ files: [pngFile] })); } catch (e) {}
+
+    envBox.textContent = [
+      'URL: ' + location.href,
+      'UA: ' + ua,
+      'Screen: ' + window.innerWidth + 'x' + window.innerHeight + ' (dpr ' + (window.devicePixelRatio || 1) + ')',
+      'navigator.share: ' + (typeof navigator.share === 'function'),
+      'canShare(png file): ' + canShareFile,
+      'ClipboardItem: ' + (typeof window.ClipboardItem === 'function'),
+      'Native bridges: ' + (bridges.length ? bridges.join(', ') : 'none detected')
+    ].join('\n');
+  }
+  updateEnv();
+
+  // Log link clicks
+  ['t1Attach', 't1Octet', 't1Blank', 't4Blank', 't4IntentChrome', 't4IntentAny', 't4IosSafari'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('click', function () { log('Clicked ' + id); });
+  });
+
+  // 2. Stateless POST echo
+  function submitPost(mode, target) {
+    var form = document.getElementById('postForm');
+    document.getElementById('postPng').value = dataUrl;
+    document.getElementById('postMode').value = mode;
+    document.getElementById('postName').value = 'fest-canvas-' + mode + '.png';
+    if (target) form.setAttribute('target', target);
+    else form.removeAttribute('target');
+    log('Submitting POST /api/probe-img mode=' + mode + (target ? ' target=' + target : ''));
+    form.submit();
+  }
+  document.getElementById('t2Post').addEventListener('click', function () { submitPost('attachment', ''); });
+  document.getElementById('t2PostOctet').addEventListener('click', function () { submitPost('octet', ''); });
+  document.getElementById('t2PostBlank').addEventListener('click', function () { submitPost('attachment', '_blank'); });
+
+  // 3. Web Share API
+  document.getElementById('t3Share').addEventListener('click', function () {
+    if (!navigator.share) { log('3a: navigator.share not supported'); return; }
+    if (!pngFile) { log('3a: PNG file not ready yet'); return; }
+    log('3a: calling navigator.share({ files })...');
+    navigator.share({ files: [pngFile], title: 'Fest like the Best test' })
+      .then(function () { log('3a: share resolved OK'); })
+      .catch(function (err) { log('3a error: ' + err.name + ': ' + err.message); });
+  });
+  document.getElementById('t3ShareUrl').addEventListener('click', function () {
+    if (!navigator.share) { log('3b: navigator.share not supported'); return; }
+    log('3b: calling navigator.share({ url })...');
+    navigator.share({ url: location.href, title: 'Fest like the Best test' })
+      .then(function () { log('3b: share URL resolved OK'); })
+      .catch(function (err) { log('3b error: ' + err.name + ': ' + err.message); });
+  });
+
+  // 4b. window.open(_system)
+  document.getElementById('t4System').addEventListener('click', function () {
+    log('4b: window.open(..., _system)');
+    try {
+      var w = window.open('https://schedule.festivalinternational.org/print?day=2026-04-23', '_system');
+      log('4b returned: ' + (w ? 'window' : 'null'));
+    } catch (err) {
+      log('4b error: ' + err.message);
+    }
+  });
+
+  // 6. Clipboard
+  document.getElementById('t6Clip').addEventListener('click', function () {
+    if (!navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) {
+      log('6: ClipboardItem not supported');
+      return;
+    }
+    if (!pngBlob) { log('6: PNG blob not ready'); return; }
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })])
+      .then(function () { log('6: Copied PNG to clipboard OK!'); })
+      .catch(function (err) { log('6 error: ' + err.name + ': ' + err.message); });
+  });
+
+  // Copy diagnostics
+  document.getElementById('copyDiagBtn').addEventListener('click', function () {
+    var txt = envBox.textContent + '\n---\n' + logBox.textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt)
+        .then(function () { log('Copied diagnostics to clipboard'); })
+        .catch(function (e) { log('Copy failed: ' + e.message); });
+    } else {
+      log('Clipboard writeText unavailable');
+    }
+  });
+})();
+</script>
+</body>
+</html>

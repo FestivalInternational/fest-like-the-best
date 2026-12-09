@@ -24,6 +24,7 @@ ROOT_FILES = [
     "itinerary.html",
     "planner.html",
     "print.html",
+    "save-test.html",
     "brand.css",
     "embed.js",
     "i18n.js",
