@@ -66,10 +66,38 @@
   .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
   .seg button:focus-visible { outline: 3px solid var(--orange); outline-offset: -3px; }
   .seg svg { width: 18px; height: 18px; flex: none; }
+  .search-wrap { position: relative; flex: 0 1 280px; min-width: 0; display: flex; align-items: center; }
   .search {
-    flex: 0 1 260px; min-width: 0; height: 38px; padding: 0 10px 0 32px; font: inherit; font-size: .88rem; border: 1px solid var(--line);
+    width: 100%; min-width: 0; height: 38px; padding: 0 30px 0 32px; font: inherit; font-size: .88rem; border: 1px solid var(--line);
     border-radius: 6px; color: var(--ink);
     background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23595965' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E") no-repeat 10px 50% / 16px;
+  }
+  .search::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+  .search-clear {
+    position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px;
+    border: none; border-radius: 50%; background: none; color: var(--muted); cursor: pointer;
+    font-size: 1.15rem; line-height: 1; display: grid; place-items: center;
+  }
+  .search-clear:hover { background: #f0f0f5; color: var(--ink); }
+  .search-clear[hidden] { display: none; }
+  .search-toggle {
+    display: none; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0;
+    border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; flex: none;
+  }
+  .search-toggle[aria-expanded="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .search-toggle:focus-visible { outline: 3px solid var(--orange); outline-offset: 1px; }
+  .search-bar-info {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin: 0 0 10px; padding: 7px 10px; border-radius: 6px;
+    background: #f4f4f8; font-size: .82rem; font-weight: 600; color: var(--ink);
+  }
+  .search-bar-info button {
+    border: none; background: none; padding: 2px 4px; color: var(--purple);
+    font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer;
+  }
+  .slot h3.day-h {
+    display: flex; align-items: center; padding: 5px 10px; border-radius: 6px; letter-spacing: .04em;
+    background: var(--purple); color: #fff; font-family: var(--font-nav); font-size: .88rem;
   }
   .chk { display: inline-flex; align-items: center; gap: 6px; font-size: .86rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
   .chk input { accent-color: var(--purple); width: 16px; height: 16px; }
@@ -349,7 +377,7 @@
     body { padding-bottom: 72px; }
     header { padding: 12px 14px 0; }
     .toolbar { padding: 8px 14px; gap: 6px 10px; position: static; }   /* phones: scrolls away instead of following (also in the festival-site embed) */
-    .search { flex: 1 1 120px; }
+    .search-wrap { flex: 1 1 160px; }
     main { grid-template-columns: 1fr; }
     .board { padding: 10px 14px 20px; }
     .panel { position: static; margin: 0 14px 20px; max-height: none; }
@@ -368,24 +396,33 @@
     .fil-embed-flow main { order: 5; }
   }
   @media (max-width: 760px) {
-    /* Phones: List view only (Grid is too cramped at phone width) and a much tighter header so sets show above the fold */
+    /* Phones: List view only (Grid is too cramped at phone width) and a streamlined header so sets show above the fold */
     .toolbar > .view-seg { display: none; }
-    header { padding: 10px 14px 0; }
+    header { padding: 8px 12px 0; }
     header .title-row { align-items: center; gap: 4px 10px; }
-    header h1 { font-size: 1.45rem; }
+    header h1 { font-size: 1.3rem; }
     header h1 small { display: none; }
-    .total { font-size: .78rem; line-height: 1.2; text-align: right; }
-    .total .stamp { display: none; }
-    .days { gap: 6px; margin-top: 8px; padding-bottom: 10px; min-height: 52px; }
+    /* Day-tab badges and bottom dock already communicate picks on phones; hide the extra total count */
+    .total { display: none; }
+    /* Inside the mobile app (Grandstand's native header carries the page title): drop duplicate title row */
+    .fil-app header .title-row { display: none; }
+    .fil-app header .days { margin-top: 0; }
+    .days { gap: 6px; margin-top: 6px; padding-bottom: 8px; min-height: 46px; }
     .day { padding: 6px 10px; }
     .day span { font-size: .64rem; }
-    .day strong { font-size: .95rem; }
-    .toolbar { padding: 7px 14px; gap: 7px 8px; }
-    .search { order: 1; flex: 1 1 130px; height: 36px; font-size: .86rem; }
-    .print-link { order: 2; margin-left: 0; height: 36px; padding: 0 10px; font-size: .82rem; }
-    .group-by { order: 3; font-size: .78rem; }
-    .group-by .seg button { min-height: 30px; padding: 0 10px; font-size: .78rem; }
-    .chk { order: 4; margin-left: auto; font-size: .8rem; }
+    .day strong { font-size: .94rem; }
+    .toolbar { padding: 7px 12px; gap: 5px; }
+    .toolbar:not(.search-open) { flex-wrap: nowrap; }
+    /* Search collapses behind the magnifying-glass icon on phones until tapped, leaving one slim toolbar row */
+    .search-wrap { display: none; order: 0; flex: 1 0 100%; }
+    .toolbar.search-open .search-wrap { display: flex; }
+    .search { height: 36px; font-size: 16px; }
+    .group-by { order: 1; font-size: .74rem; }
+    .group-by > span, .print-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+    .group-by .seg button { min-height: 32px; padding: 0 7px; font-size: .75rem; }
+    .chk { order: 2; font-size: .74rem; gap: 4px; flex: 0 1 auto; min-width: 0; white-space: normal; line-height: 1.12; }
+    .search-toggle { display: inline-flex; order: 3; margin-left: auto; width: 32px; height: 32px; }
+    .print-link { order: 4; margin-left: 0; width: 32px; height: 32px; padding: 0; justify-content: center; }
     /* Put full sponsored stage names cleanly on their own full-width line below the time + Bio row on phones */
     .card:has(.info-btn) .when-row::before { display: none; }
     .card .when { margin-right: 0; }
@@ -420,7 +457,10 @@
     <button type="button" id="viewGrid" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span data-i18n="lu_grid">Grid</span></button>
     <button type="button" id="viewList" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg><span data-i18n="lu_list">List</span></button>
   </div>
-  <input class="search" id="search" type="search" data-i18n-ph="lu_search_ph" data-i18n-aria="lu_search_aria" placeholder="Search artists, countries, stages…" aria-label="Search">
+  <div class="search-wrap" id="searchWrap">
+    <input class="search" id="search" type="search" data-i18n-ph="lu_search_ph" data-i18n-aria="lu_search_aria" placeholder="Search all days: artists, stages…" aria-label="Search">
+    <button type="button" class="search-clear" id="searchClear" hidden data-i18n-aria="lu_search_clear" aria-label="Clear search">×</button>
+  </div>
   <div class="group-by" id="groupBy" hidden>
     <span id="groupByLbl" data-i18n="lu_group_by">Group by</span>
     <div class="seg" role="group" aria-labelledby="groupByLbl">
@@ -429,6 +469,7 @@
     </div>
   </div>
   <label class="chk"><input type="checkbox" id="onlyPicked"> <span data-i18n="lu_only">Only my picks</span></label>
+  <button type="button" class="search-toggle" id="searchToggle" aria-expanded="false" aria-controls="searchWrap" data-i18n-aria="lu_search_open" aria-label="Search lineup"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
   <a class="print-link" id="printLink" href="print.html"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span data-i18n="pr_open_btn">Save / Print</span></a>
 </div>
 
@@ -695,6 +736,23 @@ FIL.ready(function () {
     });
   }
 
+  function cardHTML(p, opts) {
+    opts = opts || {};
+    var s = stageById[p.stage], on = picks.has(p.id), c = conflictsOf(p);
+    var twins = on ? [] : pickedTwins(p);
+    var also = otherShows(p).filter(function (q) { return twins.indexOf(q) < 0; });
+    var whenTxt = (opts.showDay ? I18N.weekdayShort(p.date) + ' · ' : '') + fmtRange(p);
+    return '<div class="card' + (on ? ' picked' : '') + (twins.length ? ' twin' : '') + '" style="--stage:' + s.color + ';--stage-ink:' + s.ink + '">' +
+      '<button type="button" class="card-hit" data-id="' + p.id + '" aria-pressed="' + on + '">' +
+      '<span class="tick">' + (on ? '✓' : '') + '</span><span>' +
+      '<div class="when-row"><span class="when">' + esc(whenTxt) + '</span>' + (opts.hideStage ? '' : '<span class="stg">' + esc(s.name) + '</span>') + '</div>' +
+      '<div class="act">' + esc(p.act) + (p.origin ? '<span class="meta">' + esc(p.origin) + '</span>' : '') + '</div>' +
+      (twins.length ? '<div class="twin-tag">✓ ' + esc(T('dup_badge', { when: twins.map(when).join('; ') })) + '</div>' : '') +
+      (c.length ? '<div class="warn">' + esc(T('lu_overlaps', { acts: c.map(function (q) { return q.act; }).join(', ') })) + '</div>' : '') +
+      (also.length ? '<div class="also">' + esc(T('lu_also', { list: also.map(when).join('; ') })) + '</div>' : '') +
+      '</span></button>' + FIL.artist.button(p) + '</div>';
+  }
+
   function renderList(dayPerfs) {
     var shown = dayPerfs.filter(matches);
     if (!shown.length) {
@@ -718,18 +776,39 @@ FIL.ready(function () {
       var gs = byStage && stageById[g.k];
       var head = gs ? '<h3 class="stage-h" style="--stage-ink:' + gs.ink + '">' + esc(gs.name) + '</h3>' : '<h3>' + esc(fmt(g.k)) + '</h3>';
       return '<div class="slot">' + head + '<div class="cards">' + g.items.map(function (p) {
-        var s = stageById[p.stage], on = picks.has(p.id), c = conflictsOf(p);
-        var twins = on ? [] : pickedTwins(p);
-        var also = otherShows(p).filter(function (q) { return twins.indexOf(q) < 0; });
-        return '<div class="card' + (on ? ' picked' : '') + (twins.length ? ' twin' : '') + '" style="--stage:' + s.color + ';--stage-ink:' + s.ink + '">' +
-          '<button type="button" class="card-hit" data-id="' + p.id + '" aria-pressed="' + on + '">' +
-          '<span class="tick">' + (on ? '✓' : '') + '</span><span>' +
-          '<div class="when-row"><span class="when">' + esc(fmtRange(p)) + '</span>' + (byStage ? '' : '<span class="stg">' + esc(s.name) + '</span>') + '</div>' +
-          '<div class="act">' + esc(p.act) + (p.origin ? '<span class="meta">' + esc(p.origin) + '</span>' : '') + '</div>' +
-          (twins.length ? '<div class="twin-tag">✓ ' + esc(T('dup_badge', { when: twins.map(when).join('; ') })) + '</div>' : '') +
-          (c.length ? '<div class="warn">' + esc(T('lu_overlaps', { acts: c.map(function (q) { return q.act; }).join(', ') })) + '</div>' : '') +
-          (also.length ? '<div class="also">' + esc(T('lu_also', { list: also.map(when).join('; ') })) + '</div>' : '') +
-          '</span></button>' + FIL.artist.button(p) + '</div>';
+        return cardHTML(p, { hideStage: byStage });
+      }).join('') + '</div></div>';
+    }).join('');
+  }
+
+  // Global search across all festival days (works from both Grid and List views).
+  // Grouped by Time -> one section per day; Grouped by Stage -> one section per stage with day shown on each time pill.
+  function renderGlobalSearch() {
+    var shown = perfs.filter(matches);
+    var banner = '<div class="search-bar-info"><span>' + esc(TN('lu_search_count', shown.length)) + '</span>' +
+      '<button type="button" data-clear-search>' + esc(T('lu_search_clear')) + '</button></div>';
+    if (!shown.length) {
+      view.innerHTML = banner + '<div class="empty">' + esc(T('lu_empty_search_all')) + '</div>';
+      return;
+    }
+    var byStage = activeView() === 'list' && state.by === 'stage';
+    var stageOrder = {}; STAGES.forEach(function (s, i) { stageOrder[s.id] = i; });
+    var dayOrder = {}; S.days.forEach(function (d, i) { dayOrder[d.date] = i; });
+    shown.sort(byStage
+      ? function (a, b) { return stageOrder[a.stage] - stageOrder[b.stage] || dayOrder[a.date] - dayOrder[b.date] || a.s - b.s; }
+      : function (a, b) { return dayOrder[a.date] - dayOrder[b.date] || a.s - b.s || stageOrder[a.stage] - stageOrder[b.stage]; });
+    var groups = [], cur = null;
+    shown.forEach(function (p) {
+      var k = byStage ? p.stage : p.date;
+      if (!cur || cur.k !== k) { cur = { k: k, items: [] }; groups.push(cur); }
+      cur.items.push(p);
+    });
+    view.innerHTML = banner + groups.map(function (g) {
+      var head = byStage
+        ? '<h3 class="stage-h" style="--stage-ink:' + stageById[g.k].ink + '">' + esc(stageById[g.k].name) + '</h3>'
+        : '<h3 class="day-h">' + esc(I18N.weekday(g.k) + ' · ' + I18N.monthDay(g.k)) + '</h3>';
+      return '<div class="slot">' + head + '<div class="cards">' + g.items.map(function (p) {
+        return cardHTML(p, { hideStage: byStage, showDay: byStage });
       }).join('') + '</div></div>';
     }).join('');
   }
@@ -766,23 +845,26 @@ FIL.ready(function () {
   // When only picks/search changed (same day + view), put every scroll position and keyboard focus back.
   var lastKey = null;
   function render() {
-    var mode = activeView();
-    var key = state.day + '|' + mode, same = key === lastKey;
+    var mode = activeView(), searching = !!state.q;
+    var key = searching ? 'search|' + state.by : state.day + '|' + mode, same = key === lastKey;
     var gw = view.querySelector('.grid-wrap'), days = document.getElementById('days');
     var keep = { x: window.scrollX, y: window.scrollY, gt: gw ? gw.scrollTop : 0, gl: gw ? gw.scrollLeft : 0, dl: days.scrollLeft };
     var focusId = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.id : null;
 
     var dayPerfs = perfs.filter(function (p) { return p.date === state.day; });
     renderDays();
-    renderLegend(dayPerfs, mode);
-    if (mode === 'grid') renderGrid(dayPerfs); else renderList(dayPerfs);
+    renderLegend(dayPerfs, searching ? 'list' : mode);
+    if (searching) renderGlobalSearch();
+    else if (mode === 'grid') renderGrid(dayPerfs);
+    else renderList(dayPerfs);
     renderPanel();
-    renderDayNav();
+    if (searching) document.getElementById('dayNav').innerHTML = ''; else renderDayNav();
     document.getElementById('viewGrid').setAttribute('aria-pressed', mode === 'grid');
     document.getElementById('viewList').setAttribute('aria-pressed', mode === 'list');
     var gb = document.getElementById('groupBy');
     gb.hidden = mode !== 'list';
     gb.querySelectorAll('[data-group]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.group === state.by); });
+    document.getElementById('searchClear').hidden = !searching && !(phoneMq && phoneMq.matches && document.querySelector('.toolbar').classList.contains('search-open'));
     var pl = document.getElementById('printLink');
     if (pl) pl.href = 'print.html?' + (state.only ? 'view=mine&' : '') + 'day=' + encodeURIComponent(state.day);
 
@@ -829,11 +911,43 @@ FIL.ready(function () {
   });
 
   // ---------- events ----------
+  var toolbarEl = document.querySelector('.toolbar');
+  var searchIn = document.getElementById('search');
+  var searchToggle = document.getElementById('searchToggle');
+  var searchClear = document.getElementById('searchClear');
+  function setSearchOpen(open) {
+    toolbarEl.classList.toggle('search-open', open);
+    searchToggle.setAttribute('aria-expanded', open);
+    searchClear.hidden = !state.q && !open;
+    if (open) searchIn.focus();
+  }
+  function clearSearch(collapse) {
+    state.q = '';
+    searchIn.value = '';
+    if (collapse) setSearchOpen(false);
+    else searchClear.hidden = !(phoneMq && phoneMq.matches && toolbarEl.classList.contains('search-open'));
+    render();
+  }
+  searchToggle.addEventListener('click', function () {
+    var open = !toolbarEl.classList.contains('search-open');
+    if (!open && state.q) clearSearch(true);
+    else setSearchOpen(open);
+  });
+  searchClear.addEventListener('click', function () {
+    clearSearch(true);
+    if (phoneMq && phoneMq.matches) searchToggle.focus(); else searchIn.focus();
+  });
+  searchIn.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { clearSearch(true); if (phoneMq && phoneMq.matches) searchToggle.focus(); }
+  });
   document.getElementById('days').addEventListener('click', function (e) {
     var b = e.target.closest('[data-day]'); if (!b) return;
-    state.day = b.dataset.day; save('fil-day', state.day); render();
+    state.day = b.dataset.day; save('fil-day', state.day);
+    if (state.q) { state.q = ''; searchIn.value = ''; setSearchOpen(false); }
+    render();
   });
   view.addEventListener('click', function (e) {
+    if (e.target.closest('[data-clear-search]')) { clearSearch(true); return; }
     var b = e.target.closest('[data-id]'); if (b) toggle(b.dataset.id);
   });
   document.getElementById('picks').addEventListener('click', function (e) {
@@ -849,7 +963,7 @@ FIL.ready(function () {
     if (phoneMq.addEventListener) phoneMq.addEventListener('change', render);
     else if (phoneMq.addListener) phoneMq.addListener(render);
   }
-  document.getElementById('search').addEventListener('input', function (e) { state.q = e.target.value.trim().toLowerCase(); render(); });
+  searchIn.addEventListener('input', function (e) { state.q = e.target.value.trim().toLowerCase(); render(); });
   document.getElementById('onlyPicked').addEventListener('change', function (e) { state.only = e.target.checked; render(); });
   function goPlan() { location.href = 'itinerary.html?day=' + encodeURIComponent(state.day); }
   document.getElementById('planBtn').addEventListener('click', goPlan);

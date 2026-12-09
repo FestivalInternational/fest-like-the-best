@@ -88,9 +88,10 @@ button, select { font: inherit; color: inherit; }
 
 /* Language menu (added to every brand bar by i18n.js) */
 .lang-pick {
-  display: inline-flex; align-items: center; gap: 4px; color: #ffffff;
+  position: relative; display: inline-flex; align-items: center; gap: 4px; color: #ffffff;
   border: 1px solid rgba(255, 255, 255, .38); border-radius: 6px; padding: 2px 5px 2px 9px; background: transparent;
 }
+.lang-pick .lang-code { display: none; }
 .lang-pick select {
   border: none; background: transparent; font: 500 .84rem var(--font-body); color: #ffffff;
   padding: 4px 2px; cursor: pointer;
@@ -183,21 +184,28 @@ header h1 small {
   header h1 small { display: none; }
 }
 @media (max-width: 560px) {
-  .brand-bar { padding: 7px 14px; gap: 6px 10px; min-height: 74px; }
-  .preview-note { flex-basis: calc(100% + 28px); margin: -7px -14px 2px; padding: 3px 12px; font-size: .73rem; }
+  .brand-bar { padding: 7px 10px; gap: 6px 8px; min-height: 70px; }
+  .preview-note { flex-basis: calc(100% + 20px); margin: -7px -10px 2px; padding: 3px 10px; font-size: .73rem; }
   .brand-logo img { height: 22px; }
   .brand-tag { font-size: 1.1rem; padding-top: 2px; }
-  /* standalone phones: row 1 logo + tagline · row 2 page links + language menu */
-  .brand-nav { flex: 1 1 200px; min-width: 0; order: 3; gap: 4px; }
-  .lang-pick { order: 4; padding-left: 6px; }
+  /* standalone phones: row 1 logo + tagline · row 2 full-label page links + compact language pill */
+  .brand-nav { flex: 1 1 auto; min-width: 0; order: 3; gap: 3px; justify-content: flex-start; }
   .brand-nav a {
-    flex: 1 1 auto; text-align: center; font-size: .78rem; letter-spacing: .03em; padding: 5px 6px;
+    flex: 0 1 auto; text-align: center; font-size: .76rem; letter-spacing: .03em; padding: 5px 7px;
     overflow: hidden; text-overflow: ellipsis;
   }
-  .lang-pick select { font-size: .78rem; max-width: 82px; }
-  /* website embed & mobile app: page links + language menu on one compact black row */
+  /* Compact globe + 2-letter code on phones so nav tabs never truncate into "LINE..." / "MY D..." */
+  .lang-pick { order: 4; flex: 0 0 auto; padding: 5px 7px; gap: 4px; min-height: 30px; }
+  .lang-pick svg { width: 14px; height: 14px; flex: none; }
+  .lang-pick .lang-code {
+    display: inline; font: 600 .74rem/1 var(--font-nav); letter-spacing: .05em; text-transform: uppercase;
+  }
+  .lang-pick select {
+    position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; padding: 0; margin: 0; font-size: 16px;
+  }
+  /* website embed & mobile app: page links + compact language pill on one crisp black row */
   .fil-embed .brand-tag, .fil-app .brand-tag { display: none; }
-  .fil-embed .brand-bar, .fil-app .brand-bar { padding-top: 6px; padding-bottom: 6px; min-height: 42px; }
+  .fil-embed .brand-bar, .fil-app .brand-bar { padding: 6px 10px; min-height: 42px; flex-wrap: nowrap; }
   .fil-embed .preview-note, .fil-app .preview-note { margin-top: -6px; }
 }
 

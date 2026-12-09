@@ -36,6 +36,10 @@
   }
   .pr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .pr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .pr-more { width: 100%; }
+  .pr-more[hidden] { display: none; }
+  .pr-more-sum { display: none; list-style: none; }
+  .pr-more-sum::-webkit-details-marker { display: none; }
   .pr-opts {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
     padding-top: 8px; border-top: 1px solid var(--line);
@@ -219,40 +223,43 @@
   .sh-extra { margin: 5pt 0 0; font-size: 8pt; line-height: 1.25; flex: none; }
 
   /* ---------- One-pager (clean line-item schedule, color or ink-saver B&W) ---------- */
-  .page.op { color: var(--ink); padding: .34in .38in .26in; }
+  .page.op { color: var(--ink); padding: .30in .34in .24in; }
   .page.op .sh-head { border-bottom-color: var(--purple); }
   .page.op .sh-fest { color: var(--blue); }
-  .page.op .sh-date { color: var(--purple); font-size: 17.5pt; }
+  .page.op .sh-date { color: var(--purple); font-size: 17pt; }
   .page.op .sh-brand { color: var(--purple); }
   .page.op .sh-sub, .page.op .sh-kind { color: var(--muted); }
   .op-cols {
-    flex: 1 1 0; min-height: 0; overflow: hidden; margin-top: 8pt; display: grid; gap: 12pt;
-    align-items: start; font-size: calc(9pt * var(--op-fit, 1));
+    flex: 1 1 0; min-height: 0; overflow: hidden; margin-top: 7pt; display: grid; gap: 11pt;
+    align-items: start; font-size: calc(9.5pt * var(--op-fit, 1));
   }
-  .op-col { min-width: 0; display: flex; flex-direction: column; gap: .45em; }
+  .op-cols.cols-4 { gap: 8pt; }
+  .op-col { min-width: 0; display: flex; flex-direction: column; gap: .38em; }
   .op-day-h {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 6pt;
-    padding: .3em .55em; border-radius: 5pt; background: var(--purple); color: #fff;
-    font: italic 700 1.08em/1.1 var(--font-headline); text-transform: uppercase; letter-spacing: .02em;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 5pt;
+    padding: .28em .5em; border-radius: 5pt; background: var(--purple); color: #fff;
+    font: italic 700 1.05em/1.1 var(--font-headline); text-transform: uppercase; letter-spacing: .02em;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
-  .op-day-h .cnt { font: 700 .78em/1 var(--font-display); font-style: normal; opacity: .88; letter-spacing: .05em; }
+  .op-cols.cols-4 .op-day-h { font-size: .98em; padding: .24em .45em; }
+  .op-day-h .cnt { font: 700 .78em/1 var(--font-display); font-style: normal; opacity: .88; letter-spacing: .05em; white-space: nowrap; }
   .op-stage-h {
-    margin-top: .25em; padding: .22em .5em; border-radius: 4pt;
+    margin-top: .22em; padding: .2em .48em; border-radius: 4pt;
     background: var(--stage-ink); color: #fff;
-    font: 700 .95em/1.12 var(--font-display); text-transform: uppercase; letter-spacing: .04em;
+    font: 700 .93em/1.12 var(--font-display); text-transform: uppercase; letter-spacing: .03em;
     text-wrap: balance; overflow-wrap: break-word;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
   .op-hour-h {
-    margin-top: .28em; padding-bottom: 1.5pt; border-bottom: .75pt solid var(--line);
-    color: var(--purple); font: 700 .88em/1 var(--font-display); text-transform: uppercase; letter-spacing: .06em;
+    margin-top: .24em; padding-bottom: 1.5pt; border-bottom: .75pt solid var(--line);
+    color: var(--purple); font: 700 .86em/1 var(--font-display); text-transform: uppercase; letter-spacing: .06em;
   }
-  .op-list { display: flex; flex-direction: column; gap: .26em; }
+  .op-list { display: flex; flex-direction: column; gap: .22em; }
+  .op-list.hr-gap { margin-top: .16em; padding-top: .22em; border-top: .6pt solid var(--line); }
   .op-item {
-    border-left: 3pt solid var(--stage, var(--purple)); padding: .2em .35em .22em .48em;
+    border-left: 3pt solid var(--stage, var(--purple)); padding: .18em .32em .2em .44em;
     border-radius: 0 4pt 4pt 0; background: color-mix(in srgb, var(--stage, var(--purple)) 5%, #fff);
-    line-height: 1.18; break-inside: avoid;
+    line-height: 1.16; break-inside: avoid;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
   .op-item.shop {
@@ -286,6 +293,20 @@
   .op-legend ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .25em; }
   .op-legend li { display: flex; align-items: flex-start; gap: 6pt; font-size: .86em; font-weight: 600; line-height: 1.2; }
   .op-legend i { width: 9pt; height: 9pt; margin-top: 1.5pt; border-radius: 2pt; flex: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* Slim horizontal full-sponsor stage key along the bottom of 4-column full-schedule pages */
+  .op-legend-bar {
+    flex: none; margin-top: 6pt; padding: 4pt 7pt; border: .65pt solid var(--line); border-radius: 4pt;
+    background: #faf9fc; display: flex; flex-wrap: wrap; align-items: center; gap: 2.5pt 10pt;
+    font-size: 7.4pt; font-weight: 600; line-height: 1.25; color: var(--ink);
+  }
+  .op-legend-bar .op-lb-h {
+    font: 700 7.6pt/1 var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--purple);
+  }
+  .op-legend-bar .op-lb-item { display: inline-flex; align-items: center; gap: 4pt; white-space: nowrap; }
+  .op-legend-bar i {
+    width: 7.5pt; height: 7.5pt; border-radius: 2pt; flex: none;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
 
   /* Ink-saver Black & White mode for One-pager */
   .page.op.bw { color: #000; }
@@ -294,12 +315,13 @@
   .page.op.bw .op-day-h { background: #000; color: #fff; }
   .page.op.bw .op-stage-h { background: #fff; color: #000; border: 1.25pt solid #000; }
   .page.op.bw .op-hour-h { color: #000; border-bottom-color: #000; }
+  .page.op.bw .op-list.hr-gap { border-top-color: #000; }
   .page.op.bw .op-item { background: #fff; border-left-color: #000; border-bottom: .4pt solid #ccc; border-radius: 0; }
   .page.op.bw .op-item.shop { background: #fff; border: .75pt dashed #000; border-left: 3pt solid #000; }
   .page.op.bw .op-t, .page.op.bw .op-stg, .page.op.bw .op-act, .page.op.bw .op-walk, .page.op.bw .op-ori { color: #000; }
-  .page.op.bw .op-legend { background: #fff; border-color: #000; }
-  .page.op.bw .op-legend h4 { color: #000; }
-  .page.op.bw .op-legend i { background: #000 !important; }
+  .page.op.bw .op-legend, .page.op.bw .op-legend-bar { background: #fff; border-color: #000; color: #000; }
+  .page.op.bw .op-legend h4, .page.op.bw .op-legend-bar .op-lb-h { color: #000; }
+  .page.op.bw .op-legend i, .page.op.bw .op-legend-bar i { background: #000 !important; }
 
   /* ---------- Classic print: full schedule grid ---------- */
   .sh-grid {
@@ -376,12 +398,40 @@
 
   /* ---------- Mobile screen overrides: One-pager reads natively at 100% phone width (never shrunk!) ---------- */
   @media screen and (max-width: 760px) {
-    .pr-bar { padding: 12px 14px 14px; }
-    .pr-bar h1 { font-size: 1.2rem; }
+    .fil-app .pr-bar h1 { display: none; }
+    .pr-bar { padding: 10px 12px 11px; gap: 7px; }
+    .pr-bar h1 { font-size: 1.15rem; }
+    .pr-top { gap: 8px 12px; }
     .pr-actions { width: 100%; }
-    .pr-actions .btn { flex: 1 1 auto; }
-    .seg button { padding: 6px 10px; font-size: .82rem; }
-    .sheets { padding: 14px 10px 40px; gap: 14px; }
+    .pr-actions .btn { flex: 1 1 auto; min-height: 38px; padding: 7px 14px; font-size: .86rem; }
+    .pr-row { gap: 7px; }
+    .pr-row .seg { width: 100%; }
+    .pr-row .seg button { flex: 1 1 0; min-height: 34px; padding: 5px 8px; font-size: .8rem; }
+    .pr-days {
+      flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+      gap: 6px; padding-bottom: 1px;
+    }
+    .pr-days::-webkit-scrollbar { display: none; }
+    .pr-days button { flex: none; min-height: 32px; padding: 4px 10px; font-size: .8rem; }
+    .pr-more-sum {
+      display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 11px;
+      border: 1px solid var(--line); border-radius: 8px; background: #f8f8fb; cursor: pointer;
+      font-size: .82rem; font-weight: 600; color: var(--ink); user-select: none;
+    }
+    .pr-more-sum:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+    .pr-more-lbl { flex: none; color: var(--purple); font-weight: 700; }
+    .pr-more-val {
+      flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-weight: 500; color: var(--muted); font-size: .78rem;
+    }
+    .pr-more-chev { flex: none; color: var(--muted); transition: transform .16s ease; }
+    .pr-more[open] .pr-more-chev { transform: rotate(180deg); }
+    .pr-more[open] .pr-opts { padding-top: 10px; border-top: none; }
+    .pr-opts { gap: 8px 10px; }
+    .pr-lost { display: flex; flex-direction: column; align-items: stretch; gap: 4px; flex: 1 1 100%; max-width: 100%; width: 100%; }
+    .pr-lost input { width: 100%; flex: none; height: 36px; font-size: 16px; }
+    .pr-bar.is-card .pr-tip { display: none; }
+    .sheets { padding: 12px 10px calc(40px + env(safe-area-inset-bottom)); gap: 14px; }
     .page-wrap.op-wrap { width: 100%; height: auto; }
     .page.op {
       width: 100%; height: auto; transform: none; padding: 16px 14px 18px; border-radius: 12px;
@@ -396,11 +446,14 @@
     .page.op .op-stage-h { padding: 6px 10px; border-radius: 7px; font-size: .95rem; }
     .page.op .op-hour-h { font-size: .85rem; margin-top: 6px; }
     .page.op .op-list { gap: 7px; }
+    .page.op .op-list.hr-gap { margin-top: 6px; padding-top: 7px; }
     .page.op .op-item { padding: 8px 10px; border-left-width: 4px; border-radius: 0 8px 8px 0; }
     .page.op .op-t { font-size: .9rem; }
     .page.op .op-stg { font-size: .85rem; }
     .page.op .op-act { font-size: 1rem; }
     .page.op .op-walk { font-size: .84rem; margin-top: 4px; }
+    .page.op .op-legend-bar { font-size: .78rem; padding: 8px 10px; gap: 6px 12px; margin-top: 12px; }
+    .page.op .op-legend-bar .op-lb-item { white-space: normal; }
     .page.op .sh-foot { font-size: .76rem; margin-top: 14px; }
     .page.op .sh-notes { display: none; }
   }
@@ -441,7 +494,7 @@
   <span data-i18n="pr_clean_exit">Show controls</span>
 </button>
 
-<div class="pr-bar">
+<div class="pr-bar" id="prBar">
   <div class="pr-top">
     <h1 data-i18n="pr_title">Save &amp; print schedule</h1>
     <div class="pr-actions">
@@ -474,7 +527,13 @@
 
   <div class="pr-days" id="days" role="group" data-i18n-aria="pr_days_aria" aria-label="Days to include"></div>
 
-  <div class="pr-opts" id="optsRow" hidden>
+  <details class="pr-more" id="optsDetails" hidden>
+    <summary class="pr-more-sum" id="optsSummary">
+      <span class="pr-more-lbl" data-i18n="pr_customize">Customize</span>
+      <span class="pr-more-val" id="optsSummaryVal"></span>
+      <svg class="pr-more-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </summary>
+    <div class="pr-opts" id="optsRow">
     <div class="pr-grp" id="groupWrap">
       <span class="pr-lbl" id="groupLbl" data-i18n="lu_group_by">Group by</span>
       <div class="seg sm" role="group" aria-labelledby="groupLbl">
@@ -521,7 +580,8 @@
       <label for="ifLostIn" data-i18n="pr_iflost_label">If lost (optional)</label>
       <input id="ifLostIn" type="text" maxlength="60" autocomplete="off" data-i18n-ph="pr_iflost_ph" placeholder="e.g. Call/text Sam (337) 555-0199">
     </div>
-  </div>
+    </div>
+  </details>
 
   <p class="pr-tip" id="tip" data-i18n="pr_tip">Prints in black and white on Letter paper, one day per page. To keep a PDF, choose “Save as PDF” as the printer.</p>
 </div>
@@ -772,9 +832,9 @@ FIL.ready(function () {
     list.forEach(function (p) {
       var hr = Math.floor(p.s / 60) * 60;
       if (!cur || cur.hr !== hr) { cur = { hr: hr, kind: 'hour', label: fmt(hr), items: [] }; groups.push(cur); }
-      var s = stageById[p.stage] || { name: p.stage, color: '#542e91', ink: '#542e91' };
+      var s = stageById[p.stage] || { name: p.stage, shortName: p.stage, color: '#542e91', ink: '#542e91' };
       cur.items.push({
-        type: 'set', time: fmtRange(p), stage: s.name, stageColor: s.color, stageInk: s.ink,
+        type: 'set', time: fmtRange(p), stage: s.name, shortStage: s.shortName || s.name, stageColor: s.color, stageInk: s.ink,
         act: p.act, origin: p.origin || '', walkCue: '', warn: false
       });
     });
@@ -794,7 +854,7 @@ FIL.ready(function () {
       if (diff < bestDiff) { bestDiff = diff; bestIdx = i + 1; }
     }
     var leftG = [], rightG = [];
-    if (bestIdx > 0 && bestDiff <= 4) {
+    if (bestIdx > 0 && bestDiff <= 2) {
       leftG = day.groups.slice(0, bestIdx);
       rightG = day.groups.slice(bestIdx);
     } else {
@@ -822,22 +882,23 @@ FIL.ready(function () {
 
   // Build One-pager sheet column assignments:
   //   - My picks + All days: all picked days shoulder-to-shoulder on 1 Landscape sheet (1 Portrait if single day)
-  //   - Full schedule + All days (Option B): 2 Landscape sheets (up to 3 balanced cols/sheet; days >24 sets split cleanly into 2 cols -> Wed|Thu|Fri on Sheet 1, Sat(2 cols)|Sun on Sheet 2)
+  //   - Full schedule + All days: 2 balanced Landscape sheets — days >20 sets (Sat 36, Sun 26) split cleanly into 2 cols,
+  //     packed up to 4 cols/sheet -> Wed(+Stages key)|Thu|Fri on Sheet 1, Sat(2 cols)|Sun(2 cols) on Sheet 2
   //   - Single day: 1 Portrait sheet (2 balanced columns when >14 sets, 1 column otherwise)
   function planOnePagerSheets(models) {
     var mine = state.view === 'mine';
     if (models.length === 1) {
       var m = models[0];
       var cols = m.totalSets > 14 ? splitDayModel(m).map(function (d) { return [d]; }) : [[m]];
-      return [{ portrait: true, columns: cols, showLegend: false }];
+      return [{ portrait: true, columns: cols, legendCol: -1, bottomLegend: false }];
     }
     if (mine) {
-      return [{ portrait: false, columns: models.map(function (d) { return [d]; }), showLegend: false }];
+      return [{ portrait: false, columns: models.map(function (d) { return [d]; }), legendCol: -1, bottomLegend: false }];
     }
-    // Full schedule, multiple days: split peak days (>28 sets, e.g. Saturday) into 2 cols, pack up to 3 cols per Landscape sheet
+    // Full schedule, multiple days: split busy days (>20 sets, e.g. Sat & Sun) into 2 cols, pack up to 4 cols per Landscape sheet
     var units = [];
     models.forEach(function (d) {
-      if (d.totalSets > 28) {
+      if (d.totalSets > 20) {
         var parts = splitDayModel(d);
         units.push({ cols: [[parts[0]], [parts[1]]], light: false });
       } else {
@@ -846,14 +907,14 @@ FIL.ready(function () {
     });
     var pages = [], curCols = [], curLight = -1;
     units.forEach(function (u) {
-      if (curCols.length && curCols.length + u.cols.length > 3) {
-        pages.push({ portrait: false, columns: curCols, legendCol: curLight });
+      if (curCols.length && curCols.length + u.cols.length > 4) {
+        pages.push({ portrait: false, columns: curCols, legendCol: curLight, bottomLegend: curLight < 0 });
         curCols = []; curLight = -1;
       }
       if (u.light && curLight < 0) curLight = curCols.length;
       u.cols.forEach(function (c) { curCols.push(c); });
     });
-    if (curCols.length) pages.push({ portrait: false, columns: curCols, legendCol: curLight });
+    if (curCols.length) pages.push({ portrait: false, columns: curCols, legendCol: curLight, bottomLegend: curLight < 0 });
     return pages;
   }
 
@@ -1069,26 +1130,51 @@ FIL.ready(function () {
 
     var meta = cardMeta(models);
     var showOrigin = models.length === 1 && models[0].totalSets <= 14;
-    var showHourHeads = state.view === 'full' && state.by === 'time';
+    var denseFullTime = state.view === 'full' && state.by === 'time' && models.length > 1;
+    var showHourHeads = state.view === 'full' && state.by === 'time' && !denseFullTime;
 
-    function renderDayColumn(dayList, showLegend) {
+    function colSetCount(colDays) {
+      var n = 0;
+      colDays.forEach(function (d) { d.groups.forEach(function (g) { n += g.items.length; }); });
+      return n;
+    }
+    function colGridTemplate(pg) {
+      if (pg.columns.length === 3 && pg.legendCol >= 0) {
+        return pg.columns.map(function (c, i) {
+          if (i === pg.legendCol) return '0.82fr';
+          return colSetCount(c) >= 14 ? '1.12fr' : '1fr';
+        }).join(' ');
+      }
+      if (pg.columns.length === 4) {
+        var counts = pg.columns.map(colSetCount);
+        var maxC = Math.max.apply(null, counts), minC = Math.min.apply(null, counts);
+        if (maxC - minC >= 3) {
+          return counts.map(function (n) { return n >= maxC - 1 ? '1.07fr' : '0.93fr'; }).join(' ');
+        }
+      }
+      return 'repeat(' + pg.columns.length + ', minmax(0, 1fr))';
+    }
+
+    function renderDayColumn(dayList, showLegend, useShortHead, useShortStage) {
       var h = '<div class="op-col">';
       dayList.forEach(function (d) {
         if (models.length > 1 || d.heading !== fullDayHead(d.date)) {
-          h += '<div class="op-day-h"><span>' + esc(d.heading) + '</span>' +
+          var headLabel = useShortHead ? (d.shortHeading || d.heading) : d.heading;
+          h += '<div class="op-day-h"><span>' + esc(headLabel) + '</span>' +
             (d.countLabel ? '<span class="cnt">' + esc(d.countLabel) + '</span>' : '') + '</div>';
         }
-        d.groups.forEach(function (g) {
+        d.groups.forEach(function (g, gi) {
           if (g.kind === 'stage') {
             h += '<div class="op-stage-h" style="--stage-ink:' + g.ink + '">' + esc(g.label) + '</div>';
           } else if (g.kind === 'hour' && showHourHeads) {
             h += '<div class="op-hour-h">' + esc(g.label) + '</div>';
           }
-          h += '<div class="op-list">';
+          h += '<div class="op-list' + (denseFullTime && g.kind === 'hour' && gi > 0 ? ' hr-gap' : '') + '">';
           g.items.forEach(function (it) {
+            var stgLabel = useShortStage ? (it.shortStage || it.stage) : it.stage;
             h += '<div class="op-item' + (it.type === 'shop' ? ' shop' : '') + '" style="--stage:' + it.stageColor + ';--stage-ink:' + it.stageInk + '">' +
               '<div class="op-meta"><span class="op-t">' + esc(it.time) + '</span>' +
-              (it.stage ? '<span class="op-stg">' + esc(it.stage) + '</span>' : '') + '</div>' +
+              (stgLabel ? '<span class="op-stg">' + esc(stgLabel) + '</span>' : '') + '</div>' +
               '<div class="op-act">' + wrapSlash(it.act) + (showOrigin && it.origin ? '<span class="op-ori">' + wrapSlash(it.origin) + '</span>' : '') + '</div>' +
               (it.walkCue ? '<div class="op-walk' + (it.warn ? ' warn' : '') + '">↳ ' + esc(it.walkCue) + '</div>' : '') +
               '</div>';
@@ -1109,12 +1195,19 @@ FIL.ready(function () {
 
     pages.forEach(function (pg, idx) {
       var kind = state.by === 'stage' ? T('lu_by_stage') : T('lu_by_time');
+      var useShortHead = pg.columns.length >= 4;
+      var useShortStage = denseFullTime;
       var h = head(models[0].date, meta.title, meta.subtitle, kind);
-      h += '<div class="op-cols" style="grid-template-columns:repeat(' + pg.columns.length + ', minmax(0, 1fr))">';
+      h += '<div class="op-cols' + (pg.columns.length >= 4 ? ' cols-4' : '') + '" style="grid-template-columns:' + colGridTemplate(pg) + '">';
       pg.columns.forEach(function (colDays, ci) {
-        h += renderDayColumn(colDays, pg.legendCol === ci);
+        h += renderDayColumn(colDays, pg.legendCol === ci, useShortHead, useShortStage);
       });
       h += '</div>';
+      if (pg.bottomLegend && useShortStage) {
+        h += '<div class="op-legend-bar"><span class="op-lb-h">' + esc(T('pr_stages_key')) + '</span>' +
+          STAGES.map(function (s) { return '<span class="op-lb-item"><i style="background:' + s.color + '"></i><span>' + esc(s.name) + '</span></span>'; }).join('') +
+          '</div>';
+      }
       if (pg.portrait && models.length === 1 && models[0].totalSets <= 10) h += notes();
       var pgNum = pages.length > 1 ? T('pr_page', { n: idx + 1, total: pages.length }) : '';
       h += foot(footLeft, pgNum);
@@ -1358,7 +1451,11 @@ FIL.ready(function () {
       wrap.style.setProperty('--k', Math.max(0.2, k));
     });
   }
+  var optsDetails = document.getElementById('optsDetails');
+  if (!isPhone()) optsDetails.open = true;
+
   window.addEventListener('resize', function () {
+    if (!isPhone()) optsDetails.open = true;
     scale();
     if (state.layout === 'onepager') fitOnePager();
   });
@@ -1373,6 +1470,7 @@ FIL.ready(function () {
   function renderControls() {
     var mine = state.view === 'mine';
     var card = state.layout === 'card', one = state.layout === 'onepager', classic = state.layout === 'classic';
+    document.getElementById('prBar').classList.toggle('is-card', card);
     document.getElementById('viewMine').setAttribute('aria-pressed', mine);
     document.getElementById('viewFull').setAttribute('aria-pressed', !mine);
     document.getElementById('fmtCard').setAttribute('aria-pressed', card);
@@ -1391,8 +1489,9 @@ FIL.ready(function () {
     document.getElementById('bwChk').checked = state.bw;
     document.getElementById('clockChk').checked = state.clock;
 
-    // Show only contextual options that apply to the active format
-    document.getElementById('optsRow').hidden = classic;
+    // Show only contextual options that apply to the active format (folded inside "Customize" drawer on phones)
+    optsDetails.hidden = classic;
+    if (!isPhone()) optsDetails.open = true;
     document.getElementById('groupWrap').hidden = classic;
     document.getElementById('styleWrap').hidden = !card;
     document.getElementById('themeWrap').hidden = !card;
@@ -1401,6 +1500,18 @@ FIL.ready(function () {
     document.getElementById('bwWrap').hidden = !one;
     document.getElementById('cleanBtn').hidden = !one;
     document.getElementById('lostWrap').hidden = !card;
+
+    var sumParts = [];
+    if (card) {
+      sumParts.push(T(effStyle === 'lock' ? 'pr_style_lock' : 'pr_style_card'));
+      sumParts.push(T(state.theme === 'light' ? 'pr_theme_light' : 'pr_theme_dark'));
+      sumParts.push(T(state.by === 'stage' ? 'lu_by_stage' : 'lu_by_time'));
+    } else if (one) {
+      sumParts.push(T(state.by === 'stage' ? 'lu_by_stage' : 'lu_by_time'));
+      if (mine && state.by === 'time' && state.walk) sumParts.push(T('pr_walk_times'));
+      if (state.bw) sumParts.push(T('pr_bw'));
+    }
+    document.getElementById('optsSummaryVal').textContent = sumParts.join(' · ');
 
     // Primary action buttons
     saveImgBtn.hidden = !card;
@@ -1411,13 +1522,16 @@ FIL.ready(function () {
     // Contextual tip text
     document.getElementById('tip').textContent = card ? T('pr_card_tip') : one ? T('pr_onepager_tip') : T('pr_tip');
 
-    // Day pills
+    // Day pills (in My picks mode, omit 0-pick days so mobile stays on one crisp row)
     var chip = function (value, label, n, disabled) {
       return '<button type="button" data-day="' + value + '" aria-pressed="' + (state.day === value) + '"' + (disabled ? ' disabled' : '') + '>' +
         esc(label) + (n ? '<span class="n">' + n + '</span>' : '') + '</button>';
     };
+    var visibleDays = (mine && picks.size)
+      ? S.days.filter(function (d) { return dayPicks(d.date).length > 0 || state.day === d.date; })
+      : S.days;
     document.getElementById('days').innerHTML = chip('all', T('pr_all_days'), mine ? picks.size : 0, mine && !picks.size) +
-      S.days.map(function (d) {
+      visibleDays.map(function (d) {
         var n = mine ? dayPicks(d.date).length : 0;
         return chip(d.date, I18N.weekdayShort(d.date) + ' ' + I18N.monthDay(d.date), n, mine && !n);
       }).join('');
