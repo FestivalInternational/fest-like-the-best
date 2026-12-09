@@ -211,14 +211,19 @@ test('save & print hub: phone image, one-pager (time/stage) and shoulder-to-shou
 
   const phone = (page.viewportSize()?.width || 1000) < 760;
   if (phone) {
-    // Phone defaults straight into Phone image (savable PNG)
+    // Phone defaults straight into Phone image (savable PNG) with Customize drawer folded
     await expect(page.locator('#fmtCard')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#optsDetails')).not.toHaveAttribute('open', '');
+    await expect(page.locator('#optsSummaryVal')).toContainText(/Save card|Lock screen/);
     const dims = await page.locator('#cardImg').evaluate((el) => ({ w: el.naturalWidth, h: el.naturalHeight }));
     expect(dims.w).toBeGreaterThan(0);
     expect(dims.h).toBeGreaterThan(0);
+    // Zero-pick days are omitted from My picks day bar
+    await expect(page.locator('#days [data-day]')).toHaveCount(4); // All days + Thu + Fri + Sat
   } else {
     // Desktop defaults into One-pager (all 3 picked days shoulder-to-shoulder on 1 Landscape sheet)
     await expect(page.locator('#fmtOne')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#optsDetails')).toHaveAttribute('open', '');
     await expect(page.locator('.page.op.wide')).toHaveCount(1);
     await expect(page.locator('.op-day-h')).toHaveCount(3);
   }
@@ -226,6 +231,7 @@ test('save & print hub: phone image, one-pager (time/stage) and shoulder-to-shou
   // Test One-pager: Time -> Walk times -> Stage -> Clean view (phone-image-only options stay hidden)
   await page.locator('#fmtOne').click();
   await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
+  if (phone) await page.locator('#optsSummary').click();
   await expect(page.locator('#styleWrap')).toBeHidden();
   await expect(page.locator('#themeWrap')).toBeHidden();
   await expect(page.locator('.op-item')).toHaveCount(4);
@@ -253,11 +259,13 @@ test('save & print hub: phone image, one-pager (time/stage) and shoulder-to-shou
   await page.locator('#cleanExit').click();
   await expect(page.locator('.pr-bar')).toBeVisible();
 
-  // Full schedule + All days in One-pager: 2 Landscape sheets (Wed|Thu|Fri, Sat(2 cols)|Sun) with all 91 sets
+  // Full schedule + All days in One-pager: 2 Landscape sheets (Wed|Thu|Fri, Sat 2 cols | Sun 2 cols) with all sets
   await page.locator('#viewFull').click();
   await page.locator('#days [data-day="all"]').click();
   await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
   await expect(page.locator('.page.op.wide')).toHaveCount(2);
+  await expect(page.locator('.page.op.wide').nth(1).locator('.op-col')).toHaveCount(4);
+  await expect(page.locator('.page.op.wide').nth(1).locator('.op-legend-bar')).toHaveCount(1);
   await expect(page.locator('.op-item')).toHaveCount(schedule.performances.length);
   if (!phone) {
     const clippedOp = await page.$$eval('.page.op, .page.op .op-cols', (els) =>
@@ -283,6 +291,11 @@ test('save & print hub: phone image, one-pager (time/stage) and shoulder-to-shou
   await page.locator('#themeLight').click();
   await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
   await page.locator('#ifLostIn').fill('Call Sam (337) 555-0199');
+  if (phone) {
+    // If lost input must stay inside the viewport (never clip off right edge)
+    const lostOverflow = await page.locator('#ifLostIn').evaluate((el) => el.getBoundingClientRect().right - window.innerWidth);
+    expect(lostOverflow, 'If lost input stays inside phone viewport').toBeLessThanOrEqual(1);
+  }
   await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
   await expect(page.locator('#saveImgBtn')).toBeEnabled();
 
@@ -314,11 +327,47 @@ test('sponsored stage names render across pages without clipping or matrix overf
   await expect(page.locator('#view .card .stg').filter({ hasText: fais }).first()).toBeVisible();
   await page.locator('#groupBy [data-group="stage"]').click();
   await expect(page.locator('#view .stage-h').filter({ hasText: fais })).toHaveCount(1);
-  // Accent-insensitive search matches both sponsor names and short names (e.g. francosphere -> Scène Francosphère CODOFIL)
+  // Accent-insensitive global search matches both sponsor names and short names (e.g. francosphere -> Scène Francosphère CODOFIL)
+  if (phone) {
+    await expect(page.locator('#search')).toBeHidden();
+    await page.locator('#searchToggle').click();
+  }
   await page.locator('#search').fill('francosphere');
   await expect(page.locator('#view .stage-h').filter({ hasText: franco })).toHaveCount(1);
   await page.locator('#search').fill('ochsner');
   await expect(page.locator('#view .stage-h').filter({ hasText: fais })).toHaveCount(1);
+  await page.locator('#searchClear').click();
+  await expect(page.locator('#search')).toHaveValue('');
+
+  // Global search across all festival days: while on Thursday, searching a Saturday-only act finds it under Saturday
+  const thu = schedule.days.find((d) => d.weekday === 'Thursday');
+  const thuActs = new Set(schedule.performances.filter((p) => p.date === thu.date).map((p) => p.act));
+  const satOnly = schedule.performances.find((p) => p.date === sat.date && !thuActs.has(p.act));
+  expect(satOnly, 'schedule has an artist playing Saturday and not Thursday').toBeTruthy();
+  await page.locator('#days [data-day="' + thu.date + '"]').click();
+  await page.locator('#groupBy [data-group="time"]').click();
+  if (phone) await page.locator('#searchToggle').click();
+  await page.locator('#search').fill(satOnly.act);
+  await expect(page.locator('#view .search-bar-info')).toBeVisible();
+  await expect(page.locator('#view .day-h').filter({ hasText: /Saturday/i })).toHaveCount(1);
+  await expect(page.locator('#view .card').filter({ hasText: satOnly.act }).first()).toBeVisible();
+  await page.locator('#searchClear').click();
+
+  // Compact mobile top nav: no nav link truncates even at 360px phone width
+  if (phone) {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const navCheck = await page.evaluate(() => {
+      const links = Array.from(document.querySelectorAll('.brand-nav a'));
+      const truncated = links.filter((a) => a.scrollWidth > a.clientWidth + 1).map((a) => a.textContent.trim());
+      const code = document.querySelector('.lang-pick .lang-code');
+      const codeVis = code ? getComputedStyle(code).display !== 'none' : false;
+      const overflowX = document.documentElement.scrollWidth - window.innerWidth;
+      return { truncated, codeVis, overflowX };
+    });
+    expect(navCheck.truncated, 'no top-bar nav link truncates at 360px').toEqual([]);
+    expect(navCheck.codeVis, 'compact language code pill is visible at 360px').toBe(true);
+    expect(navCheck.overflowX, 'no horizontal overflow at 360px').toBeLessThanOrEqual(1);
+  }
 
   // --- Stage map: dropdowns + matrix show sponsored names, distinct short column heads, no overflow or card clipping ---
   await page.goto('/planner.html');
