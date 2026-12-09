@@ -132,21 +132,26 @@ header h1 small {
   font-size: .96rem; color: var(--ink); opacity: 1; margin-left: 10px;
 }
 
-/* defined bordered day selector tabs (6px corners matching festivalinternational.org) */
+/* defined day selector tabs inside a framed tray (6px corners matching festivalinternational.org) */
+.days {
+  background: #eaecf4; border: 1.5px solid #c2c6d8; border-radius: 8px;
+}
 .day {
   font-family: var(--font-body); font-variant-numeric: tabular-nums;
-  background: #f4f4f8; color: var(--ink); border: 1.5px solid #d4d4df; border-radius: 6px;
+  background: #ffffff; color: var(--ink); border: 1.5px solid #b4b9ce; border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(20, 22, 36, .08);
   transition: background-color .12s, border-color .12s, color .12s;
 }
-.day span { color: var(--muted); }
-.day strong { font-family: var(--font-body); font-weight: 600; font-size: 1.02rem; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-.day:hover { background: #eaebf3; border-color: #9e9eb5; color: var(--ink); }
+.day span { color: #4a4e62; font-weight: 600; }
+.day strong { font-family: var(--font-body); font-weight: 700; font-size: 1.02rem; letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--ink); }
+.day:hover { background: #f6f7fb; border-color: #6b7290; color: var(--ink); }
 .day:focus-visible { outline: 3px solid var(--fil-orange); outline-offset: 2px; }
 .day[aria-selected="true"] {
-  background: var(--blue-ink); border-color: var(--blue-ink); color: #ffffff;
-  box-shadow: 0 2px 6px rgba(21, 116, 176, .28);
+  background: var(--blue-ink); border-color: #0d527f; color: #ffffff;
+  box-shadow: 0 2px 6px rgba(21, 116, 176, .35);
 }
-.day[aria-selected="true"] span { color: #ffffff; }
+.day[aria-selected="true"] span,
+.day[aria-selected="true"] strong { color: #ffffff; }
 .day[aria-selected="true"] .badge { background: #ffffff; color: var(--blue-ink); }
 
 /* ---------- shared UI shapes & typography (6px corners like festivalinternational.org) ---------- */
