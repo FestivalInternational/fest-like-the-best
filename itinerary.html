@@ -83,7 +83,15 @@
     padding: 11px 14px; position: relative;
   }
   .stop.simple { padding: 10px 14px; }
-  .stop .when { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; gap: 8px; }
+  .stop .when {
+    font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 6px 10px;
+  }
+  .stop .when .time { flex: none; white-space: nowrap; }
+  .stop .when .stg {
+    min-width: 0; text-align: right; font-weight: 600; color: var(--stage-ink, var(--stage));
+    line-height: 1.25; overflow-wrap: break-word; text-wrap: balance;
+  }
   .stop .num {
     position: absolute; left: -17px; top: 12px; width: 26px; height: 26px; border-radius: 50%; background: var(--stage);
     color: #fff; font-weight: 800; font-size: .8rem; display: grid; place-items: center; border: 3px solid var(--bg);
@@ -347,6 +355,7 @@
   <div id="shared" aria-live="polite"></div>
   <div class="scroll">
     <div class="scroll-in">
+      <nav class="day-nav day-nav-top" id="dayNavTop" data-i18n-aria="day_nav_aria" aria-label="Other days"></nav>
       <div id="summary"></div>
       <div id="shops"></div>
       <div class="timeline" id="timeline"></div>
@@ -649,11 +658,12 @@ FIL.ready(function () {
       '<button type="button" class="fold-btn" data-fold="' + leg.key + '" aria-expanded="false">' + esc(T(leg.tight ? 'it_change' : 'it_details')) + '</button></div>';
   }
   function stopHTML(st, i, outLeg) {
-    var p = st.p, c = stageColor(p.stage), name = stageName(p.stage);
+    var p = st.p, c = stageColor(p.stage), ink = FIL.stageInk(p.stage), name = stageName(p.stage);
     if (!planHelp) {
-      return '<div class="stop simple" style="--stage:' + c + '"><span class="num">' + (i + 1) + '</span>' +
-        '<div class="when"><span>' + esc(fmt(p.s)) + ' – ' + esc(fmt(p.e)) + '</span><span>' + esc(p.origin || '') + '</span></div>' +
-        '<div class="act">' + actHTML(p) + '</div><div class="where">' + esc(name) + '</div></div>';
+      return '<div class="stop simple" style="--stage:' + c + ';--stage-ink:' + ink + '"><span class="num">' + (i + 1) + '</span>' +
+        '<div class="when"><span class="time">' + esc(fmt(p.s)) + ' – ' + esc(fmt(p.e)) + '</span><span class="stg">' + esc(name) + '</span></div>' +
+        '<div class="act">' + actHTML(p) + '</div>' +
+        (p.origin ? '<div class="where">' + esc(p.origin) + '</div>' : '') + '</div>';
     }
     var pct = function (m) { return Math.max(0, Math.min(100, (m - p.s) / st.length * 100)); };
     var catchTxt, cls;
@@ -672,9 +682,10 @@ FIL.ready(function () {
     var arrive = i === 0
       ? '<div class="arrive">' + T('it_be_at', { stage: esc(name), time: '<b>' + esc(fmt(st.arrive)) + '</b>' }) + '</div>'
       : '';
-    return '<div class="stop" style="--stage:' + c + '"><span class="num">' + (i + 1) + '</span>' +
-      '<div class="when"><span>' + esc(fmt(p.s)) + ' – ' + esc(fmt(p.e)) + '</span><span>' + esc(p.origin || '') + '</span></div>' +
-      '<div class="act">' + actHTML(p) + '</div><div class="where">' + esc(name) + '</div>' +
+    return '<div class="stop" style="--stage:' + c + ';--stage-ink:' + ink + '"><span class="num">' + (i + 1) + '</span>' +
+      '<div class="when"><span class="time">' + esc(fmt(p.s)) + ' – ' + esc(fmt(p.e)) + '</span><span class="stg">' + esc(name) + '</span></div>' +
+      '<div class="act">' + actHTML(p) + '</div>' +
+      (p.origin ? '<div class="where">' + esc(p.origin) + '</div>' : '') +
       '<div class="bar"><i style="left:' + pct(st.watchFrom) + '%;width:' + Math.max(0, pct(st.watchTo) - pct(st.watchFrom)) + '%"></i></div>' +
       catchLine + arrive + decided + '</div>';
   }
@@ -759,6 +770,7 @@ FIL.ready(function () {
       document.getElementById('shops').innerHTML = '';
       tl.classList.remove('simple');
       tl.innerHTML = '<div class="empty">' + esc(T('it_empty')) + '<br><a href="lineup.html">' + esc(T('it_empty_link')) + '</a></div>';
+      document.getElementById('dayNavTop').innerHTML = '';
       document.getElementById('dayNav').innerHTML = '';
       mapLayer.clearLayers();
       return;
@@ -766,7 +778,9 @@ FIL.ready(function () {
     document.getElementById('title').textContent = T('it_title_day', { weekday: I18N.weekday(day) });
 
     // Shopping: the plan without stops gives the free time; then fold in the stops planned for today.
-    document.getElementById('dayNav').innerHTML = dayNavHTML();
+    var dNav = dayNavHTML();
+    document.getElementById('dayNavTop').innerHTML = dNav.top;
+    document.getElementById('dayNav').innerHTML = dNav.bottom;
     var base = buildPlan(null), todayStops = planHelp ? stopsOn(day) : [];
     var plan = todayStops.length ? buildPlan(todayStops) : base;
 
@@ -837,36 +851,47 @@ FIL.ready(function () {
       '<span>' + esc(o.where + (o.slack !== null ? ' · ' + T('it_spare', { n: Math.floor(o.slack) }) : '')) + '</span></button>';
   }
   // ---------- other days ----------
-  // At the end of the plan: the previous and next day with picks, or (after the last one) the next festival
-  // day's lineup to pick more.
+  // At the end (and top on phones) of the plan: the previous and next day with picks, or (at the bottom after
+  // the last one) the next festival day's lineup to pick more.
   function dayNavHTML() {
     var i = -1; daysWithPicks.forEach(function (d, j) { if (d.date === day) i = j; });
     var prev = daysWithPicks[i - 1], next = daysWithPicks[i + 1];
     var later = !next && S.days.filter(function (d) { return d.date > day; })[0];
-    return (prev ? '<button type="button" class="day-prev" data-goday="' + prev.date + '">' + esc(T('day_prev', { weekday: I18N.weekday(prev.date) })) + '</button>' : '') +
-      (next ? '<button type="button" class="day-next" data-goday="' + next.date + '">' + esc(T('day_next', { weekday: I18N.weekday(next.date) })) + '</button>'
-            : later ? '<a class="day-next" href="lineup.html?day=' + later.date + '">' + esc(T('it_pick_day', { weekday: I18N.weekday(later.date) })) + '</a>' : '');
+    var prevBtn = prev ? '<button type="button" class="day-prev" data-goday="' + prev.date + '">' + esc(T('day_prev', { weekday: I18N.weekday(prev.date) })) + '</button>' : '';
+    var nextBtn = next ? '<button type="button" class="day-next" data-goday="' + next.date + '">' + esc(T('day_next', { weekday: I18N.weekday(next.date) })) + '</button>' : '';
+    return {
+      top: prevBtn + nextBtn,
+      bottom: prevBtn + (nextBtn || (later ? '<a class="day-next" href="lineup.html?day=' + later.date + '">' + esc(T('it_pick_day', { weekday: I18N.weekday(later.date) })) + '</a>' : ''))
+    };
   }
-  document.getElementById('dayNav').addEventListener('click', function (e) {
+  function onDayNavClick(e) {
     var b = e.target.closest('[data-goday]'); if (!b) return;
+    var fromTop = e.currentTarget.id === 'dayNavTop';
+    var dirCls = b.classList.contains('day-next') ? 'day-next' : 'day-prev';
     day = b.dataset.goday; openOpts = null;
     history.replaceState(null, '', '?day=' + day);
     render();
-    // Start the new day from the top, with its tab in view and focused
-    document.querySelector('.scroll').scrollTop = 0; window.scrollTo(0, 0);
     var tab = document.querySelector('#days [aria-selected="true"]');
+    var daysEl = document.getElementById('days');
+    if (tab && daysEl) daysEl.scrollLeft = Math.max(0, tab.offsetLeft - 16);
+    if (fromTop) {
+      var keepBtn = document.querySelector('#dayNavTop .' + dirCls);
+      if (keepBtn) keepBtn.focus({ preventScroll: true });
+      else if (tab) tab.focus({ preventScroll: true });
+      return;
+    }
+    // Bottom nav: start the new day from the top, with its tab in view and focused
+    document.querySelector('.scroll').scrollTop = 0; window.scrollTo(0, 0);
     if (FIL.embed && FIL.embed.flow) {
       FIL.embed.scrollTo(0);
-      if (tab) {
-        var days = document.getElementById('days');
-        days.scrollLeft = Math.max(0, tab.offsetLeft - 16);
-        tab.focus({ preventScroll: true });
-      }
+      if (tab) tab.focus({ preventScroll: true });
     } else if (tab) {
       tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       tab.focus({ preventScroll: true });
     }
-  });
+  }
+  document.getElementById('dayNav').addEventListener('click', onDayNavClick);
+  document.getElementById('dayNavTop').addEventListener('click', onDayNavClick);
 
   // ---------- shopping checklist ----------
   // Each kind of shop (festival merch first, then Marché des Arts and Marché du Monde) is planned once over

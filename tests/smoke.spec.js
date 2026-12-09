@@ -56,6 +56,15 @@ test('pick two Thursday sets and get a walking plan', async ({ page, request, ba
   await expect(timeline.locator('.stop:not(.merchstop)')).toHaveCount(2);
   await expect(timeline).toContainText(first.act);
   await expect(timeline).toContainText(second.act);
+  // Stop card puts the stage name in the top-right (.when .stg) and artist origin below the act name (.where)
+  const stagesMap = schedule.stages || {};
+  const firstStop = timeline.locator('.stop:not(.merchstop)').first();
+  if (stagesMap[first.stage]) {
+    await expect(firstStop.locator('.when .stg')).toContainText(stagesMap[first.stage]);
+  }
+  if (first.origin) {
+    await expect(firstStop.locator('.where')).toContainText(first.origin);
+  }
   // the walk is folded onto the first set's card: "Leave at 7:45 PM · 6 min walk to …".
   // (If the two sets are too close, it is an overlap to decide first: accept the suggested option with Done.)
   const done = timeline.locator('.leg .fold-btn[aria-expanded="true"]');
@@ -362,8 +371,15 @@ test('sponsored stage names render across pages without clipping or matrix overf
   await expect(page.locator('#view .card').filter({ hasText: satOnly.act }).first()).toBeVisible();
   await page.locator('#searchClear').click();
 
-  // Compact mobile top nav: no nav link truncates even at 360px phone width
+  // Compact mobile top nav & top prev/next day stepper (visible on phone, hidden on desktop)
   if (phone) {
+    await expect(page.locator('#dayNavTop')).toBeVisible();
+    const fri = schedule.days.find((d) => d.weekday === 'Friday');
+    await page.locator('#dayNavTop .day-next').click();
+    await expect(page.locator('#days [data-day="' + fri.date + '"]')).toHaveAttribute('aria-selected', 'true');
+    await page.locator('#dayNavTop .day-prev').click();
+    await expect(page.locator('#days [data-day="' + thu.date + '"]')).toHaveAttribute('aria-selected', 'true');
+
     await page.setViewportSize({ width: 360, height: 800 });
     const navCheck = await page.evaluate(() => {
       const links = Array.from(document.querySelectorAll('.brand-nav a'));
@@ -376,6 +392,8 @@ test('sponsored stage names render across pages without clipping or matrix overf
     expect(navCheck.truncated, 'no top-bar nav link truncates at 360px').toEqual([]);
     expect(navCheck.codeVis, 'compact language code pill is visible at 360px').toBe(true);
     expect(navCheck.overflowX, 'no horizontal overflow at 360px').toBeLessThanOrEqual(1);
+  } else {
+    await expect(page.locator('#dayNavTop')).toBeHidden();
   }
 
   // --- Stage map: dropdowns + matrix show sponsored names, distinct short column heads, no overflow or card clipping ---

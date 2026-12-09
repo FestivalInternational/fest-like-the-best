@@ -503,6 +503,7 @@
 
 <main>
   <section class="board">
+    <nav class="day-nav day-nav-top" id="dayNavTop" data-i18n-aria="day_nav_aria" aria-label="Other days"></nav>
     <div class="legend" id="legend"></div>
     <div id="view"></div>
     <nav class="day-nav" id="dayNav" data-i18n-aria="day_nav_aria" aria-label="Other days"></nav>
@@ -910,33 +911,42 @@ FIL.ready(function () {
     FIL.artist.refresh();
   }
 
-  // Under the day's schedule: the previous and next festival day; after the last day, My Day.
+  // Under (and at the top on phones) the day's schedule: previous and next festival day; after the last day, My Day.
   function renderDayNav() {
     var i = -1; S.days.forEach(function (d, j) { if (d.date === state.day) i = j; });
     var prev = S.days[i - 1], next = S.days[i + 1];
-    document.getElementById('dayNav').innerHTML =
-      (prev ? '<button type="button" class="day-prev" data-goday="' + prev.date + '">' + esc(T('day_prev', { weekday: I18N.weekday(prev.date) })) + '</button>' : '') +
-      (next ? '<button type="button" class="day-next" data-goday="' + next.date + '">' + esc(T('day_next', { weekday: I18N.weekday(next.date) })) + '</button>'
-            : picks.size ? '<a class="day-next" href="itinerary.html">' + esc(T('lu_go_myday')) + '</a>' : '');
+    var prevBtn = prev ? '<button type="button" class="day-prev" data-goday="' + prev.date + '">' + esc(T('day_prev', { weekday: I18N.weekday(prev.date) })) + '</button>' : '';
+    var nextBtn = next ? '<button type="button" class="day-next" data-goday="' + next.date + '">' + esc(T('day_next', { weekday: I18N.weekday(next.date) })) + '</button>' : '';
+    document.getElementById('dayNavTop').innerHTML = state.q ? '' : (prevBtn + nextBtn);
+    document.getElementById('dayNav').innerHTML = prevBtn +
+      (nextBtn || (picks.size ? '<a class="day-next" href="itinerary.html">' + esc(T('lu_go_myday')) + '</a>' : ''));
   }
-  document.getElementById('dayNav').addEventListener('click', function (e) {
+  function onDayNavClick(e) {
     var b = e.target.closest('[data-goday]'); if (!b) return;
+    var fromTop = e.currentTarget.id === 'dayNavTop';
+    var dirCls = b.classList.contains('day-next') ? 'day-next' : 'day-prev';
     state.day = b.dataset.goday; save('fil-day', state.day); render();
-    // Start the new day from the top, with its tab in view and focused
-    window.scrollTo(0, 0);
     var tab = document.querySelector('#days [aria-selected="true"]');
+    var daysEl = document.getElementById('days');
+    if (tab && daysEl) daysEl.scrollLeft = Math.max(0, tab.offsetLeft - 16);
+    if (fromTop) {
+      var keepBtn = document.querySelector('#dayNavTop .' + dirCls);
+      if (keepBtn) keepBtn.focus({ preventScroll: true });
+      else if (tab) tab.focus({ preventScroll: true });
+      return;
+    }
+    // Bottom nav: start the new day from the top, with its tab in view and focused
+    window.scrollTo(0, 0);
     if (FIL.embed && FIL.embed.flow) {
       FIL.embed.scrollTo(0);
-      if (tab) {
-        var days = document.getElementById('days');
-        days.scrollLeft = Math.max(0, tab.offsetLeft - 16);
-        tab.focus({ preventScroll: true });
-      }
+      if (tab) tab.focus({ preventScroll: true });
     } else if (tab) {
       tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       tab.focus({ preventScroll: true });
     }
-  });
+  }
+  document.getElementById('dayNav').addEventListener('click', onDayNavClick);
+  document.getElementById('dayNavTop').addEventListener('click', onDayNavClick);
 
   // ---------- events ----------
   var toolbarEl = document.querySelector('.toolbar');
