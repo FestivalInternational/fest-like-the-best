@@ -149,7 +149,10 @@
   var loading = null;
   function ready(fn) {
     if (!loading) {
-      var schedule = fetch(DATA_URL, { cache: 'no-cache' }).then(function (r) {
+      var pre = window.__filPreload;
+      window.__filPreload = null;
+      var schedReq = (pre && pre.scheduleUrl === DATA_URL && pre.schedule) ? pre.schedule : fetch(DATA_URL);
+      var schedule = schedReq.then(function (r) {
         if (!r.ok) throw new Error(r.status + ' ' + r.statusText);
         // No signal: sw.js answered with the copy saved on this phone (and when it was saved).
         var saved = r.headers.get('X-FIL-Saved');
@@ -160,8 +163,12 @@
         window.SCHEDULE_ERROR = DATA_URL + ' — ' + (err && err.message || err);
       });
       // Pages with the festival map (overlay.js loaded) also need the routes traced on it.
-      var routes = window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.routes
-        ? fetch(window.OVERLAY_CONFIG.routes, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; })
+      var routesUrl = window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.routes;
+      var routesReq = routesUrl
+        ? ((pre && pre.routesUrl === routesUrl && pre.routes) ? pre.routes : fetch(routesUrl))
+        : null;
+      var routes = routesReq
+        ? routesReq.then(function (r) { return r.ok ? r.json() : null; })
             .then(function (d) { window.POSTER_ROUTES = d; }, function () { window.POSTER_ROUTES = null; })
         : Promise.resolve();
       loading = Promise.all([schedule, routes]);

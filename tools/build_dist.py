@@ -55,6 +55,8 @@ ASSET_FILES = [
 ASSET_DIRS = [
     "assets/map",
     "assets/icons",
+    "assets/vendor",
+    "assets/fonts",
 ]
 
 ARTIST_PHOTO_RE = re.compile(r"^\d+\.(jpe?g|png|webp)$", re.I)

@@ -38,9 +38,9 @@
 
   function load() {
     if (!loading) {
-      loading = fetch(DATA_URL, { cache: 'no-cache' })
+      loading = fetch(DATA_URL)
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(function (d) { artists = (d && d.artists) || {}; }, function () { artists = null; });
+        .then(function (d) { artists = (d && d.artists) || {}; }, function () { artists = null; loading = null; });
     }
     return loading;
   }
@@ -49,7 +49,7 @@
     cfg = opts;
     byId = {};
     opts.perfs.forEach(function (p) { byId[p.id] = p; });
-    load(); // small file; fetched now so the first tap opens the sheet at once
+    // Loaded lazily on first Bio hover/focus/touch or tap so initial page load skips ~88 KB.
   }
 
   function has(p) { return !!(p && p.artists && p.artists.length); }
@@ -234,6 +234,15 @@
       refresh();
     });
   }
+
+  function warm(e) {
+    if (loading || !cfg) return;
+    var b = e.target && e.target.closest && e.target.closest('[data-info]');
+    if (b && !(dlg && dlg.contains(b))) load();
+  }
+  document.addEventListener('pointerover', warm, { passive: true });
+  document.addEventListener('focusin', warm, { passive: true });
+  document.addEventListener('touchstart', warm, { passive: true });
 
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-info]');

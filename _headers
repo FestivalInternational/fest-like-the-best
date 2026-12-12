@@ -1,21 +1,95 @@
 # Cloudflare Pages response headers for Fest like the Best.
 # (Ignored harmlessly by GitHub Pages; takes effect automatically on Cloudflare Pages.)
+# Note: Cloudflare Pages concatenates headers from multiple matching rules, so root JS files
+# are listed explicitly instead of using /*.js (which would collide with /sw.js).
 
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Content-Security-Policy: frame-ancestors 'self' https://festivalinternational.org https://*.festivalinternational.org https://*.squarespace.com
 
-# Schedule and route data: stay fresh within 2 minutes for festival-day weather or time changes
-/data/*
-  Cache-Control: public, max-age=120, must-revalidate
+# HTML pages (pretty URLs + .html paths): fast repeat switches while picking up deploys within 1 min
+/
+  Cache-Control: public, max-age=60, stale-while-revalidate=3600
 
-/assets/poster-routes.json
-  Cache-Control: public, max-age=120, must-revalidate
+/index.html
+  Cache-Control: public, max-age=60, stale-while-revalidate=3600
+
+/lineup
+  Cache-Control: public, max-age=60, stale-while-revalidate=3600
+
+/lineup.html
+  Cache-Control: public, max-age=60, stale-while-revalidate=3600
+
+/itinerary
+  Cache-Control: public, max-age=60, stale-while-revalidate=3600
+
+/itinerary.html
+  Cache-Control: public, max-age=60, stale-while-revalidate=3600
+
+/planner
+  Cache-Control: public, max-age=60, stale-while-revalidate=3600
+
+/planner.html
+  Cache-Control: public, max-age=60, stale-while-revalidate=3600
+
+/print
+  Cache-Control: public, max-age=60, stale-while-revalidate=3600
+
+/print.html
+  Cache-Control: public, max-age=60, stale-while-revalidate=3600
+
+# App scripts, shared styles and manifest: serve instantly from cache, refresh quietly after 5 min
+/brand.css
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/embed.js
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/i18n.js
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/routes.js
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/overlay.js
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/site-overlay.js
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/common.js
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/plan.js
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/card.js
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/artist.js
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/manifest.json
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
 
 # Service worker must always revalidate so deploys propagate promptly
 /sw.js
   Cache-Control: no-cache, must-revalidate
+
+# Schedule and route data: stay fresh within 2 minutes for festival-day weather or time changes
+/data/*
+  Cache-Control: public, max-age=120, stale-while-revalidate=3600
+
+/assets/poster-routes.json
+  Cache-Control: public, max-age=120, stale-while-revalidate=3600
+
+# Self-hosted vendor libraries & subsetted web fonts: immutable for 1 year
+/assets/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
 
 # Static media (map imagery, artist photos, app icons): cache aggressively for festival week
 /assets/map/*

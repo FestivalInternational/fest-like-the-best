@@ -1,29 +1,27 @@
 // Fest like the Best — offline support (service worker).
 //
-// After a patron's first visit the whole site is kept on their phone (about 0.6 MB compressed), so it
-// opens with no signal on the festival grounds. common.js registers this file.
+// After a patron's first visit the core site is kept on their phone so it opens with no signal on
+// the festival grounds. common.js registers this file after window.load.
 //
-//   Schedule + map data (data/*.json, assets/poster-routes.json): network first, so changes on the day
-//     (weather, set times) show up; if there is no answer within a few seconds the saved copy is used
-//     and marked with an X-FIL-Saved header (the time it was saved), which the pages show as a note.
-//   Everything else (pages, scripts, styles, the map, icons, fonts, artist photos): the saved copy
-//     straight away, refreshed in the background, so the next visit has the newest version.
-//   Not handled: tools/ (the route editor and other maintenance pages), data/preview/, anything that
-//     is not a GET, and other websites apart from the map library and the fonts.
-//
-// When you add a file every page needs, add it to CORE and raise VERSION; old saved copies are then
-// cleared the next time the patron opens the site with signal. Editing an existing file needs neither.
-var VERSION = 'fil-v5';
+//   Schedule + map data (data/*.json, assets/poster-routes.json): network first with a 1.5 s cap
+//     for flaky "lie-fi" festival cell networks; if the network stalls or fails, the saved copy is
+//     used and marked with an X-FIL-Saved header (the time it was saved), which pages show as a note.
+//   Static media, self-hosted Leaflet & web fonts (assets/vendor/*, assets/fonts/*, assets/map/*,
+//     assets/artists/*, assets/icons/*, logo/swirl): true cache-first once saved (zero background
+//     radio chatter on repeat navigations; bump VERSION when replacing an existing asset filename).
+//   Pages, scripts & styles (HTML, root JS/CSS, manifest): stale-while-revalidate (saved copy
+//     straight away, refreshed quietly in the background for the next visit).
+//   Not handled: tools/, data/preview/, tests/, non-GET requests, and third-party origins.
+var VERSION = 'fil-v6';
 var CORE = [
   './', 'index.html', 'lineup.html', 'itinerary.html', 'planner.html', 'print.html',
   'brand.css', 'embed.js', 'i18n.js', 'routes.js', 'common.js', 'plan.js', 'card.js', 'artist.js', 'overlay.js', 'site-overlay.js',
   'data/schedule.json', 'data/artists.json', 'assets/poster-routes.json', 'assets/map/base.webp', 'assets/map/icons.svg',
   'assets/logo.png', 'assets/swirl.png', 'manifest.json', 'assets/icons/icon-192.png',
-  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
-  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'
+  'assets/vendor/leaflet.min.css', 'assets/vendor/leaflet.min.js', 'assets/fonts/fonts-print.css'
 ];
-var OTHER_SITES = /^https:\/\/(cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet\/|fonts\.googleapis\.com\/|fonts\.gstatic\.com\/)/;
-var NETWORK_WAIT = 3500; // ms to wait for fresh schedule data before using the saved copy
+var NETWORK_WAIT = 1500; // ms to wait for fresh schedule data before falling back to saved copy
+var INSTALL_CONCURRENCY = 4;
 
 // Cloudflare Pages redirects *.html -> clean URLs; browsers reject redirected responses on navigate requests.
 function cleanResponse(r) {
@@ -37,16 +35,26 @@ function cleanResponse(r) {
   });
 }
 
+function cachePool(cache, urls, concurrency) {
+  var idx = 0;
+  function worker() {
+    if (idx >= urls.length) return Promise.resolve();
+    var url = urls[idx++];
+    var k = keyOf(new URL(url, self.registration.scope).href, false);
+    // Reuse fresh HTTP cache from initial page load instead of forcing cache:'reload' over congested cell towers.
+    return fetch(url).then(function (r) {
+      if (!r.ok) return;
+      return cleanResponse(r).then(function (c) { return cache.put(k, c); });
+    }).catch(function () {}).then(worker);
+  }
+  var runners = [];
+  for (var i = 0; i < Math.min(concurrency, urls.length); i++) runners.push(worker());
+  return Promise.all(runners);
+}
+
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (cache) {
-    // One by one, so a single missing file doesn't stop the rest from being saved.
-    return Promise.all(CORE.map(function (url) {
-      return fetch(new Request(url, { cache: 'reload' })).then(function (r) {
-        if (!r.ok) return;
-        var k = keyOf(new URL(url, self.registration.scope).href, false);
-        return cleanResponse(r).then(function (c) { return cache.put(k, c); });
-      }).catch(function () {});
-    }));
+    return cachePool(cache, CORE, INSTALL_CONCURRENCY);
   }).then(function () { return self.skipWaiting(); }));
 });
 
@@ -57,7 +65,7 @@ self.addEventListener('activate', function (e) {
   }).then(function () { return self.clients.claim(); }));
 });
 
-// The pages send the files they loaded before this worker took over (fonts, photos), to save them too.
+// The pages send the files they loaded before this worker took over (self-hosted fonts, photos), to save them too.
 self.addEventListener('message', function (e) {
   var d = e.data || {};
   if (d.type !== 'save' || !Array.isArray(d.urls)) return;
@@ -66,7 +74,7 @@ self.addEventListener('message', function (e) {
       var k = keyOf(url, false);
       return cache.match(k).then(function (hit) {
         if (hit) return;
-        return fetch(url, { mode: sameSite(url) ? 'same-origin' : 'cors' }).then(function (r) {
+        return fetch(url, { mode: 'same-origin' }).then(function (r) {
           if (!r.ok) return;
           return cleanResponse(r).then(function (c) { return cache.put(k, c); });
         }).catch(function () {});
@@ -77,11 +85,13 @@ self.addEventListener('message', function (e) {
 
 function sameSite(url) { return url.indexOf(self.registration.scope) === 0; }
 function handled(url) {
-  if (sameSite(url)) {
-    var path = url.slice(self.registration.scope.length).split(/[?#]/)[0];
-    return !/^(tools|data\/preview|tests|\.)/.test(path) && path !== 'sw.js';
-  }
-  return OTHER_SITES.test(url);
+  if (!sameSite(url)) return false;
+  var path = url.slice(self.registration.scope.length).split(/[?#]/)[0];
+  return !/^(tools|data\/preview|tests|\.)/.test(path) && path !== 'sw.js';
+}
+function isImmutable(path) {
+  return /^assets\/(vendor|fonts|map|artists|icons)\//.test(path) ||
+    path === 'assets/logo.png' || path === 'assets/swirl.png';
 }
 // Pages are saved without their ?lang=… / ?day=… part and without .html (Cloudflare Pages pretty URLs),
 // so /lineup and /lineup.html share one saved copy.
@@ -95,8 +105,9 @@ function key(req) { return keyOf(req.url, req.mode === 'navigate'); }
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET' || !handled(req.url)) return;
-  var path = sameSite(req.url) ? req.url.slice(self.registration.scope.length).split('?')[0] : '';
+  var path = req.url.slice(self.registration.scope.length).split(/[?#]/)[0];
   if (/^data\/[^/]+\.json$|^assets\/poster-routes\.json$/.test(path)) e.respondWith(networkFirst(req, e));
+  else if (isImmutable(path)) e.respondWith(cacheFirst(req, e));
   else e.respondWith(savedFirst(req, e));
 });
 
@@ -107,8 +118,6 @@ function save(k, r) {
   });
 }
 
-// Each strategy starts the network request and registers saving it (e.waitUntil) straight away, so the
-// copy is saved even when the page was already answered from the saved one.
 // Navigate requests carry redirect:'manual', so fetch(req) on Cloudflare Pages' *.html -> /* 308 returns
 // an opaqueredirect (ok:false) that would never refresh the cache; follow redirects explicitly instead.
 function fetchAndSave(req, k, e) {
@@ -118,6 +127,15 @@ function fetchAndSave(req, k, e) {
   var fresh = fetch(target);
   e.waitUntil(fresh.then(function (r) { return save(k, r); }).catch(function () {}));
   return fresh;
+}
+
+// True cache-first for static media, vendor libs and fonts: zero background network chatter on repeat views.
+function cacheFirst(req, e) {
+  var k = key(req);
+  return caches.match(k).then(function (hit) {
+    if (hit) return hit;
+    return fetchAndSave(req, k, e).catch(function () { return Response.error(); });
+  });
 }
 
 function savedFirst(req, e) {
@@ -140,9 +158,16 @@ function savedFirst(req, e) {
 function networkFirst(req, e) {
   var k = req.url.split('?')[0];
   var fresh = fetchAndSave(req, k, e);
+  var timer = null;
   var fallback = new Promise(function (resolve) {
-    var timer = setTimeout(resolve, NETWORK_WAIT);
-    fresh.catch(function () { clearTimeout(timer); resolve(); });
+    timer = setTimeout(resolve, NETWORK_WAIT);
+    fresh.then(function (r) {
+      clearTimeout(timer);
+      if (!r || !r.ok) resolve();
+    }, function () {
+      clearTimeout(timer);
+      resolve();
+    });
   }).then(function () {
     return caches.match(k).then(function (hit) {
       if (!hit) return fresh;   // nothing saved yet: keep waiting for the network

@@ -23,6 +23,11 @@ SAVE_MAX = 64 * 1024 * 1024
 
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = dict(http.server.SimpleHTTPRequestHandler.extensions_map, **{
+        ".woff2": "font/woff2",
+        ".webp": "image/webp",
+    })
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache, must-revalidate")
         super().end_headers()
