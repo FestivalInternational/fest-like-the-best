@@ -56,6 +56,22 @@ test('pick two Thursday sets and get a walking plan', async ({ page, request, ba
   await expect(timeline.locator('.stop:not(.merchstop)')).toHaveCount(2);
   await expect(timeline).toContainText(first.act);
   await expect(timeline).toContainText(second.act);
+  if ((page.viewportSize()?.width || 1000) > 860) {
+    const mapCheck = await page.evaluate(() => {
+      const aside = document.querySelector('aside').getBoundingClientRect();
+      const mapEl = document.getElementById('map').getBoundingClientRect();
+      const ov = document.querySelector('#map .leaflet-image-overlay, #map svg.leaflet-zoom-animated');
+      const ovR = ov ? ov.getBoundingClientRect() : null;
+      return {
+        asideW: Math.round(aside.width),
+        dx: ovR ? Math.abs((ovR.left + ovR.width / 2) - (mapEl.left + mapEl.width / 2)) : 999,
+        dy: ovR ? Math.abs((ovR.top + ovR.height / 2) - (mapEl.top + mapEl.height / 2)) : 999,
+      };
+    });
+    expect(mapCheck.asideW, 'My Day sidebar stays compact').toBeLessThanOrEqual(685);
+    expect(mapCheck.dx, 'festival map loads horizontally centered').toBeLessThanOrEqual(16);
+    expect(mapCheck.dy, 'festival map loads vertically centered').toBeLessThanOrEqual(16);
+  }
   // Stop card puts the stage name in the top-right (.when .stg) and artist origin below the act name (.where)
   const stagesMap = schedule.stages || {};
   const firstStop = timeline.locator('.stop:not(.merchstop)').first();
