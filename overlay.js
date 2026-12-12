@@ -16,7 +16,9 @@
 window.OVERLAY_CONFIG = {
   svg: "assets/sitemap.svg",
   mapImage: "assets/map/base.webp",
-  mapIcons: "assets/map/icons.svg",
+  // Static map icons are baked directly into base.webp (saving 228 KB + 502 live SVG DOM nodes).
+  // Set mapIcons to "assets/map/icons.svg" (and re-run tools/map-images.html with icons hidden) only if icon filtering is added.
+  mapIcons: null,
   routes: "assets/poster-routes.json",
   width: 774,          // poster page size in points (viewBox of sitemap.svg)
   height: 603,

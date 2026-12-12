@@ -1,5 +1,5 @@
 window.ROUTE_DATA = {
- "built": "2026-11-27 23:07",
+ "built": "2026-12-11 19:16",
  "note": "Street-router (OpenStreetMap) walking distances, a check on the distances measured along the routes drawn on the festival map (assets/poster-routes.json). ends: the entrance points used, [lat, lng].",
  "crowd_factor_default": 1.3,
  "locations": [
@@ -87,16 +87,16 @@ window.ROUTE_DATA = {
    ]
   },
   "internationale|lafayette": {
-   "meters": 463,
-   "seconds": 372,
+   "meters": 462,
+   "seconds": 371,
    "ends": [
     [
      30.225389,
      -92.017808
     ],
     [
-     30.224648,
-     -92.020754
+     30.224657,
+     -92.020741
     ]
    ]
   },
@@ -157,16 +157,16 @@ window.ROUTE_DATA = {
    ]
   },
   "faisdodo|lafayette": {
-   "meters": 405,
-   "seconds": 328,
+   "meters": 406,
+   "seconds": 329,
    "ends": [
     [
      30.222737,
      -92.018759
     ],
     [
-     30.224648,
-     -92.020754
+     30.224657,
+     -92.020741
     ]
    ]
   },
@@ -227,12 +227,12 @@ window.ROUTE_DATA = {
    ]
   },
   "lafayette|biergarten": {
-   "meters": 241,
+   "meters": 240,
    "seconds": 192,
    "ends": [
     [
-     30.224648,
-     -92.020754
+     30.224657,
+     -92.020741
     ],
     [
      30.225305,
@@ -241,12 +241,12 @@ window.ROUTE_DATA = {
    ]
   },
   "lafayette|francosphere": {
-   "meters": 312,
+   "meters": 313,
    "seconds": 254,
    "ends": [
     [
-     30.224648,
-     -92.020754
+     30.224657,
+     -92.020741
     ],
     [
      30.223572,
@@ -255,12 +255,12 @@ window.ROUTE_DATA = {
    ]
   },
   "lafayette|pavillon": {
-   "meters": 450,
+   "meters": 451,
    "seconds": 364,
    "ends": [
     [
-     30.224648,
-     -92.020754
+     30.224657,
+     -92.020741
     ],
     [
      30.224836,
@@ -270,11 +270,11 @@ window.ROUTE_DATA = {
   },
   "lafayette|jeunes": {
    "meters": 196,
-   "seconds": 158,
+   "seconds": 159,
    "ends": [
     [
-     30.224648,
-     -92.020754
+     30.224657,
+     -92.020741
     ],
     [
      30.223921,
@@ -395,8 +395,8 @@ window.ROUTE_DATA = {
    ]
   },
   "internationale|arts-1": {
-   "meters": 229,
-   "seconds": 185,
+   "meters": 225,
+   "seconds": 182,
    "ends": [
     [
      30.225389,
@@ -404,7 +404,7 @@ window.ROUTE_DATA = {
     ],
     [
      30.224396,
-     -92.018962
+     -92.018916
     ]
    ]
   },
@@ -493,8 +493,8 @@ window.ROUTE_DATA = {
    ]
   },
   "faisdodo|arts-1": {
-   "meters": 207,
-   "seconds": 165,
+   "meters": 202,
+   "seconds": 162,
    "ends": [
     [
      30.222737,
@@ -502,7 +502,7 @@ window.ROUTE_DATA = {
     ],
     [
      30.224396,
-     -92.018962
+     -92.018916
     ]
    ]
   },
@@ -563,12 +563,12 @@ window.ROUTE_DATA = {
    ]
   },
   "lafayette|monde-1": {
-   "meters": 28,
-   "seconds": 22,
+   "meters": 29,
+   "seconds": 23,
    "ends": [
     [
-     30.224648,
-     -92.020754
+     30.224657,
+     -92.020741
     ],
     [
      30.224399,
@@ -577,12 +577,12 @@ window.ROUTE_DATA = {
    ]
   },
   "lafayette|monde-2": {
-   "meters": 133,
+   "meters": 134,
    "seconds": 109,
    "ends": [
     [
-     30.224648,
-     -92.020754
+     30.224657,
+     -92.020741
     ],
     [
      30.223883,
@@ -591,26 +591,26 @@ window.ROUTE_DATA = {
    ]
   },
   "lafayette|arts-1": {
-   "meters": 278,
-   "seconds": 226,
+   "meters": 283,
+   "seconds": 230,
    "ends": [
     [
-     30.224648,
-     -92.020754
+     30.224657,
+     -92.020741
     ],
     [
      30.224396,
-     -92.018962
+     -92.018916
     ]
    ]
   },
   "lafayette|arts-2": {
-   "meters": 442,
-   "seconds": 360,
+   "meters": 443,
+   "seconds": 361,
    "ends": [
     [
-     30.224648,
-     -92.020754
+     30.224657,
+     -92.020741
     ],
     [
      30.224643,
@@ -619,12 +619,12 @@ window.ROUTE_DATA = {
    ]
   },
   "lafayette|merch-1": {
-   "meters": 361,
+   "meters": 362,
    "seconds": 293,
    "ends": [
     [
-     30.224648,
-     -92.020754
+     30.224657,
+     -92.020741
     ],
     [
      30.223133,
@@ -633,12 +633,12 @@ window.ROUTE_DATA = {
    ]
   },
   "lafayette|merch-2": {
-   "meters": 453,
-   "seconds": 367,
+   "meters": 454,
+   "seconds": 368,
    "ends": [
     [
-     30.224648,
-     -92.020754
+     30.224657,
+     -92.020741
     ],
     [
      30.22498,
@@ -647,12 +647,12 @@ window.ROUTE_DATA = {
    ]
   },
   "lafayette|merch-3": {
-   "meters": 69,
-   "seconds": 57,
+   "meters": 70,
+   "seconds": 58,
    "ends": [
     [
-     30.224648,
-     -92.020754
+     30.224657,
+     -92.020741
     ],
     [
      30.224034,
@@ -689,8 +689,8 @@ window.ROUTE_DATA = {
    ]
   },
   "biergarten|arts-1": {
-   "meters": 72,
-   "seconds": 57,
+   "meters": 67,
+   "seconds": 54,
    "ends": [
     [
      30.224964,
@@ -698,7 +698,7 @@ window.ROUTE_DATA = {
     ],
     [
      30.224396,
-     -92.018962
+     -92.018916
     ]
    ]
   },
@@ -787,8 +787,8 @@ window.ROUTE_DATA = {
    ]
   },
   "francosphere|arts-1": {
-   "meters": 114,
-   "seconds": 91,
+   "meters": 110,
+   "seconds": 88,
    "ends": [
     [
      30.223572,
@@ -796,7 +796,7 @@ window.ROUTE_DATA = {
     ],
     [
      30.224396,
-     -92.018962
+     -92.018916
     ]
    ]
   },
@@ -885,8 +885,8 @@ window.ROUTE_DATA = {
    ]
   },
   "pavillon|arts-1": {
-   "meters": 252,
-   "seconds": 201,
+   "meters": 247,
+   "seconds": 198,
    "ends": [
     [
      30.224836,
@@ -894,13 +894,13 @@ window.ROUTE_DATA = {
     ],
     [
      30.224396,
-     -92.018962
+     -92.018916
     ]
    ]
   },
   "pavillon|arts-2": {
    "meters": 41,
-   "seconds": 35,
+   "seconds": 33,
    "ends": [
     [
      30.224836,
@@ -983,8 +983,8 @@ window.ROUTE_DATA = {
    ]
   },
   "jeunes|arts-1": {
-   "meters": 345,
-   "seconds": 280,
+   "meters": 350,
+   "seconds": 284,
    "ends": [
     [
      30.223921,
@@ -992,7 +992,7 @@ window.ROUTE_DATA = {
     ],
     [
      30.224396,
-     -92.018962
+     -92.018916
     ]
    ]
   },

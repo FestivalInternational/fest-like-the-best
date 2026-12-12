@@ -153,7 +153,8 @@
 
   fit();
   window.addEventListener('load', function () { fit(); sendView(); });
-  window.addEventListener('scroll', scheduleView, { passive: true });
+  // Viewport slice is pushed on load, resize, size changes, and on-demand when a modal opens (needView),
+  // avoiding continuous getComputedStyle() + postMessage work on every parent scroll frame.
   var width = window.innerWidth;
   window.addEventListener('resize', function () {
     if (window.innerWidth !== width) { width = window.innerWidth; knownHdrH = 0; fit(); }

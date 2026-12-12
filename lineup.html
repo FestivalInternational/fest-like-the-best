@@ -99,7 +99,7 @@
     border: none; background: none; padding: 2px 4px; color: var(--purple);
     font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer;
   }
-  .slot h3.day-h {
+  .slot h2.day-h, .slot h3.day-h {
     display: flex; align-items: center; padding: 5px 10px; border-bottom: none; border-radius: 6px; letter-spacing: .04em;
     background: var(--purple); color: #fff; font-family: var(--font-nav); font-size: .88rem;
   }
@@ -241,12 +241,12 @@
   .group-by .seg button { min-height: 32px; padding: 0 12px; font-size: .82rem; }
   .group-by .seg button + button { border-left-width: 1.5px; }
   .slot { margin-bottom: 12px; }
-  .slot h3 {
+  .slot h2, .slot h3 {
     margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1.5px solid #b8bdd0;
     font-size: .82rem; color: var(--ink); text-transform: uppercase; letter-spacing: .06em;
   }
   /* Grouped by stage: the heading carries the stage colour (the cards then skip the stage name) */
-  .slot h3.stage-h {
+  .slot h2.stage-h, .slot h3.stage-h {
     display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: none; border-radius: 8px; letter-spacing: .03em;
     background: var(--stage-ink); color: #fff; font-family: var(--font-display); font-size: .95rem;
     line-height: 1.15; text-wrap: balance; overflow-wrap: break-word;
@@ -269,8 +269,8 @@
   /* "Bio" pill, top right, beside the time line (floated spacer lets wrapped stage names use the full card width underneath) */
   .card .info-btn {
     position: absolute; top: 6px; right: 6px; height: 28px; padding: 0 10px 0 7px;
-    background: color-mix(in srgb, var(--stage) 12%, #fff); color: var(--stage-ink);
-    border: 1px solid color-mix(in srgb, var(--stage) 35%, #fff);
+    background: #fff; color: var(--stage-ink);
+    border: 1px solid color-mix(in srgb, var(--stage) 45%, #fff);
   }
   .card .info-btn .lbl { display: inline; }
   .card .info-btn:hover { background: color-mix(in srgb, var(--stage) 22%, #fff); }
@@ -435,11 +435,11 @@
     /* Inside the mobile app (Grandstand's native header carries the page title): drop duplicate title row */
     .fil-app header .title-row { display: none; }
     .fil-app header .days { margin-top: 0; }
-    .days { display: flex; gap: 5px; margin-top: 6px; margin-bottom: 8px; padding: 4px; min-height: 48px; }
+    .days { display: flex; gap: 5px; margin-top: 6px; margin-bottom: 8px; padding: 4px; min-height: 58px; }
     .day { padding: 6px 10px; }
     .day span { font-size: .64rem; }
     .day strong { font-size: .94rem; }
-    .toolbar { padding: 7px 12px; gap: 5px; }
+    .toolbar { padding: 7px 12px; gap: 5px; min-height: 50px; }
     .toolbar:not(.search-open) { flex-wrap: nowrap; }
     /* Search collapses behind the magnifying-glass icon on phones until tapped, leaving one slim toolbar row */
     .search-wrap { display: none; order: 0; flex: 1 0 100%; }
@@ -517,7 +517,7 @@
   </aside>
 </main>
 <div class="dock" id="dock">
-  <button class="dock-info" id="dockInfo" type="button" data-i18n-aria="lu_dock_aria" aria-label="Review my picks for this day">
+  <button class="dock-info" id="dockInfo" type="button">
     <b id="dockCount">&nbsp;</b><span id="dockSub" data-i18n="lu_dock_add">Tap a set to add it</span>
   </button>
   <button class="btn primary" id="dockPlan" type="button" data-i18n="lu_plan_btn">Plan my route →</button>
@@ -554,7 +554,20 @@ FIL.ready(function () {
   if (!STAGES.length) { view.innerHTML = '<div class="empty">' + esc(FIL.loadError('routes.js missing')) + '</div>'; return; }
 
   var perfs = S.performances;
-  var byId = {}; perfs.forEach(function (p) { byId[p.id] = p; p.s = toMin(p.start); p.e = toMin(p.end); });
+  var byId = Object.create(null), perfsByDay = Object.create(null), perfsByAct = Object.create(null);
+  function foldText(s) {
+    s = String(s || '');
+    return (s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s).toLowerCase();
+  }
+  perfs.forEach(function (p) {
+    byId[p.id] = p;
+    p.s = toMin(p.start);
+    p.e = toMin(p.end);
+    var st = stageById[p.stage] || {};
+    p._hay = foldText(p.act + ' ' + p.origin + ' ' + (st.name || '') + ' ' + (st.shortName || '') + ' ' + (p.note || ''));
+    (perfsByDay[p.date] = perfsByDay[p.date] || []).push(p);
+    (perfsByAct[p.act] = perfsByAct[p.act] || []).push(p);
+  });
 
   // Repeating entries that aren't artists, so picking them twice is normal.
   var NOT_ARTISTS = /^(Dance to Festival Playlist|Opening Ceremonies)/i;
@@ -584,28 +597,27 @@ FIL.ready(function () {
     if (I18N.lang === 'fr') s = s.replace(/(\d)[\s  ]*h[\s  ]*/g, '$1h');
     return s.replace(/^(\d[\d:.]*)([\s  ]*[^\d\s  –][^\d–]*)–(\d[\d:.]*)\2$/, '$1–$3$2');
   }
-  function foldText(s) {
-    s = String(s || '');
-    return (s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s).toLowerCase();
-  }
   function when(q) { return I18N.weekdayShort(q.date) + ' ' + fmt(q.s) + ' · ' + stageById[q.stage].name; }
   function matches(p) {
     if (state.only && !picks.has(p.id)) return false;
     if (!state.q) return true;
-    var st = stageById[p.stage];
-    var hay = foldText(p.act + ' ' + p.origin + ' ' + st.name + ' ' + (st.shortName || '') + ' ' + p.note);
-    return foldText(state.q).split(/\s+/).every(function (w) { return hay.indexOf(w) >= 0; });
+    return state.qTokens.every(function (w) { return p._hay.indexOf(w) >= 0; });
   }
+  function setQuery(q) {
+    state.q = q;
+    state.qTokens = q ? foldText(q).split(/\s+/).filter(Boolean) : [];
+  }
+  state.qTokens = [];
   function dayPicks(date) {
-    return perfs.filter(function (p) { return p.date === date && picks.has(p.id); }).sort(function (a, b) { return a.s - b.s; });
+    return (perfsByDay[date] || []).filter(function (p) { return picks.has(p.id); }).sort(function (a, b) { return a.s - b.s; });
   }
   // Picked sets on the same day that overlap in time.
-  function conflictsOf(p) {
+  function conflictsOf(p, dp) {
     if (!picks.has(p.id)) return [];
-    return dayPicks(p.date).filter(function (q) { return q.id !== p.id && q.s < p.e && p.s < q.e; });
+    return (dp || dayPicks(p.date)).filter(function (q) { return q.id !== p.id && q.s < p.e && p.s < q.e; });
   }
   function otherShows(p) {
-    return perfs.filter(function (q) { return q.act === p.act && q.id !== p.id; });
+    return (perfsByAct[p.act] || []).filter(function (q) { return q.id !== p.id; });
   }
   // Other performances by the same artist that are already in the plan.
   function pickedTwins(p) {
@@ -613,8 +625,48 @@ FIL.ready(function () {
     return otherShows(p).filter(function (q) { return picks.has(q.id); })
       .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.s - b.s; });
   }
+  function setTip(p, others) {
+    return p.act + (p.origin ? ' (' + p.origin + ')' : '') + ' · ' + fmtRange(p) + (p.note ? '\n' + p.note : '') +
+      (others.length ? '\n' + T('lu_also', { list: others.map(function (q) { return (picks.has(q.id) ? '✓ ' : '') + when(q); }).join('; ') }) : '');
+  }
+  function setAlsoText(others) {
+    return T('lu_also', { list: others.map(function (q) {
+      return ((picks.has(q.id) ? '✓ ' : '') + I18N.weekdayShort(q.date) + ' ' + tight(fmt(q.s))).replace(/ /g, '\u00a0');
+    }).join(' · ') });
+  }
 
-  function commit() { save('fil-picks', Array.from(picks)); render(); }
+  // Fast path for Grid pick toggles: update classes, checkmarks, conflicts, twins and tooltips in place
+  // without tearing down the grid DOM or re-running fitSets().
+  function syncGridPicks() {
+    var dp = dayPicks(state.day);
+    view.querySelectorAll('.set-hit[data-id]').forEach(function (btn) {
+      var p = byId[btn.dataset.id]; if (!p) return;
+      var set = btn.parentNode, on = picks.has(p.id);
+      var others = otherShows(p), twins = on ? [] : pickedTwins(p);
+      set.classList.toggle('picked', on);
+      set.classList.toggle('conflict', conflictsOf(p, dp).length > 0);
+      set.classList.toggle('twin', twins.length > 0);
+      btn.setAttribute('aria-pressed', on);
+      btn.title = setTip(p, others);
+      var cb = btn.querySelector('.set-cb');
+      if (cb) cb.textContent = on ? '✓' : '';
+      var alsoEl = btn.querySelector('.also-days');
+      if (alsoEl && others.length) alsoEl.textContent = setAlsoText(others);
+    });
+    renderDays();
+    renderPanel();
+    renderDayNav();
+    FIL.artist.refresh();
+  }
+
+  function commit() {
+    save('fil-picks', Array.from(picks));
+    if (activeView() === 'grid' && !state.only && !state.q && view.querySelector('.grid-wrap')) {
+      syncGridPicks();
+      return;
+    }
+    render();
+  }
   // "About this artist" sheet (artist.js): its add/remove button goes through toggle(), so it asks
   // "switch / keep both" like a tap on the grid does.
   FIL.artist.setup({ perfs: perfs, isPicked: function (id) { return picks.has(id); }, toggle: toggle });
@@ -719,47 +771,88 @@ FIL.ready(function () {
   // Names, "Also" lists and translations vary in length, so after drawing, a block that is too full
   // gives up its origin line first, then shortens "Also" to one line, then name lines (down to one).
   // The time always stays: if it runs onto two lines, its text first gets a little smaller (to .68rem).
+  // Batched read/write phases minimize forced synchronous reflows on dense 7-stage days.
   function fitSets() {
-    // Stage names: keep uniform display size unless a long word (like INTERNATIONALE or FRANCOSPHÈRE) needs to shrink to fit the column
     var range = document.createRange();
-    view.querySelectorAll('.stage-head').forEach(function (h) {
-      h.style.fontSize = '';
-      var fs = 0.92, room = h.clientWidth - 10;
-      function widest() {
+    // Phase 1: Stage headers — reset first, then measure & shrink only overflowing heads
+    var heads = Array.prototype.slice.call(view.querySelectorAll('.stage-head'));
+    heads.forEach(function (h) { h.style.fontSize = ''; });
+    var activeHeads = heads.map(function (h) { return { el: h, fs: 0.92 }; });
+    while (activeHeads.length) {
+      var shrinkH = [];
+      activeHeads.forEach(function (item) {
+        var h = item.el, room = h.clientWidth - 10;
         range.selectNodeContents(h);
-        var rects = range.getClientRects();
-        if (!rects.length) return 0;
-        return Math.max.apply(null, Array.prototype.map.call(rects, function (r) { return r.width; }));
-      }
-      while ((h.scrollWidth > h.clientWidth + 1 || widest() > room) && fs > 0.72) {
-        fs = Math.round((fs - 0.04) * 100) / 100;
-        h.style.fontSize = fs + 'rem';
-      }
-    });
-    view.querySelectorAll('.set').forEach(function (set) {
-      var w = set.querySelector('.when'), wt = w.querySelector('.when-txt') || w, fs = 0.75;
-      range.selectNodeContents(wt);
-      while (range.getClientRects().length > 1 && fs > 0.68) { fs -= 0.02; w.style.fontSize = fs + 'rem'; }
-      set.style.setProperty('--bar', w.offsetHeight + 'px'); // the artist button sits just below the time bar
+        var rects = range.getClientRects(), widest = 0;
+        for (var i = 0; i < rects.length; i++) if (rects[i].width > widest) widest = rects[i].width;
+        if ((h.scrollWidth > h.clientWidth + 1 || widest > room) && item.fs > 0.72) {
+          item.fs = Math.round((item.fs - 0.04) * 100) / 100;
+          shrinkH.push(item);
+        }
+      });
+      shrinkH.forEach(function (item) { item.el.style.fontSize = item.fs + 'rem'; });
+      activeHeads = shrinkH;
+    }
 
-      var b = set.querySelector('.body');
-      function over() { return b.scrollHeight > b.clientHeight + 1; }
-      if (over()) {
-        var o = b.querySelector('.origin'), a = b.querySelector('.act');
-        if (o) o.remove();
-        if (over() && b.querySelector('.also-days')) set.classList.add('one-also');
-        var n = parseInt(getComputedStyle(a).webkitLineClamp, 10) || 3;
-        while (over() && n > 1) a.style.webkitLineClamp = --n;
-      }
-      // In short blocks the origin or "Also" line can sit beside the artist button: keep it clear
-      var btn = set.querySelector('.info-btn');
-      if (btn) {
-        var bottom = btn.getBoundingClientRect().bottom, room = btn.offsetWidth + 4 + 'px';
-        b.querySelectorAll('.origin, .also-days').forEach(function (el) {
-          if (el.getBoundingClientRect().top < bottom - 1) el.style.paddingRight = room;
-        });
-      }
+    // Phase 2: Time bars — batch line-wrap checks before writing fontSize, then batch --bar measurements
+    var sets = Array.prototype.slice.call(view.querySelectorAll('.set')).map(function (set) {
+      var w = set.querySelector('.when');
+      return {
+        set: set, w: w, wt: w.querySelector('.when-txt') || w, fs: 0.75,
+        b: set.querySelector('.body'), btn: set.querySelector('.info-btn')
+      };
     });
+    var activeWhen = sets.slice();
+    while (activeWhen.length) {
+      var shrinkW = [];
+      activeWhen.forEach(function (s) {
+        range.selectNodeContents(s.wt);
+        if (range.getClientRects().length > 1 && s.fs > 0.68) {
+          s.fs = Math.round((s.fs - 0.02) * 100) / 100;
+          shrinkW.push(s);
+        }
+      });
+      shrinkW.forEach(function (s) { s.w.style.fontSize = s.fs + 'rem'; });
+      activeWhen = shrinkW;
+    }
+    var barHeights = sets.map(function (s) { return s.w.offsetHeight; });
+    sets.forEach(function (s, i) { s.set.style.setProperty('--bar', barHeights[i] + 'px'); });
+
+    // Phase 3: Body overflow — drop origin, then single-line "Also", then reduce act clamp
+    var over1 = sets.filter(function (s) { return s.b.scrollHeight > s.b.clientHeight + 1; });
+    if (over1.length) {
+      over1.forEach(function (s) { var o = s.b.querySelector('.origin'); if (o) o.remove(); });
+      var over2 = over1.filter(function (s) { return s.b.scrollHeight > s.b.clientHeight + 1; });
+      if (over2.length) {
+        over2.forEach(function (s) { if (s.b.querySelector('.also-days')) s.set.classList.add('one-also'); });
+        var clampItems = over2.filter(function (s) { return s.b.scrollHeight > s.b.clientHeight + 1; }).map(function (s) {
+          var a = s.b.querySelector('.act');
+          return { s: s, a: a, n: parseInt(getComputedStyle(a).webkitLineClamp, 10) || 3 };
+        });
+        while (clampItems.length) {
+          var nextClamp = [];
+          clampItems.forEach(function (ci) {
+            if (ci.s.b.scrollHeight > ci.s.b.clientHeight + 1 && ci.n > 1) {
+              ci.n--;
+              nextClamp.push(ci);
+            }
+          });
+          nextClamp.forEach(function (ci) { ci.a.style.webkitLineClamp = ci.n; });
+          clampItems = nextClamp;
+        }
+      }
+    }
+
+    // Phase 4: Info-button clearance — read all rects before applying paddingRight writes
+    var pads = [];
+    sets.forEach(function (s) {
+      if (!s.btn) return;
+      var bottom = s.btn.getBoundingClientRect().bottom, room = s.btn.offsetWidth + 4 + 'px';
+      s.b.querySelectorAll('.origin, .also-days').forEach(function (el) {
+        if (el.getBoundingClientRect().top < bottom - 1) pads.push([el, room]);
+      });
+    });
+    pads.forEach(function (p) { p[0].style.paddingRight = p[1]; });
   }
 
   function cardHTML(p, opts) {
@@ -800,7 +893,7 @@ FIL.ready(function () {
     });
     view.innerHTML = groups.map(function (g) {
       var gs = byStage && stageById[g.k];
-      var head = gs ? '<h3 class="stage-h" style="--stage-ink:' + gs.ink + '">' + esc(gs.name) + '</h3>' : '<h3>' + esc(fmt(g.k)) + '</h3>';
+      var head = gs ? '<h2 class="stage-h" style="--stage-ink:' + gs.ink + '">' + esc(gs.name) + '</h2>' : '<h2>' + esc(fmt(g.k)) + '</h2>';
       return '<div class="slot">' + head + '<div class="cards">' + g.items.map(function (p) {
         return cardHTML(p, { hideStage: byStage });
       }).join('') + '</div></div>';
@@ -831,8 +924,8 @@ FIL.ready(function () {
     });
     view.innerHTML = banner + groups.map(function (g) {
       var head = byStage
-        ? '<h3 class="stage-h" style="--stage-ink:' + stageById[g.k].ink + '">' + esc(stageById[g.k].name) + '</h3>'
-        : '<h3 class="day-h">' + esc(I18N.weekday(g.k) + ' · ' + I18N.monthDay(g.k)) + '</h3>';
+        ? '<h2 class="stage-h" style="--stage-ink:' + stageById[g.k].ink + '">' + esc(stageById[g.k].name) + '</h2>'
+        : '<h2 class="day-h">' + esc(I18N.weekday(g.k) + ' · ' + I18N.monthDay(g.k)) + '</h2>';
       return '<div class="slot">' + head + '<div class="cards">' + g.items.map(function (p) {
         return cardHTML(p, { hideStage: byStage, showDay: byStage });
       }).join('') + '</div></div>';
@@ -877,7 +970,7 @@ FIL.ready(function () {
     var keep = { x: window.scrollX, y: window.scrollY, gt: gw ? gw.scrollTop : 0, gl: gw ? gw.scrollLeft : 0, dl: days.scrollLeft };
     var focusId = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.id : null;
 
-    var dayPerfs = perfs.filter(function (p) { return p.date === state.day; });
+    var dayPerfs = perfsByDay[state.day] || [];
     renderDays();
     renderLegend(dayPerfs, searching ? 'list' : mode);
     if (searching) renderGlobalSearch();
@@ -956,8 +1049,10 @@ FIL.ready(function () {
     searchClear.hidden = !state.q && !open;
     if (open) searchIn.focus();
   }
+  var searchTimer = null;
   function clearSearch(collapse) {
-    state.q = '';
+    clearTimeout(searchTimer);
+    setQuery('');
     searchIn.value = '';
     if (collapse) setSearchOpen(false);
     else searchClear.hidden = !(phoneMq && phoneMq.matches && toolbarEl.classList.contains('search-open'));
@@ -977,8 +1072,9 @@ FIL.ready(function () {
   });
   document.getElementById('days').addEventListener('click', function (e) {
     var b = e.target.closest('[data-day]'); if (!b) return;
+    clearTimeout(searchTimer);
     state.day = b.dataset.day; save('fil-day', state.day);
-    if (state.q) { state.q = ''; searchIn.value = ''; setSearchOpen(false); }
+    if (state.q) { setQuery(''); searchIn.value = ''; setSearchOpen(false); }
     render();
   });
   view.addEventListener('click', function (e) {
@@ -998,7 +1094,12 @@ FIL.ready(function () {
     if (phoneMq.addEventListener) phoneMq.addEventListener('change', render);
     else if (phoneMq.addListener) phoneMq.addListener(render);
   }
-  searchIn.addEventListener('input', function (e) { state.q = e.target.value.trim().toLowerCase(); render(); });
+  searchIn.addEventListener('input', function (e) {
+    var val = e.target.value.trim().toLowerCase();
+    clearTimeout(searchTimer);
+    if (!val) { setQuery(''); render(); return; }
+    searchTimer = setTimeout(function () { setQuery(val); render(); }, 120);
+  });
   document.getElementById('onlyPicked').addEventListener('change', function (e) { state.only = e.target.checked; render(); });
   function goPlan() { location.href = 'itinerary.html?day=' + encodeURIComponent(state.day); }
   document.getElementById('planBtn').addEventListener('click', goPlan);

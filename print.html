@@ -971,8 +971,28 @@ FIL.ready(function () {
     };
   }
 
+  var currentModels = [];
+  function syncClockOverlay(frame, effStyle, models) {
+    if (!frame) return;
+    var existing = frame.querySelector('.clock-ov');
+    if (existing) existing.remove();
+    if (effStyle !== 'lock' || !state.clock) return;
+    var ov = document.createElement('div');
+    ov.className = 'clock-ov' + (state.theme === 'light' ? ' light-img' : '');
+    ov.setAttribute('aria-hidden', 'true');
+    var sampleDate = models && models[0] ? longDate(models[0].date).replace(/,?\s*\d{4}$/, '') : '';
+    ov.innerHTML =
+      '<div class="ck-top"><div class="ck-date">' + esc(sampleDate) + '</div><div class="ck-time">9:41</div></div>' +
+      '<div class="ck-bot"><div class="ck-btns">' +
+      '<span class="ck-dot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2h6v4l2 3v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3V2z"/></svg></span>' +
+      '<span class="ck-dot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>' +
+      '</div><span class="ck-bar"></span></div>';
+    frame.appendChild(ov);
+  }
+
   function renderPhoneImage(models, swirl) {
     revokeBlob(); cachedFile = null; cachedCanvas = null;
+    currentModels = models;
     var effStyle = effectiveCardStyle(models);
     var meta = cardMeta(models);
     var lostText = state.ifLost.trim() ? T('pr_iflost_prefix', { text: state.ifLost.trim() }) : '';
@@ -1017,19 +1037,7 @@ FIL.ready(function () {
     frame.appendChild(img);
 
     // Optional translucent lock-screen clock preview overlay (screen only, never in PNG)
-    if (effStyle === 'lock' && state.clock) {
-      var ov = document.createElement('div');
-      ov.className = 'clock-ov' + (state.theme === 'light' ? ' light-img' : '');
-      ov.setAttribute('aria-hidden', 'true');
-      var sampleDate = models[0] ? longDate(models[0].date).replace(/,?\s*\d{4}$/, '') : '';
-      ov.innerHTML =
-        '<div class="ck-top"><div class="ck-date">' + esc(sampleDate) + '</div><div class="ck-time">9:41</div></div>' +
-        '<div class="ck-bot"><div class="ck-btns">' +
-        '<span class="ck-dot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2h6v4l2 3v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3V2z"/></svg></span>' +
-        '<span class="ck-dot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>' +
-        '</div><span class="ck-bar"></span></div>';
-      frame.appendChild(ov);
-    }
+    syncClockOverlay(frame, effStyle, models);
 
     stage.appendChild(frame);
     var hold = document.createElement('p');
@@ -1050,20 +1058,47 @@ FIL.ready(function () {
 
     sheets.appendChild(stage);
 
-    if (isWebView()) {
+    // Avoid double PNG encoding in in-app WebViews: if Web Share files isn't available, one toDataURL()
+    // serves both long-press preview and full-screen save without running toBlob() a second time.
+    if (isWebView() && !navigator.canShare) {
       try { currentDataUrl = res.canvas.toDataURL('image/png'); img.src = currentDataUrl; } catch (e) {}
+      updateSaveBtnLabel();
+      saveImgBtn.disabled = !currentDataUrl;
+      return Promise.resolve();
     }
 
     return new Promise(function (resolve) {
       res.canvas.toBlob(function (blob) {
         if (!blob) {
-          if (currentDataUrl) { updateSaveBtnLabel(); saveImgBtn.disabled = false; }
+          if (isWebView()) {
+            try { currentDataUrl = res.canvas.toDataURL('image/png'); img.src = currentDataUrl; } catch (e) {}
+            if (currentDataUrl) { updateSaveBtnLabel(); saveImgBtn.disabled = false; }
+          }
           resolve();
           return;
         }
         currentBlobUrl = URL.createObjectURL(blob);
-        if (!currentDataUrl) img.src = currentBlobUrl;
         try { cachedFile = new File([blob], cachedFilename, { type: 'image/png' }); } catch (e) { cachedFile = null; }
+        if (isWebView()) {
+          // Single encode: turn the blob into a data: URL for WebView long-press safety
+          var fr = new FileReader();
+          fr.onload = function () {
+            currentDataUrl = fr.result;
+            img.src = currentDataUrl;
+            updateSaveBtnLabel();
+            saveImgBtn.disabled = false;
+            resolve();
+          };
+          fr.onerror = function () {
+            img.src = currentBlobUrl;
+            updateSaveBtnLabel();
+            saveImgBtn.disabled = false;
+            resolve();
+          };
+          fr.readAsDataURL(blob);
+          return;
+        }
+        img.src = currentBlobUrl;
         updateSaveBtnLabel();
         saveImgBtn.disabled = false;
         resolve();
@@ -1465,7 +1500,7 @@ FIL.ready(function () {
     return days;
   }
 
-  function renderControls() {
+  function renderControls(models) {
     var mine = state.view === 'mine';
     var card = state.layout === 'card', one = state.layout === 'onepager', classic = state.layout === 'classic';
     document.getElementById('prBar').classList.toggle('is-card', card);
@@ -1477,7 +1512,6 @@ FIL.ready(function () {
     document.getElementById('byTime').setAttribute('aria-pressed', state.by === 'time');
     document.getElementById('byStage').setAttribute('aria-pressed', state.by === 'stage');
 
-    var models = selectedDays().map(buildDayModel);
     var effStyle = effectiveCardStyle(models);
     document.getElementById('styleLock').setAttribute('aria-pressed', effStyle === 'lock');
     document.getElementById('styleCard').setAttribute('aria-pressed', effStyle === 'card');
@@ -1536,16 +1570,26 @@ FIL.ready(function () {
   }
 
   // ---------- main render ----------
+  // HTML formats (One-pager, Classic print) render immediately without waiting on web fonts or swirl.png;
+  // once fonts arrive they quietly refit. Canvas Phone image caps its font wait to 1.2 s.
   var fontsReady = Promise.race([
     document.fonts ? document.fonts.ready : Promise.resolve(),
-    new Promise(function (r) { setTimeout(r, 4000); })
+    new Promise(function (r) { setTimeout(r, 1200); })
   ]);
   var assetsReady = Promise.all([fontsReady, FIL.card.loadSwirl()]);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      if (state.layout === 'onepager') fitOnePager();
+      else if (state.layout === 'classic') fitClassic();
+    });
+  }
   var renderSeq = 0;
 
   function render() {
     var seq = ++renderSeq;
-    renderControls();
+    var days = selectedDays();
+    var models = state.layout === 'classic' ? [] : days.map(buildDayModel);
+    renderControls(models);
 
     // Keep URL parameters tidy while preserving any '#fil-embed=' hash copy
     var u = new URL(location.href);
@@ -1565,48 +1609,33 @@ FIL.ready(function () {
     sheetImgBtn.disabled = true;
     sheets.dataset.ready = '0';
 
-    assetsReady.then(function (res) {
-      if (seq !== renderSeq) return;
-      var swirl = res[1];
+    if (!days.length) {
+      revokeBlob(); cachedFile = null; cachedCanvas = null;
+      sheets.innerHTML = '<div class="pr-msg">' + esc(T(picks.size ? 'lu_empty_picks' : 'it_empty')) +
+        '<br><a href="lineup.html">' + esc(T('it_empty_link')) + '</a>' +
+        '<div class="alt"><button type="button" class="link-btn" id="tryFullBtn">' + esc(T('pr_try_full')) + '</button></div></div>';
+      sheets.querySelector('#tryFullBtn').addEventListener('click', function () {
+        state.view = 'full';
+        if (state.day !== 'all' && !isDay(state.day)) state.day = defaultDay('full');
+        render();
+      });
+      sheets.dataset.ready = '1';
+      return;
+    }
+
+    if (state.layout === 'onepager') {
       sheets.innerHTML = '';
+      renderOnePager(models);
+      scale();
+      fitOnePager();
+      printBtn.disabled = false;
+      sheetImgBtn.disabled = false;
+      sheets.dataset.ready = '1';
+      return;
+    }
 
-      var days = selectedDays();
-      if (!days.length) {
-        revokeBlob(); cachedFile = null; cachedCanvas = null;
-        sheets.innerHTML = '<div class="pr-msg">' + esc(T(picks.size ? 'lu_empty_picks' : 'it_empty')) +
-          '<br><a href="lineup.html">' + esc(T('it_empty_link')) + '</a>' +
-          '<div class="alt"><button type="button" class="link-btn" id="tryFullBtn">' + esc(T('pr_try_full')) + '</button></div></div>';
-        sheets.querySelector('#tryFullBtn').addEventListener('click', function () {
-          state.view = 'full';
-          if (state.day !== 'all' && !isDay(state.day)) state.day = defaultDay('full');
-          render();
-        });
-        sheets.dataset.ready = '1';
-        return;
-      }
-
-      if (state.layout === 'card') {
-        pageOri.textContent = '@page { size: letter portrait; margin: 0; }';
-        var models = days.map(buildDayModel);
-        renderPhoneImage(models, swirl).then(function () {
-          if (seq !== renderSeq) return;
-          sheets.dataset.ready = '1';
-        });
-        return;
-      }
-
-      if (state.layout === 'onepager') {
-        var opModels = days.map(buildDayModel);
-        renderOnePager(opModels);
-        scale();
-        fitOnePager();
-        printBtn.disabled = false;
-        sheetImgBtn.disabled = false;
-        sheets.dataset.ready = '1';
-        return;
-      }
-
-      // Classic print (existing B&W sheets)
+    if (state.layout === 'classic') {
+      sheets.innerHTML = '';
       pageOri.textContent = '@page { size: letter portrait; margin: 0; }';
       if (state.view === 'mine') days.forEach(mineSheets);
       else days.forEach(fullSheet);
@@ -1614,6 +1643,19 @@ FIL.ready(function () {
       fitClassic();
       printBtn.disabled = false;
       sheets.dataset.ready = '1';
+      return;
+    }
+
+    // Phone image (Canvas PNG): wait briefly for self-hosted fonts + swirl watermark before drawing
+    assetsReady.then(function (res) {
+      if (seq !== renderSeq) return;
+      var swirl = res[1];
+      sheets.innerHTML = '';
+      pageOri.textContent = '@page { size: letter portrait; margin: 0; }';
+      renderPhoneImage(models, swirl).then(function () {
+        if (seq !== renderSeq) return;
+        sheets.dataset.ready = '1';
+      });
     });
   }
 
@@ -1671,7 +1713,10 @@ FIL.ready(function () {
     state.bw = e.target.checked; store.setRaw('fil-pr-bw', state.bw ? '1' : '0'); render();
   });
   document.getElementById('clockChk').addEventListener('change', function (e) {
-    state.clock = e.target.checked; render();
+    state.clock = e.target.checked;
+    var frame = sheets.querySelector('.phone-frame');
+    if (state.layout === 'card' && frame) syncClockOverlay(frame, currentEffStyle, currentModels);
+    else render();
   });
   var lostTimer = null;
   document.getElementById('ifLostIn').addEventListener('input', function (e) {

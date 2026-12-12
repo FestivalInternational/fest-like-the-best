@@ -91,7 +91,8 @@ Open with <code>?save=1</code> via <code>python serve.py</code> to save automati
     var iconNodes = Array.prototype.slice.call(root.querySelectorAll('g.icon[data-kind]'));
     iconNodes.forEach(function (g) {
       iconsGroup.appendChild(iconsSvg.importNode(g, true));
-      g.setAttribute('display', 'none'); // exclude from base WebP so icons stay toggleable on top
+      // Keep static icons baked into base.webp so patron maps render in a single WebP request with
+      // zero live SVG DOM overhead (502 nodes). Re-enable hiding here if interactive icon filtering ships.
     });
 
     // Hide legend and logo on the patron base map (matches DEFAULT_LAYERS in site-overlay.js)
@@ -142,6 +143,7 @@ Open with <code>?save=1</code> via <code>python serve.py</code> to save automati
       quality: chosenQ,
       base: 'assets/map/base.webp',
       baseBytes: webpBlob.size,
+      iconsBaked: true,
       icons: 'assets/map/icons.svg',
       iconsBytes: new Blob([iconsText]).size,
       iconCount: iconNodes.length
