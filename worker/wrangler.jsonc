@@ -1,0 +1,37 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "fest-schedule-sync-trigger",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-11",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  },
+  "vars": {
+    // Monday.com "Reporting Panel - Programming" board
+    "MONDAY_BOARD_ID": "5946082235",
+    "MONDAY_STATUS_COLUMN_ID": "status",
+    "MONDAY_TRIGGER_LABEL": "Create Report",
+    // Comma-separated Monday item IDs on Reporting Panel - Programming:
+    // Set these after creating the row(s) on the Reporting Panel board.
+    "PUBLISH_ITEM_ID": "",
+    "CHECK_ITEM_ID": "",
+    // GitHub repository and workflow to dispatch
+    "GITHUB_REPO": "FestivalInternational/fest-like-the-best",
+    "GITHUB_WORKFLOW": "sync-schedule.yml",
+    "GITHUB_REF": "main",
+    // "default" uses default_edition from feed.config.json automatically
+    "SYNC_EDITION": "default"
+  }
+  // Secrets (never put in config; set once via `wrangler secret put`):
+  //   WEBHOOK_SECRET         High-entropy random hex string used in POST /hook/<WEBHOOK_SECRET>
+  //   GITHUB_DISPATCH_TOKEN  Fine-grained GitHub PAT with Actions: Read & Write on GITHUB_REPO only
+}

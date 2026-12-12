@@ -226,6 +226,131 @@ class TestBuildFeedBuild(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(tmp, "data", "schedule.json")))
             self.assertTrue(os.path.exists(os.path.join(tmp, "data", "preview", "schedule.json")))
 
+    def test_missing_schedule_column_reports_clear_error_instead_of_keyerror(self):
+        cfg = self._sample_cfg()
+        sc = cfg["schedule_columns"]
+        # Simulate a Monday board where the configured end-time column ID was removed or renamed.
+        bad_rows = [{
+            "id": "1", "name": "Thu Set 1", "group": {"id": "g1", "title": "SCÈNE LUS INTERNATIONALE"},
+            "column_values": [
+                {"id": sc["date"], "date": "2026-04-23"},
+                {"id": sc["start"], "hour": 18, "minute": 0},
+                # intentionally omit sc["end"]
+                {"id": sc["stage"], "label": "Internationale"},
+                {"id": sc["appears_on_schedule"], "label": "Yes"},
+                {"id": sc["sponsor"], "display_value": ""},
+            ] + [{"id": lid, "linked_item_ids": []} for lid in sc["artist_links"]],
+        }]
+        with mock.patch.object(build_feed.Monday, "board_items", return_value=bad_rows):
+            _sched, _arts, errors, _warnings = build_feed.build(cfg, "2026", "fake-token")
+        self.assertTrue(any(sc["end"] in e and "end" in e for e in errors))
+
+    def test_sync_photos_appends_asset_version_cache_buster(self):
+        cfg = self._sample_cfg()
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "999.jpg"), "wb") as f:
+                f.write(b"fake-jpg")
+            with open(os.path.join(tmp, "999.webp"), "wb") as f:
+                f.write(b"fake-webp")
+            with open(os.path.join(tmp, "sources.json"), "w", encoding="utf-8") as f:
+                json.dump({"999": {"asset": "3012923781", "column": "photo_preferred", "file": "999.jpg", "webp": "999.webp"}}, f)
+            artists = {"999": {"name": "Test Band", "_photos": [{"asset": "3012923781", "column": "photo_preferred", "ext": "jpg"}]}}
+            warnings = []
+            build_feed.sync_photos(build_feed.Monday("fake"), cfg, artists, tmp, "assets/artists/", True, warnings)
+        self.assertEqual(artists["999"]["photo"], "assets/artists/999.jpg?v=3012923781")
+        self.assertEqual(artists["999"]["photo_webp"], "assets/artists/999.webp?v=3012923781")
+        self.assertEqual(warnings, [])
+
+    def test_check_mode_validates_without_writing_data_or_downloading(self):
+        cfg = self._sample_cfg()
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "feed.config.json"), "w", encoding="utf-8") as f:
+                json.dump(cfg, f)
+            summary_path = os.path.join(tmp, "summary.json")
+            fake_sched = {"edition": "2026", "updated": "2026-12-11T00:00:00+00:00", "source": {}, "stages": {}, "days": [{"date": "2026-04-23"}], "performances": [{"id": "p1"}]}
+            fake_arts = {"edition": "2026", "updated": "2026-12-11T00:00:00+00:00", "artists": {
+                "1": {"name": "Has Photo", "_photos": [{"asset": "55", "column": "photo_band", "ext": "jpg"}]},
+                "2": {"name": "No Photo Band", "_photos": []},
+            }}
+            with mock.patch.object(build_feed, "HERE", tmp), \
+                 mock.patch.object(build_feed, "build", return_value=(fake_sched, fake_arts, [], ["Sample warning"])), \
+                 mock.patch.object(build_feed, "sync_photos") as m_photos, \
+                 mock.patch.dict(os.environ, {"MONDAY_TOKEN": "fake"}), \
+                 mock.patch.object(sys, "argv", ["build_feed.py", "--edition", "default", "--check", "--summary-json", summary_path]):
+                rc = build_feed.main()
+            self.assertEqual(rc, 0)
+            m_photos.assert_not_called()
+            self.assertFalse(os.path.exists(os.path.join(tmp, "data")))
+            with open(summary_path, encoding="utf-8") as f:
+                summary = json.load(f)
+            self.assertEqual(summary["edition"], "2026")
+            self.assertEqual(summary["mode"], "check")
+            self.assertEqual(summary["status"], "ok")
+            self.assertIn("No photo yet: No Photo Band", summary["warnings"])
+
+
+class TestMondayPanelCallback(unittest.TestCase):
+    def _load_callback(self):
+        import importlib.util
+        path = os.path.join(ROOT, "tools", "monday_panel_callback.py")
+        spec = importlib.util.spec_from_file_location("monday_panel_callback", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_format_report_and_column_values(self):
+        cb = self._load_callback()
+        summary = {
+            "edition": "2026",
+            "performances": 98,
+            "days": 5,
+            "artists": 64,
+            "photo_summary": "Photos: 60 artists have one.",
+            "errors": [],
+            "warnings": ["No photo yet: Band X"],
+        }
+        headline, md, plain = cb.format_report(
+            "success", "publish", "2026", summary, True, "", "https://github.com/org/repo/actions/runs/1", "https://schedule.festivalinternational.org/"
+        )
+        self.assertIn("Published 2026 schedule", headline)
+        self.assertIn("No photo yet: Band X", md)
+        self.assertIn("No photo yet: Band X", plain)
+
+        vals_ok = cb.build_column_values("success", "publish", "https://run", "https://schedule.festivalinternational.org/")
+        self.assertEqual(vals_ok["status"], {"label": "Report Created"})
+        self.assertEqual(vals_ok["link"]["url"], "https://schedule.festivalinternational.org/")
+
+        vals_err = cb.build_column_values("error", "publish", "https://run", "https://schedule.festivalinternational.org/")
+        self.assertEqual(vals_err["status"], {"label": "Error"})
+        self.assertEqual(vals_err["link"]["url"], "https://run")
+
+    def test_main_skips_monday_gracefully_without_panel_token(self):
+        cb = self._load_callback()
+        with tempfile.TemporaryDirectory() as tmp:
+            step_file = os.path.join(tmp, "step.md")
+            with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": step_file, "MONDAY_PANEL_TOKEN": ""}, clear=False), \
+                 mock.patch.object(cb, "update_monday_panel") as m_upd:
+                rc = cb.main(["--outcome", "success", "--mode", "check", "--edition", "2026", "--item-id", "9001"])
+            self.assertEqual(rc, 0)
+            m_upd.assert_not_called()
+            self.assertTrue(os.path.isfile(step_file))
+
+    def test_main_posts_update_when_panel_token_present(self):
+        cb = self._load_callback()
+        with mock.patch.dict(os.environ, {"MONDAY_PANEL_TOKEN": "fake-panel-token"}, clear=False), \
+             mock.patch.object(cb, "update_monday_panel") as m_upd:
+            rc = cb.main([
+                "--outcome", "error", "--mode", "publish", "--edition", "2027",
+                "--message", "Edition 2027 is still embargoed.", "--item-id", "9001", "--run-url", "https://run/1",
+            ])
+        self.assertEqual(rc, 0)
+        m_upd.assert_called_once()
+        args = m_upd.call_args[0]
+        self.assertEqual(args[1], cb.DEFAULT_BOARD_ID)
+        self.assertEqual(args[2], "9001")
+        self.assertEqual(args[3]["status"], {"label": "Error"})
+        self.assertIn("embargoed", args[4])
+
 
 class TestBuildRoutes(unittest.TestCase):
     def test_poster_to_latlng_identity_origin(self):
