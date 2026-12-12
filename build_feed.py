@@ -193,7 +193,7 @@ def hhmm(col):
 PHOTO_EXTS = {"jpg", "jpeg", "png", "webp", "tif", "tiff"}
 MAX_DOWNLOAD = 150 * 1024 * 1024      # print-quality band photos can be huge; anything bigger is skipped
 MANIFEST = "sources.json"
-PHOTO_FILE = re.compile(r"^\d+(?:-thumb)?\.(jpe?g|png|webp|tiff?)$")
+PHOTO_FILE = re.compile(r"^\d+(?:-(?:thumb|sm))?\.(jpe?g|png|webp|tiff?)$")
 YUNET_MODEL = os.path.join(HERE, "tools", "models", "face_detection_yunet_2023mar.onnx")
 DEFAULT_FOCUS = [50, 30]
 
@@ -424,15 +424,27 @@ def web_photo(data, pil, max_side, max_bytes):
     return out
 
 
-def web_photo_webp(data, pil, max_side, max_bytes, min_width=None):
+def web_photo_webp(data, pil, max_side, max_bytes, min_width=None, short_side=None):
     """Any image -> uncropped WebP bytes (preserving aspect ratio so CSS object-position can focus any frame).
 
-    When min_width is set (for thumbnails), portrait photos keep at least min_width pixels across
+    When min_width is set (for grid thumbnails), portrait photos keep at least min_width pixels across
     (up to the source's natural width) instead of shrinking their width below card width.
+    When short_side is set (for square mobile list thumbnails), the shorter dimension caps at short_side
+    (with the longer side capped at 2x short_side) so CSS object-fit: cover stays crisp at 2x DPI.
     """
     Image, _ = pil
-    im, icc = _prepare_rgb(data, pil, (max_side, max_side) if not min_width else None)
-    if min_width:
+    im, icc = _prepare_rgb(data, pil, (max_side, max_side) if not (min_width or short_side) else None)
+    if short_side:
+        smin = min(im.width, im.height)
+        if smin > short_side:
+            scale = float(short_side) / float(smin)
+            nw = max(1, int(round(im.width * scale)))
+            nh = max(1, int(round(im.height * scale)))
+            im = im.resize((nw, nh), Image.LANCZOS)
+        cap = int(short_side) * 2
+        if max(im.width, im.height) > cap:
+            im.thumbnail((cap, cap), Image.LANCZOS)
+    elif min_width:
         if im.width > min_width:
             scale = float(min_width) / float(im.width)
             nh = max(1, int(round(im.height * scale)))
@@ -442,12 +454,34 @@ def web_photo_webp(data, pil, max_side, max_bytes, min_width=None):
     else:
         im.thumbnail((max_side, max_side), Image.LANCZOS)
     out = b""
-    for quality in (86, 82, 78, 72, 66, 58):
+    qualities = (82, 76, 70, 62, 54) if short_side else (86, 82, 78, 72, 66, 58)
+    for quality in qualities:
         buf = io.BytesIO()
         im.save(buf, "WEBP", quality=quality, method=6, **({"icc_profile": icc} if icc else {}))
         out = buf.getvalue()
         if len(out) <= max_bytes:
             break
+    return out
+
+
+def build_photo_index(artists):
+    """Compact photo URL + focal-point map embedded in schedule.json so lineup.html paints
+    List square thumbnails and Grid photos on first render without fetching the full artists.json bios."""
+    out = {}
+    for aid in sorted(artists):
+        a = artists[aid]
+        if not a.get("photo"):
+            continue
+        rec = {"jpg": a["photo"]}
+        if a.get("photo_sm"):
+            rec["sm"] = a["photo_sm"]
+        if a.get("photo_thumb"):
+            rec["thumb"] = a["photo_thumb"]
+        if a.get("photo_webp"):
+            rec["webp"] = a["photo_webp"]
+        if a.get("focus"):
+            rec["focus"] = a["focus"]
+        out[aid] = rec
     return out
 
 
@@ -474,6 +508,8 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
     webp_max_bytes = int(opts.get("webp_max_kb", 130)) * 1024
     thumb_w = int(opts.get("thumb_width", 440))
     thumb_max_bytes = int(opts.get("thumb_max_kb", 45)) * 1024
+    sm_w = int(opts.get("sm_width", 144))
+    sm_max_bytes = int(opts.get("sm_max_kb", 8)) * 1024
     default_focus = normalize_focus(opts.get("default_focus")) or list(DEFAULT_FOCUS)
     overrides = load_focus_overrides(cfg)
     pil = load_pillow()
@@ -489,11 +525,11 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
     def on_disk(entry, field="file"):
         return bool(entry.get(field)) and os.path.isfile(os.path.join(photo_dir, entry[field]))
 
-    def write_webp_from_bytes(aid, raw_bytes, max_px, limit_bytes, suffix="", min_width=None):
+    def write_webp_from_bytes(aid, raw_bytes, max_px, limit_bytes, suffix="", min_width=None, short_side=None):
         if not pil:
             return None
         try:
-            wbytes = web_photo_webp(raw_bytes, pil, max_px, limit_bytes, min_width=min_width)
+            wbytes = web_photo_webp(raw_bytes, pil, max_px, limit_bytes, min_width=min_width, short_side=short_side)
             wname = "%s%s.webp" % (aid, suffix)
             with open(os.path.join(photo_dir, wname), "wb") as f:
                 f.write(wbytes)
@@ -536,13 +572,14 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
         entry = None
         if aid not in todo:
             if on_disk(old) and old.get("asset") in in_monday:
-                keep_keys = ("asset", "column", "file", "webp", "webp_uncropped", "thumb",
+                keep_keys = ("asset", "column", "file", "webp", "webp_uncropped", "thumb", "sm",
                              "auto_focus", "auto_focus_kind", "faces")
                 entry = {k: old[k] for k in keep_keys if k in old}
                 need_webp = pil and (not on_disk(entry, "webp") or not entry.get("webp_uncropped"))
                 need_thumb = pil and not on_disk(entry, "thumb")
+                need_sm = pil and not on_disk(entry, "sm")
                 need_focus = ocv and "auto_focus_kind" not in entry
-                if need_webp or need_thumb or need_focus:
+                if need_webp or need_thumb or need_sm or need_focus:
                     with open(os.path.join(photo_dir, old["file"]), "rb") as f:
                         disk_bytes = f.read()
                     if need_webp:
@@ -554,6 +591,10 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
                         tname = write_webp_from_bytes(aid, disk_bytes, thumb_w, thumb_max_bytes, "-thumb", min_width=thumb_w)
                         if tname:
                             entry["thumb"] = tname
+                    if need_sm:
+                        sname = write_webp_from_bytes(aid, disk_bytes, sm_w, sm_max_bytes, "-sm", short_side=sm_w)
+                        if sname:
+                            entry["sm"] = sname
                     if need_focus:
                         af, akind, nfaces = detect_photo_focus(disk_bytes, pil, ocv)
                         if af:
@@ -570,7 +611,7 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
                 except Exception as e:
                     warnings.append("Photo for %s (%s) could not be downloaded: %s" % (a["name"], cand["column"], e))
                     continue
-                wname, tname = None, None
+                wname, tname, sname = None, None, None
                 raw_source = data
                 if pil:
                     try:
@@ -582,6 +623,7 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
                         continue
                     wname = write_webp_from_bytes(aid, raw_source, webp_w, webp_max_bytes)
                     tname = write_webp_from_bytes(aid, raw_source, thumb_w, thumb_max_bytes, "-thumb", min_width=thumb_w)
+                    sname = write_webp_from_bytes(aid, raw_source, sm_w, sm_max_bytes, "-sm", short_side=sm_w)
                     data = jpg_data
                 else:  # preview only: keep the original (stays on this machine)
                     name = "%s.%s" % (aid, cand["ext"])
@@ -593,6 +635,8 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
                     entry["webp_uncropped"] = True
                 if tname:
                     entry["thumb"] = tname
+                if sname:
+                    entry["sm"] = sname
                 if ocv:
                     af, akind, nfaces = detect_photo_focus(raw_source, pil, ocv)
                     if af:
@@ -602,7 +646,7 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
                 fetched += 1
                 break
             if entry is None and on_disk(old):
-                keep_keys = ("asset", "column", "file", "webp", "webp_uncropped", "thumb",
+                keep_keys = ("asset", "column", "file", "webp", "webp_uncropped", "thumb", "sm",
                              "auto_focus", "auto_focus_kind", "faces")
                 entry, failed = {k: old[k] for k in keep_keys if k in old}, failed + 1
         record = dict(entry or {})
@@ -618,6 +662,8 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
                 a["photo_webp"] = web_prefix + entry["webp"] + ver
             if entry.get("thumb") and on_disk(entry, "thumb"):
                 a["photo_thumb"] = web_prefix + entry["thumb"] + ver
+            if entry.get("sm") and on_disk(entry, "sm"):
+                a["photo_sm"] = web_prefix + entry["sm"] + ver
             focus, focus_src = resolve_focus(aid, asset, entry, overrides, default_focus)
             a["focus"] = focus
             a["focus_src"] = focus_src
@@ -626,7 +672,7 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
 
     keep = set()
     for e in new_manifest.values():
-        for field in ("file", "webp", "thumb"):
+        for field in ("file", "webp", "thumb", "sm"):
             if e.get(field):
                 keep.add(e[field])
     removed = 0
@@ -643,16 +689,18 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
         ", %d kept from last time after a failed download" % failed if failed else "", removed)
 
 
-def reprocess_local_photos(cfg, photo_dir=None, web_prefix="assets/artists/", artists_path=None):
-    """Offline photo processor (no Monday token needed): regenerates uncropped WebPs and grid
-    thumbnails from the JPEGs already in assets/artists/, runs auto face detection (when OpenCV is
-    installed), and applies manual focal overrides from data/photo-focus.json to data/artists.json.
+def reprocess_local_photos(cfg, photo_dir=None, web_prefix="assets/artists/", artists_path=None, schedule_path=None):
+    """Offline photo processor (no Monday token needed): regenerates uncropped WebPs, grid
+    thumbnails, and compact mobile-list thumbnails from the JPEGs already in assets/artists/, runs
+    auto face detection (when OpenCV is installed), and updates data/artists.json + data/schedule.json.
     """
     opts = cfg.get("photos", {})
     webp_w = int(opts.get("webp_width", opts.get("max_side", 800)))
     webp_max_bytes = int(opts.get("webp_max_kb", 130)) * 1024
     thumb_w = int(opts.get("thumb_width", 440))
     thumb_max_bytes = int(opts.get("thumb_max_kb", 45)) * 1024
+    sm_w = int(opts.get("sm_width", 144))
+    sm_max_bytes = int(opts.get("sm_max_kb", 8)) * 1024
     default_focus = normalize_focus(opts.get("default_focus")) or list(DEFAULT_FOCUS)
     overrides = load_focus_overrides(cfg)
     pil = load_pillow()
@@ -660,6 +708,7 @@ def reprocess_local_photos(cfg, photo_dir=None, web_prefix="assets/artists/", ar
 
     photo_dir = photo_dir or os.path.join(HERE, "assets", "artists")
     artists_path = artists_path or os.path.join(HERE, "data", "artists.json")
+    schedule_path = schedule_path or os.path.join(HERE, "data", "schedule.json")
     man_path = os.path.join(photo_dir, MANIFEST)
 
     with open(artists_path, encoding="utf-8") as f:
@@ -671,8 +720,9 @@ def reprocess_local_photos(cfg, photo_dir=None, web_prefix="assets/artists/", ar
         manifest = {}
 
     artists = artists_doc.get("artists") or {}
-    counts = {"total": 0, "webp": 0, "thumb": 0, "face": 0, "manual": 0, "default": 0}
+    counts = {"total": 0, "webp": 0, "thumb": 0, "sm": 0, "face": 0, "manual": 0, "default": 0}
     thumb_bytes = []
+    sm_bytes = []
 
     for aid in sorted(artists):
         a = artists[aid]
@@ -702,6 +752,14 @@ def reprocess_local_photos(cfg, photo_dir=None, web_prefix="assets/artists/", ar
             counts["thumb"] += 1
             thumb_bytes.append(len(tbytes))
 
+            sname = "%s-sm.webp" % aid
+            sbytes = web_photo_webp(raw, pil, sm_w, sm_max_bytes, short_side=sm_w)
+            with open(os.path.join(photo_dir, sname), "wb") as f:
+                f.write(sbytes)
+            entry["sm"] = sname
+            counts["sm"] += 1
+            sm_bytes.append(len(sbytes))
+
         if ocv:
             af, akind, nfaces = detect_photo_focus(raw, pil, ocv)
             if af:
@@ -718,6 +776,8 @@ def reprocess_local_photos(cfg, photo_dir=None, web_prefix="assets/artists/", ar
             a["photo_webp"] = web_prefix + entry["webp"] + ver
         if entry.get("thumb") and os.path.isfile(os.path.join(photo_dir, entry["thumb"])):
             a["photo_thumb"] = web_prefix + entry["thumb"] + ver
+        if entry.get("sm") and os.path.isfile(os.path.join(photo_dir, entry["sm"])):
+            a["photo_sm"] = web_prefix + entry["sm"] + ver
         focus, focus_src = resolve_focus(aid, asset, entry, overrides, default_focus)
         a["focus"] = focus
         a["focus_src"] = focus_src
@@ -729,10 +789,18 @@ def reprocess_local_photos(cfg, photo_dir=None, web_prefix="assets/artists/", ar
     with open(artists_path, "w", encoding="utf-8") as f:
         json.dump(artists_doc, f, indent=1, ensure_ascii=False)
         f.write("\n")
+    if schedule_path and os.path.isfile(schedule_path):
+        with open(schedule_path, encoding="utf-8") as f:
+            sched_doc = json.load(f)
+        sched_doc["photos"] = build_photo_index(artists)
+        with open(schedule_path, "w", encoding="utf-8") as f:
+            json.dump(sched_doc, f, indent=1, ensure_ascii=False)
+            f.write("\n")
     avg_kb = (sum(thumb_bytes) / len(thumb_bytes) / 1024.0) if thumb_bytes else 0.0
+    avg_sm = (sum(sm_bytes) / len(sm_bytes) / 1024.0) if sm_bytes else 0.0
     print(
-        "Reprocessed %d photos (webp: %d, thumbs: %d avg %.1f KB | focus -> %d face, %d manual, %d default/review)."
-        % (counts["total"], counts["webp"], counts["thumb"], avg_kb, counts["face"], counts["manual"], counts["default"])
+        "Reprocessed %d photos (webp: %d, thumbs: %d avg %.1f KB, sm: %d avg %.1f KB | focus -> %d face, %d manual, %d default/review)."
+        % (counts["total"], counts["webp"], counts["thumb"], avg_kb, counts["sm"], avg_sm, counts["face"], counts["manual"], counts["default"])
     )
     return counts
 
@@ -1065,6 +1133,7 @@ def main():
     photo_warnings = []
     summary = sync_photos(Monday(token), cfg, artists["artists"], os.path.join(HERE, *photo_rel.split("/")),
                           photo_rel + "/", publish, photo_warnings)
+    schedule["photos"] = build_photo_index(artists["artists"])
     for w in photo_warnings:
         print("  WARNING:", w)
     print(summary)

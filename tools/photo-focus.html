@@ -88,7 +88,7 @@
   .wbtn:hover { background: #f4f5fa; border-color: #7c829c; }
   .wbtn:disabled { opacity: .45; cursor: default; }
 
-  .stage { display: grid; grid-template-columns: minmax(320px, 1.25fr) minmax(280px, 340px); gap: 18px; align-items: start; }
+  .stage { display: grid; grid-template-columns: minmax(320px, 1.25fr) minmax(330px, 370px); gap: 18px; align-items: start; }
   .canvas-card, .prev-card {
     background: #fff; border: 1px solid #d5d9e6; border-radius: 8px; padding: 14px;
   }
@@ -166,6 +166,36 @@
   }
   .pv-org { font-size: .7rem; font-weight: 600; color: color-mix(in srgb, var(--stage-ink) 70%, #191a24); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+  /* Live Mobile List square preview matching lineup.html List card */
+  .pv-mcard {
+    --stage: #1984C7; --stage-ink: #116296;
+    display: grid; grid-template-columns: auto minmax(0, 1fr) 58px; gap: 8px 9px; align-items: start;
+    background: #fff; border: 1.5px solid #c0c4d4; border-left: 5px solid var(--stage); border-radius: 6px;
+    padding: 8px 10px; box-shadow: 0 1px 3px rgba(20, 22, 36, .06);
+  }
+  .pv-mtick {
+    width: 20px; height: 20px; border-radius: 5px; border: 2px solid color-mix(in srgb, var(--stage) 60%, #fff);
+    margin-top: 1px;
+  }
+  .pv-mwhen {
+    display: inline-block; padding: 2px 7px; border-radius: 6px; background: var(--stage-ink); color: #fff;
+    font-size: .74rem; font-weight: 700;
+  }
+  .pv-mstg { font-size: .74rem; font-weight: 700; color: var(--stage-ink); margin-top: 4px; line-height: 1.2; }
+  .pv-mact { font-size: .86rem; font-weight: 600; color: #191a24; margin-top: 3px; line-height: 1.2; }
+  .pv-morg { font-size: .74rem; font-weight: 600; color: color-mix(in srgb, var(--stage-ink) 70%, #191a24); margin-left: 4px; }
+  .pv-mright { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .pv-mthumb {
+    width: 56px; height: 56px; border-radius: 6px; overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--stage-ink) 28%, #d2d6e4); background: #1a1c26;
+  }
+  .pv-mthumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .pv-mbio {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 56px; height: 22px; padding: 0 7px;
+    border-radius: 999px; border: 1px solid color-mix(in srgb, var(--stage) 45%, #fff);
+    background: #fff; color: var(--stage-ink); font-size: .7rem; font-weight: 700;
+  }
+
   /* Live Artist Bio 3:2 preview */
   .pv-bio {
     width: 100%; aspect-ratio: 3 / 2; border-radius: 8px; overflow: hidden;
@@ -182,7 +212,7 @@
 <body>
 <div class="topbar" role="banner">
   <h1>Artist Photo Focus</h1>
-  <span class="sub">Click any subject to override auto face detection · saves to <code>data/photo-focus.json</code> + <code>data/artists.json</code></span>
+  <span class="sub">Click any subject to override auto face detection · saves to <code>data/photo-focus.json</code> + <code>data/artists.json</code> + <code>data/schedule.json</code></span>
   <div class="topbar-actions">
     <span class="status" id="status">Loading…</span>
     <a class="tbtn" href="../lineup.html" target="_blank" rel="noopener">Open Lineup ↗</a>
@@ -257,6 +287,22 @@
                 <div class="pv-txt"><span class="pv-act" id="pv60Act"></span><span class="pv-org" id="pv60Org"></span></div>
               </div>
               <div class="row-sub" style="margin-top:4px;text-align:center">60-min set</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3>Mobile List card (56×56 square + Bio below)</h3>
+          <div class="pv-mcard" id="pvMcard">
+            <span class="pv-mtick"></span>
+            <div>
+              <span class="pv-mwhen">2:30–3:45 PM</span>
+              <div class="pv-mstg" id="pvMStg">Scène LUS Internationale</div>
+              <div class="pv-mact"><span id="pvMAct"></span><span class="pv-morg" id="pvMOrg"></span></div>
+            </div>
+            <div class="pv-mright">
+              <div class="pv-mthumb"><img id="pvMImg" alt=""></div>
+              <span class="pv-mbio">Bio</span>
             </div>
           </div>
         </div>
@@ -377,6 +423,7 @@
 
     document.getElementById('pv75Img').style.objectPosition = pos;
     document.getElementById('pv60Img').style.objectPosition = pos;
+    document.getElementById('pvMImg').style.objectPosition = pos;
     document.getElementById('pvBioImg').style.objectPosition = pos;
 
     // Also update the active sidebar thumbnail live
@@ -405,14 +452,18 @@
     mainImg.src = fullSrc;
     document.getElementById('pv75Img').src = thumbSrc;
     document.getElementById('pv60Img').src = thumbSrc;
+    document.getElementById('pvMImg').src = '../' + (item.sm || item.thumb || item.photo);
     document.getElementById('pvBioImg').src = '../' + (item.webp || item.photo);
     document.getElementById('pv75Act').textContent = item.name;
     document.getElementById('pv75Org').textContent = item.origin || '';
     document.getElementById('pv60Act').textContent = item.name;
     document.getElementById('pv60Org').textContent = item.origin || '';
+    document.getElementById('pvMAct').textContent = item.name;
+    document.getElementById('pvMOrg').textContent = item.origin || '';
 
-    var st = stageColors[stageOfArtist[id]] || { color: '#1984C7', ink: '#116296' };
-    ['pv75', 'pv60'].forEach(function (elId) {
+    var st = stageColors[stageOfArtist[id]] || { color: '#1984C7', ink: '#116296', name: 'Scène LUS Internationale' };
+    document.getElementById('pvMStg').textContent = st.name || 'Scène LUS Internationale';
+    ['pv75', 'pv60', 'pvMcard'].forEach(function (elId) {
       var el = document.getElementById(elId);
       el.style.setProperty('--stage', st.color);
       el.style.setProperty('--stage-ink', st.ink);
@@ -559,7 +610,8 @@
     sources = srcDoc || {};
     overrides = Object.assign({}, (focusDoc && focusDoc.overrides) || {});
     (locDoc.locations || []).forEach(function (l) {
-      stageColors[l.id] = { color: l.color || '#1984C7', ink: l.ink || l.color || '#116296' };
+      var sname = (schedDoc.stages && schedDoc.stages[l.id]) || l.name || l.id;
+      stageColors[l.id] = { color: l.color || '#1984C7', ink: l.ink || l.color || '#116296', name: sname };
     });
     (schedDoc.performances || []).forEach(function (p) {
       (p.artists || []).forEach(function (aid) { if (!stageOfArtist[aid]) stageOfArtist[aid] = p.stage; });
@@ -572,7 +624,7 @@
       var asset = (sources[id] && sources[id].asset) || (m ? m[1] : '');
       var item = {
         id: id, name: a.name || id, origin: a.origin || '',
-        photo: a.photo, webp: a.photo_webp || '', thumb: a.photo_thumb || '',
+        photo: a.photo, webp: a.photo_webp || '', thumb: a.photo_thumb || '', sm: a.photo_sm || '',
         asset: asset,
         auto_focus: Array.isArray(a.focus) ? a.focus.slice() : null,
         auto_src: a.focus_src || 'default'

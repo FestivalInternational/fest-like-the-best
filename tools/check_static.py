@@ -123,6 +123,28 @@ def check_json():
                         problems.append("stages: unknown stage id %r" % (sid,))
                     elif not isinstance(sname, str) or not sname.strip():
                         problems.append("stages: empty or non-string name for %r" % (sid,))
+        photos_idx = sched.get("photos")
+        if photos_idx is not None:
+            if not isinstance(photos_idx, dict):
+                problems.append("schedule photos field must be an object")
+            else:
+                for aid, rec in photos_idx.items():
+                    if not isinstance(rec, dict):
+                        problems.append("photos[%r]: expected object" % (aid,))
+                        continue
+                    for field in ("jpg", "webp", "thumb", "sm"):
+                        p_url = rec.get(field) or ""
+                        if not p_url:
+                            continue
+                        if not re.match(r"^assets/artists/[A-Za-z0-9_.-]+(?:\?v=[A-Za-z0-9_.-]+)?$", p_url):
+                            problems.append("photos[%s].%s %r is not in assets/artists/" % (aid, field, p_url))
+                        elif not os.path.isfile(os.path.join(ROOT, p_url.split("?", 1)[0])):
+                            problems.append("photos[%s].%s %s is missing" % (aid, field, p_url.split("?", 1)[0]))
+                    fxy = rec.get("focus")
+                    if fxy is not None:
+                        if (not isinstance(fxy, list) or len(fxy) != 2 or
+                                not all(isinstance(v, (int, float)) and 0 <= v <= 100 for v in fxy)):
+                            problems.append("photos[%s]: invalid focus %r" % (aid, fxy))
         if problems:
             for msg in problems[:20]:
                 fail("schedule: " + msg)
@@ -138,7 +160,7 @@ def check_json():
             for kind, url in (a.get("links") or {}).items():
                 if not str(url).lower().startswith(("http://", "https://")):
                     problems.append("%s: %s link is not http(s): %r" % (a.get("name", aid), kind, url))
-            for field in ("photo", "photo_webp", "photo_thumb"):
+            for field in ("photo", "photo_webp", "photo_thumb", "photo_sm"):
                 photo = a.get(field) or ""
                 if not photo:
                     continue
