@@ -252,4 +252,23 @@
   window.FILApp = inApp;
   window.FILWebView = inApp || social;
   if (inApp) document.documentElement.classList.add('fil-app');
+
+  // Start fetching schedule (and poster routes on map/print pages) right here in <head> so JSON
+  // downloads in parallel with the remaining scripts instead of waiting until FIL.ready() at the end
+  // of <body>. common.js consumes window.__filPreload if present.
+  if (typeof fetch === 'function' && !/\/tools\//.test(location.pathname)) {
+    var preview = /[?&]preview=1\b/.test(location.search);
+    var schedUrl = (preview ? 'data/preview/' : 'data/') + 'schedule.json';
+    var schedReq = fetch(schedUrl);
+    schedReq.catch(function () {});
+    var preload = { scheduleUrl: schedUrl, schedule: schedReq };
+    if (document.documentElement.hasAttribute('data-preload-routes')) {
+      var routesUrl = 'assets/poster-routes.json';
+      var routesReq = fetch(routesUrl);
+      routesReq.catch(function () {});
+      preload.routesUrl = routesUrl;
+      preload.routes = routesReq;
+    }
+    window.__filPreload = preload;
+  }
 })();

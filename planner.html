@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-embed-flow="760">
+<html lang="en" data-embed-flow="760" data-preload-routes>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,7 +15,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Fest like the Best: the festival site map with walking routes between stages">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preload" as="image" href="assets/map/base.webp" fetchpriority="high">
+<link rel="stylesheet" href="assets/vendor/leaflet.min.css">
 <style>
   /* Colours, fonts and base styles come from brand.css */
   html, body { height: 100%; }
@@ -105,9 +106,6 @@
     .foot { display: none; }
   }
 </style>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&family=Poppins:wght@400;500;600;700&family=Yellowtail&display=swap">
 <link rel="stylesheet" href="brand.css">
 <link rel="icon" href="assets/swirl.png">
 <!-- First, before anything is drawn or saved: where picks are kept, and embedded mode (see embed.js) -->
@@ -149,7 +147,7 @@
 </aside>
 <div id="map"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="assets/vendor/leaflet.min.js"></script>
 <script src="i18n.js"></script>
 <script src="routes.js"></script>
 <script src="overlay.js"></script>
