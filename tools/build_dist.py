@@ -59,7 +59,7 @@ ASSET_DIRS = [
     "assets/fonts",
 ]
 
-ARTIST_PHOTO_RE = re.compile(r"^\d+(?:-thumb)?\.(jpe?g|png|webp)$", re.I)
+ARTIST_PHOTO_RE = re.compile(r"^\d+(?:-(?:thumb|sm))?\.(jpe?g|png|webp)$", re.I)
 
 
 def copy_file(src_rel, dest_root):

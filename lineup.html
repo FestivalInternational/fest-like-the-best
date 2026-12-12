@@ -335,6 +335,27 @@
   .card .when-row { display: flow-root; min-height: 24px; line-height: 1.3; }
   .card:has(.info-btn) .when-row::before { content: ""; float: right; width: 70px; height: 26px; }
   html[lang="vi"] .card:has(.info-btn) .when-row::before { width: 92px; }
+  /* List cards with an artist photo: 56x56 square tucked on the right, Bio pill directly underneath */
+  .card.has-mthumb .card-hit { grid-template-columns: auto minmax(0, 1fr) 56px; gap: 8px 10px; padding: 8px 10px; }
+  html[lang="vi"] .card.has-mthumb .card-hit { grid-template-columns: auto minmax(0, 1fr) 74px; }
+  .card.has-mthumb .when-row::before { display: none; }
+  .card.has-mthumb .mthumb-slot { display: flex; justify-content: flex-end; align-items: flex-start; }
+  .card.has-mthumb:has(.info-btn) .mthumb-slot { min-height: 85px; }
+  .card.has-mthumb .mthumb {
+    width: 56px; height: 56px; border-radius: 6px; overflow: hidden; flex: none;
+    border: 1px solid color-mix(in srgb, var(--stage-ink) 28%, #d2d6e4);
+    background: color-mix(in srgb, var(--stage) 12%, #1a1c26);
+  }
+  .card.has-mthumb .mthumb picture,
+  .card.has-mthumb .card-photo {
+    display: block; width: 100%; height: 100%; object-fit: cover;
+    object-position: var(--fx, 50%) var(--fy, 30%);
+  }
+  .card.has-mthumb .info-btn {
+    top: 69px; right: 10px; min-width: 56px; height: 24px; padding: 0 7px; gap: 3px;
+    font-size: .72rem; justify-content: center;
+  }
+  .card.has-mthumb .info-btn svg { width: 13px; height: 13px; }
   .card .when {
     display: inline-block; margin-right: 7px; vertical-align: baseline; padding: 2px 7px; border-radius: 6px; background: var(--stage-ink); color: #fff;
     font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
@@ -946,7 +967,19 @@ FIL.ready(function () {
     var twins = on ? [] : pickedTwins(p);
     var also = otherShows(p).filter(function (q) { return twins.indexOf(q) < 0; });
     var whenTxt = (opts.showDay ? I18N.weekdayShort(p.date) + ' · ' : '') + fmtRange(p);
-    return '<div class="card' + (on ? ' picked' : '') + (twins.length ? ' twin' : '') + '" style="--stage:' + s.color + ';--stage-ink:' + s.ink + '">' +
+    var ph = FIL.artist.photo(p);
+    var thumbHTML = '';
+    if (ph) {
+      var smUrl = ph.sm || ph.thumb || ph.webp;
+      var loadAttr = opts.eager ? '' : ' loading="lazy"';
+      var imgTag = '<img class="card-photo" src="' + esc(ph.jpg) + '" width="56" height="56" alt=""' + loadAttr +
+        ' decoding="async" style="--fx:' + ph.fx + '%;--fy:' + ph.fy + '%">';
+      var pic = smUrl
+        ? '<picture><source srcset="' + esc(smUrl) + '" type="image/webp">' + imgTag + '</picture>'
+        : imgTag;
+      thumbHTML = '<span class="mthumb-slot" aria-hidden="true"><span class="mthumb">' + pic + '</span></span>';
+    }
+    return '<div class="card' + (on ? ' picked' : '') + (twins.length ? ' twin' : '') + (ph ? ' has-mthumb' : '') + '" style="--stage:' + s.color + ';--stage-ink:' + s.ink + '">' +
       '<button type="button" class="card-hit" data-id="' + p.id + '" aria-pressed="' + on + '">' +
       '<span class="tick">' + (on ? '✓' : '') + '</span><span>' +
       '<div class="when-row"><span class="when">' + esc(whenTxt) + '</span>' + (opts.hideStage ? '' : '<span class="stg">' + esc(s.name) + '</span>') + '</div>' +
@@ -954,7 +987,7 @@ FIL.ready(function () {
       (twins.length ? '<div class="twin-tag">✓ ' + esc(T('dup_badge', { when: twins.map(when).join('; ') })) + '</div>' : '') +
       (c.length ? '<div class="warn">' + esc(T('lu_overlaps', { acts: c.map(function (q) { return q.act; }).join(', ') })) + '</div>' : '') +
       (also.length ? '<div class="also">' + esc(T('lu_also', { list: also.map(when).join('; ') })) + '</div>' : '') +
-      '</span></button>' + FIL.artist.button(p) + '</div>';
+      '</span>' + thumbHTML + '</button>' + FIL.artist.button(p) + '</div>';
   }
 
   function renderList(dayPerfs) {
@@ -976,11 +1009,12 @@ FIL.ready(function () {
       if (!cur || cur.k !== k) { cur = { k: k, items: [] }; groups.push(cur); }
       cur.items.push(p);
     });
+    var cardIdx = 0;
     view.innerHTML = groups.map(function (g) {
       var gs = byStage && stageById[g.k];
       var head = gs ? '<h2 class="stage-h" style="--stage-ink:' + gs.ink + '">' + esc(gs.name) + '</h2>' : '<h2>' + esc(fmt(g.k)) + '</h2>';
       return '<div class="slot">' + head + '<div class="cards">' + g.items.map(function (p) {
-        return cardHTML(p, { hideStage: byStage });
+        return cardHTML(p, { hideStage: byStage, eager: cardIdx++ < 4 });
       }).join('') + '</div></div>';
     }).join('');
   }
@@ -1007,12 +1041,13 @@ FIL.ready(function () {
       if (!cur || cur.k !== k) { cur = { k: k, items: [] }; groups.push(cur); }
       cur.items.push(p);
     });
+    var cardIdx = 0;
     view.innerHTML = banner + groups.map(function (g) {
       var head = byStage
         ? '<h2 class="stage-h" style="--stage-ink:' + stageById[g.k].ink + '">' + esc(stageById[g.k].name) + '</h2>'
         : '<h2 class="day-h">' + esc(I18N.weekday(g.k) + ' · ' + I18N.monthDay(g.k)) + '</h2>';
       return '<div class="slot">' + head + '<div class="cards">' + g.items.map(function (p) {
-        return cardHTML(p, { hideStage: byStage, showDay: byStage });
+        return cardHTML(p, { hideStage: byStage, showDay: byStage, eager: cardIdx++ < 4 });
       }).join('') + '</div></div>';
     }).join('');
   }
@@ -1164,12 +1199,20 @@ FIL.ready(function () {
   });
   view.addEventListener('error', function (e) {
     var img = e.target;
-    if (!img || !img.classList || !img.classList.contains('set-photo')) return;
-    var set = img.closest('.set.has-photo');
-    if (!set) return;
-    var frame = set.querySelector('.photo-frame');
-    if (frame) frame.remove();
-    set.classList.remove('has-photo');
+    if (!img || !img.classList) return;
+    if (img.classList.contains('set-photo')) {
+      var set = img.closest('.set.has-photo');
+      if (!set) return;
+      var frame = set.querySelector('.photo-frame');
+      if (frame) frame.remove();
+      set.classList.remove('has-photo');
+    } else if (img.classList.contains('card-photo')) {
+      var card = img.closest('.card.has-mthumb');
+      if (!card) return;
+      var slot = card.querySelector('.mthumb-slot');
+      if (slot) slot.remove();
+      card.classList.remove('has-mthumb');
+    }
   }, true);
   view.addEventListener('click', function (e) {
     if (e.target.closest('[data-clear-search]')) { clearSearch(true); return; }

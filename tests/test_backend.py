@@ -257,12 +257,15 @@ class TestBuildFeedBuild(unittest.TestCase):
                 f.write(b"fake-webp")
             with open(os.path.join(tmp, "999-thumb.webp"), "wb") as f:
                 f.write(b"fake-thumb")
+            with open(os.path.join(tmp, "999-sm.webp"), "wb") as f:
+                f.write(b"fake-sm")
             with open(os.path.join(tmp, "sources.json"), "w", encoding="utf-8") as f:
                 json.dump({
                     "999": {
                         "asset": "3012923781", "column": "photo_preferred",
                         "file": "999.jpg", "webp": "999.webp", "webp_uncropped": True,
-                        "thumb": "999-thumb.webp", "auto_focus": [42, 22], "auto_focus_kind": "face", "faces": 1,
+                        "thumb": "999-thumb.webp", "sm": "999-sm.webp",
+                        "auto_focus": [42, 22], "auto_focus_kind": "face", "faces": 1,
                     }
                 }, f)
             artists = {"999": {"name": "Test Band", "_photos": [{"asset": "3012923781", "column": "photo_preferred", "ext": "jpg"}]}}
@@ -271,9 +274,18 @@ class TestBuildFeedBuild(unittest.TestCase):
         self.assertEqual(artists["999"]["photo"], "assets/artists/999.jpg?v=3012923781")
         self.assertEqual(artists["999"]["photo_webp"], "assets/artists/999.webp?v=3012923781")
         self.assertEqual(artists["999"]["photo_thumb"], "assets/artists/999-thumb.webp?v=3012923781")
+        self.assertEqual(artists["999"]["photo_sm"], "assets/artists/999-sm.webp?v=3012923781")
         self.assertEqual(artists["999"]["focus"], [42, 22])
         self.assertEqual(artists["999"]["focus_src"], "face")
         self.assertEqual(warnings, [])
+        idx = build_feed.build_photo_index(artists)
+        self.assertEqual(idx["999"], {
+            "jpg": "assets/artists/999.jpg?v=3012923781",
+            "sm": "assets/artists/999-sm.webp?v=3012923781",
+            "thumb": "assets/artists/999-thumb.webp?v=3012923781",
+            "webp": "assets/artists/999.webp?v=3012923781",
+            "focus": [42, 22],
+        })
 
     def test_resolve_focus_priority_and_asset_invalidation(self):
         entry = {"auto_focus": [64, 52], "auto_focus_kind": "face"}

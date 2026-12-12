@@ -97,9 +97,10 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
             json.dump(out_doc, f, indent=1, sort_keys=True)
             f.write("\n")
 
-        # Also patch data/artists.json right away so refreshing lineup.html reflects changes immediately.
+        # Also patch data/artists.json and data/schedule.json["photos"] right away so refreshing lineup.html reflects changes immediately.
         updated = 0
         artists_path = os.path.join(HERE, "data", "artists.json")
+        schedule_path = os.path.join(HERE, "data", "schedule.json")
         sources_path = os.path.join(HERE, "assets", "artists", "sources.json")
         default_focus = [50, 30]
         try:
@@ -118,6 +119,7 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
                         sources = json.load(f)
                 except (OSError, ValueError):
                     sources = {}
+                focus_by_id = {}
                 for aid, a in (arts_doc.get("artists") or {}).items():
                     if not a.get("photo"):
                         continue
@@ -130,10 +132,25 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
                         a["focus"], a["focus_src"] = list(src_entry["auto_focus"]), "face"
                     else:
                         a["focus"], a["focus_src"] = list(default_focus), "default"
+                    focus_by_id[aid] = list(a["focus"])
                     updated += 1
                 with open(artists_path, "w", encoding="utf-8") as f:
                     json.dump(arts_doc, f, indent=1, ensure_ascii=False)
                     f.write("\n")
+                if os.path.isfile(schedule_path) and focus_by_id:
+                    try:
+                        with open(schedule_path, encoding="utf-8") as f:
+                            sched_doc = json.load(f)
+                        photos_map = sched_doc.get("photos")
+                        if isinstance(photos_map, dict):
+                            for aid, fxy in focus_by_id.items():
+                                if isinstance(photos_map.get(aid), dict):
+                                    photos_map[aid]["focus"] = fxy
+                            with open(schedule_path, "w", encoding="utf-8") as f:
+                                json.dump(sched_doc, f, indent=1, ensure_ascii=False)
+                                f.write("\n")
+                    except (OSError, ValueError):
+                        pass
             except (OSError, ValueError):
                 pass
         body = ("saved data/photo-focus.json (%d override(s), updated %d artists)" % (len(clean), updated)).encode("utf-8")

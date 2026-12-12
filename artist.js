@@ -11,9 +11,9 @@
 //                               Pages hide the .lbl text where there is no room; the icon and aria-label stay.
 //   FIL.artist.open(id)   show the sheet for a performance id
 //   FIL.artist.refresh()  update the open sheet after the plan changed (pages call it after redrawing)
-//   FIL.artist.load()     fetch data/artists.json once (shared by Bio sheet and desktop Grid photos)
-//   FIL.artist.ready()    true once data/artists.json has loaded
-//   FIL.artist.photo(p)   { thumb, webp, jpg, fx, fy } for performance p once loaded, else null
+//   FIL.artist.load()     fetch data/artists.json once (full bios/links for the Bio sheet)
+//   FIL.artist.ready()    true when photo metadata is available (from SCHEDULE_DATA.photos or artists.json)
+//   FIL.artist.photo(p)   { sm, thumb, webp, jpg, fx, fy } for performance p when available, else null
 //
 // Any element with data-info="<performance id>" opens the sheet when clicked, so pages only add the
 // attribute (button() does). Closing puts keyboard focus back on that element without scrolling.
@@ -95,19 +95,43 @@
     if (!isFinite(fy) || fy < 0 || fy > 100) fy = 30;
     return [Math.round(fx), Math.round(fy)];
   }
+  function photoIndex() {
+    return (window.SCHEDULE_DATA && window.SCHEDULE_DATA.photos && typeof window.SCHEDULE_DATA.photos === 'object')
+      ? window.SCHEDULE_DATA.photos : null;
+  }
+  function hasOwn(o, k) { return !!(o && Object.prototype.hasOwnProperty.call(o, k)); }
   function photoOf(p) {
-    if (!artists || !p || !p.artists || !p.artists.length) return null;
+    if (!p || !p.artists || !p.artists.length) return null;
+    var idx = photoIndex();
+    if (!artists && !idx) return null;
     for (var i = 0; i < p.artists.length; i++) {
-      var a = artists[p.artists[i]];
-      if (a && PHOTO_PATH.test(a.photo || '')) {
-        var f = focusOf(a);
-        return {
-          jpg: a.photo,
-          webp: PHOTO_PATH.test(a.photo_webp || '') ? a.photo_webp : '',
-          thumb: PHOTO_PATH.test(a.photo_thumb || '') ? a.photo_thumb : '',
-          fx: f[0],
-          fy: f[1]
-        };
+      var aid = p.artists[i];
+      if (hasOwn(artists, aid)) {
+        var a = artists[aid];
+        if (a && PHOTO_PATH.test(a.photo || '')) {
+          var f = focusOf(a);
+          return {
+            jpg: a.photo,
+            webp: PHOTO_PATH.test(a.photo_webp || '') ? a.photo_webp : '',
+            thumb: PHOTO_PATH.test(a.photo_thumb || '') ? a.photo_thumb : '',
+            sm: PHOTO_PATH.test(a.photo_sm || '') ? a.photo_sm : '',
+            fx: f[0],
+            fy: f[1]
+          };
+        }
+      } else if (hasOwn(idx, aid)) {
+        var r = idx[aid];
+        if (r && PHOTO_PATH.test(r.jpg || '')) {
+          var rf = focusOf(r);
+          return {
+            jpg: r.jpg,
+            webp: PHOTO_PATH.test(r.webp || '') ? r.webp : '',
+            thumb: PHOTO_PATH.test(r.thumb || '') ? r.thumb : '',
+            sm: PHOTO_PATH.test(r.sm || '') ? r.sm : '',
+            fx: rf[0],
+            fy: rf[1]
+          };
+        }
       }
     }
     return null;
@@ -282,7 +306,7 @@
 
   FIL.artist = {
     setup: setup, has: has, button: button, open: open, refresh: refresh,
-    load: load, ready: function () { return artists !== null; }, photo: photoOf,
+    load: load, ready: function () { return artists !== null || photoIndex() !== null; }, photo: photoOf,
     icon: ICON.info
   };
 })();

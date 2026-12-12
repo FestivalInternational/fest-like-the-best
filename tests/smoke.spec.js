@@ -432,39 +432,84 @@ test('sponsored stage names render across pages without clipping or matrix overf
   expect(thClipped, 'no classic print stage header clips').toEqual([]);
 });
 
-// Desktop 7-stage Grid shows framed artist photos with focal points (while 30-min sets stay text-only and
-// mobile List view stays photo-free so mobile bandwidth is untouched); Artist Bio applies focal points everywhere.
-test('desktop grid photo cards with focal points; mobile list stays photo-free', async ({ page, request, baseURL }) => {
+// Desktop 7-stage Grid shows framed artist photos with focal points (while 30-min sets stay text-only),
+// and List view (mobile & desktop) shows a 56x56 square thumbnail on the right with Bio tucked below —
+// both hydrated from schedule.json without eagerly fetching the full artists.json bios.
+test('desktop grid and mobile list photo cards with focal points', async ({ page, request, baseURL }) => {
   const schedule = await (await request.get(baseURL + '/data/schedule.json')).json();
   const sat = schedule.days.find((d) => d.weekday === 'Saturday');
   const errors = [];
+  let fetchedArtists = false;
   page.on('pageerror', (err) => errors.push('pageerror: ' + err.message));
+  page.on('request', (req) => { if (req.url().includes('/data/artists.json')) fetchedArtists = true; });
 
   const phone = (page.viewportSize()?.width || 1000) < 760;
   await page.goto('/lineup.html?day=' + sat.date);
 
   if (phone) {
-    // Phones stay in clean List view with zero grid thumbnails rendered on the schedule
-    await expect(page.locator('#view .card').first()).toBeVisible();
+    // Phones show List cards with 56x56 right-tuck -sm.webp thumbnails and Bio directly beneath
+    const photoCards = page.locator('#view .card.has-mthumb');
+    await expect(photoCards.first()).toBeVisible();
+    expect(await photoCards.count(), 'Saturday mobile list renders artist square thumbnails').toBeGreaterThan(10);
     await expect(page.locator('#view .set-photo')).toHaveCount(0);
-    // Artist Bio sheet still shows the photo with focal point CSS custom properties
-    await page.locator('#view .card .info-btn').first().click();
+    expect(fetchedArtists, 'mobile initial load skips full data/artists.json').toBe(false);
+
+    const check = await photoCards.first().evaluate((card) => {
+      const thumb = card.querySelector('.mthumb');
+      const img = card.querySelector('.card-photo');
+      const src = card.querySelector('.mthumb source');
+      const bio = card.querySelector('.info-btn');
+      const cr = card.getBoundingClientRect();
+      const tr = thumb.getBoundingClientRect();
+      const br = bio.getBoundingClientRect();
+      return {
+        srcset: src ? src.getAttribute('srcset') : '',
+        style: img ? img.getAttribute('style') : '',
+        tw: Math.round(tr.width),
+        th: Math.round(tr.height),
+        bioBelowThumb: br.top >= tr.bottom - 1,
+        bioInsideCard: br.bottom <= cr.bottom + 1 && br.right <= cr.right + 1,
+        thumbRightHalf: tr.left > cr.left + cr.width / 2,
+      };
+    });
+    expect(check.srcset, 'mobile list uses compact -sm.webp thumbnail').toMatch(/-sm\.webp/);
+    expect(check.style, 'mobile list thumbnail carries focal point variables').toMatch(/--fx:\d+%;--fy:\d+%/);
+    expect(check.tw).toBe(56);
+    expect(check.th).toBe(56);
+    expect(check.thumbRightHalf, 'thumbnail sits on right side of card').toBe(true);
+    expect(check.bioBelowThumb, 'Bio pill sits underneath the square thumbnail').toBe(true);
+    expect(check.bioInsideCard, 'Bio pill stays cleanly inside the card').toBe(true);
+
+    // Clicking Bio lazily loads artists.json and opens the sheet with focal point variables
+    await photoCards.first().locator('.info-btn').click();
     await expect(page.locator('.artist-sheet')).toBeVisible();
     const bioStyle = await page.locator('.artist-sheet .as-photo').first().getAttribute('style');
     expect(bioStyle || '', 'Bio photo carries focal point variables').toMatch(/--fx:\d+%;--fy:\d+%/);
   } else {
-    // Desktop Grid hydrates framed photos on sets > 35 min while keeping 30-min .short sets text-only
+    // Desktop Grid renders framed photos on sets > 35 min while keeping 30-min .short sets text-only
     const photoCards = page.locator('#view .set.has-photo');
     await expect(photoCards.first()).toBeVisible();
     expect(await photoCards.count(), 'Saturday grid renders band photos').toBeGreaterThan(10);
     await expect(page.locator('#view .set.short .photo-frame')).toHaveCount(0);
+    expect(fetchedArtists, 'desktop initial load skips full data/artists.json').toBe(false);
 
     const firstImg = photoCards.first().locator('.set-photo');
     const fxStyle = await firstImg.getAttribute('style');
     expect(fxStyle || '', 'Grid photo carries focal point variables').toMatch(/--fx:\d+%;--fy:\d+%/);
 
+    // Desktop List view also uses the right-tuck 56x56 square + Bio underneath layout
+    await page.locator('#viewList').click();
+    const listPhoto = page.locator('#view .card.has-mthumb').first();
+    await expect(listPhoto).toBeVisible();
+    const bioBelow = await listPhoto.evaluate((card) => {
+      const tr = card.querySelector('.mthumb').getBoundingClientRect();
+      const br = card.querySelector('.info-btn').getBoundingClientRect();
+      return br.top >= tr.bottom - 1;
+    });
+    expect(bioBelow, 'desktop list Bio pill sits underneath thumbnail').toBe(true);
+
     // Clicking Bio opens the artist sheet with focal point variables applied
-    await photoCards.first().locator('.info-btn').click();
+    await listPhoto.locator('.info-btn').click();
     await expect(page.locator('.artist-sheet')).toBeVisible();
     const bioStyle = await page.locator('.artist-sheet .as-photo').first().getAttribute('style');
     expect(bioStyle || '', 'Bio photo carries focal point variables').toMatch(/--fx:\d+%;--fy:\d+%/);

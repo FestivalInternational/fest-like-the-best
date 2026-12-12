@@ -57,6 +57,8 @@
     "webp_max_kb": 130,
     "thumb_width": 440,
     "thumb_max_kb": 45,
+    "sm_width": 144,
+    "sm_max_kb": 8,
     "default_focus": [50, 30],
     "focus_overrides": "data/photo-focus.json",
     "_note": "Artist photos: the first image found in these file columns, in this order (Re-sized Band Photo, Preferred Photo, Band Photo), is downloaded and saved in assets/artists/ as an uncropped JPEG (<id>.jpg), uncropped WebP (<id>.webp), and lightweight desktop grid thumbnail (<id>-thumb.webp). Focal points (x%, y%) come from manual overrides in data/photo-focus.json (while the Monday asset ID is unchanged), else auto face detection, else default_focus. Preview builds write to data/preview/artists/ (never committed)."
