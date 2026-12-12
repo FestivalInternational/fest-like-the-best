@@ -22,7 +22,7 @@
   html, body { height: 100%; }
   body {
     display: grid;
-    grid-template-columns: minmax(480px, 58fr) minmax(360px, 42fr);
+    grid-template-columns: clamp(480px, 50vw, 680px) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     height: 100vh;
   }
@@ -31,8 +31,8 @@
     background: var(--bg); border-right: 1px solid var(--line);
   }
 
-  header { background: #fff; color: var(--ink); padding: 14px 24px 12px; border-bottom: 1px solid var(--line); }
-  .header-in, .scroll-in, #shared > * { max-width: 100%; }
+  header { background: #fff; color: var(--ink); padding: 14px 20px 12px; border-bottom: 1px solid var(--line); }
+  .header-in, .scroll-in, #shared > * { max-width: 680px; }
   .top { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
   h1 { margin: 0; font-size: 1.65rem; }
   .back { color: var(--blue-ink); font-size: .85rem; font-weight: 500; text-decoration: none; white-space: nowrap; margin-left: auto; }
@@ -70,7 +70,7 @@
   .plan-toggle:focus-within { outline: 3px solid var(--orange); outline-offset: 2px; }
   .plan-toggle[hidden] { display: none; }
 
-  .scroll { overflow-y: auto; padding: 14px 24px 28px; flex: 1; min-height: 0; }
+  .scroll { overflow-y: auto; padding: 14px 20px 28px; flex: 1; min-height: 0; }
 
   .day-meta {
     margin: 0 0 10px; font-size: .83rem; font-weight: 500; color: var(--muted);
@@ -577,7 +577,7 @@ FIL.ready(function () {
   // The festival's own illustrated map, upright (see site-overlay.js)
   var sm = SiteMap.create('map', {});
   var map = sm.map;
-  var mapLayer = L.layerGroup().addTo(map), legLines = [], lastFit = null;
+  var mapLayer = L.layerGroup().addTo(map), legLines = [];
   var LINE_HI = '#f26631';   // shopping detours (dashed); each walk is drawn in the colour of the stage it heads to
 
   // Open by default; the patron can hide it (remembered on this device).
@@ -589,7 +589,7 @@ FIL.ready(function () {
     mapToggle.setAttribute('aria-expanded', open);
     mapToggle.innerHTML = (open ? ICON_HIDE : ICON_SHOW) + '<span>' + esc(T(open ? 'it_map_hide' : 'it_map_show')) + '</span>';
     if (save) saveRaw('fil-map-open', open ? '1' : '0');
-    if (open) { map.invalidateSize(); if (lastFit) map.fitBounds(lastFit, { padding: [50, 50], maxZoom: 1 }); }
+    if (open) { map.invalidateSize({ pan: false }); sm.fitAll(); }
   }
   setMap(loadRaw('fil-map-open') !== '0', false);
   mapToggle.addEventListener('click', function () { setMap(document.body.classList.contains('map-off'), true); });
@@ -615,19 +615,15 @@ FIL.ready(function () {
       var html = '<span class="pin" style="background:' + stageColor(l.id) + '" title="' + esc(l.name) + '">' + used.join(', ') + '</span>';
       L.marker(sm.pt(l.id), { icon: L.divIcon({ className: '', html: html, iconSize: null }), zIndexOffset: 1000, interactive: false }).addTo(mapLayer);
     });
-    var all = [];
     if (planHelp) {
       plan.legs.forEach(function (leg, i) {
         if (!leg.route.path.length) { legLines.push(null); return; }
         var line = sm.draw(leg.route.shape, mapLayer, { color: stageColor(leg.to.p.stage), weight: 5, opacity: .95, casing: '#14123a' });
         line.on('click', function () { highlight(i); });
         legLines.push(line);
-        all = all.concat(leg.route.path);
       });
     }
-    plan.stops.forEach(function (st) { all.push(sm.pt(st.p.stage)); });
-    if (all.length) lastFit = L.latLngBounds(all);
-    if (all.length && !keepView) { map.invalidateSize({ pan: false }); map.fitBounds(lastFit, { padding: [50, 50], maxZoom: 1 }); }
+    if (!keepView) { map.invalidateSize({ pan: false }); sm.fitAll(); }
   }
 
   function highlight(i) {

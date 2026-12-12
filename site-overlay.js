@@ -57,7 +57,8 @@
     map.getPane('sitemap-icons').style.zIndex = 355;        // filterable vector icons above the WebP base
     map.getPane('sitemap-icons').style.pointerEvents = 'none';
     function fitAll() {
-      map.fitBounds(bounds, { padding: [8, 8] });
+      map.setMinZoom(-3);
+      map.fitBounds(bounds, { padding: [8, 8], animate: false });
       map.setMinZoom(map.getZoom() - 0.5);
     }
     fitAll();
@@ -67,8 +68,10 @@
       new ResizeObserver(function () {
         var w = box.offsetWidth, h = box.offsetHeight;
         if (w > 0 && h > 0 && (w !== lastW || h !== lastH)) {
+          var wasEmpty = !(lastW > 0 && lastH > 0);
           lastW = w; lastH = h;
           map.invalidateSize({ pan: false });
+          if (wasEmpty) fitAll();
         }
       }).observe(box);
     }

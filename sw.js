@@ -12,7 +12,7 @@
 //   Pages, scripts & styles (HTML, root JS/CSS, manifest): stale-while-revalidate (saved copy
 //     straight away, refreshed quietly in the background for the next visit).
 //   Not handled: tools/, data/preview/, tests/, non-GET requests, and third-party origins.
-var VERSION = 'fil-v10';
+var VERSION = 'fil-v11';
 var CORE = [
   './', 'index.html', 'lineup.html', 'itinerary.html', 'planner.html', 'print.html',
   'brand.css', 'embed.js', 'i18n.js', 'routes.js', 'common.js', 'plan.js', 'card.js', 'artist.js', 'overlay.js', 'site-overlay.js',
