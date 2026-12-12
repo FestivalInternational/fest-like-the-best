@@ -90,7 +90,7 @@
     dup_badge: 'In your plan · {when}',
 
     // "About this artist" sheet (artist.js)
-    art_about: 'About {act}',
+    art_about: 'Bio: {act}',
     art_bio_btn: 'Bio',
     lu_key_bio: 'Photo, bio and links',
     art_close: 'Close',
@@ -351,7 +351,7 @@
     dup_badge: 'Dans votre plan · {when}',
 
     // "About this artist" sheet (artist.js)
-    art_about: 'À propos de {act}',
+    art_about: 'Bio : {act}',
     art_bio_btn: 'Bio',
     lu_key_bio: 'Photo, biographie et liens',
     art_close: 'Fermer',
@@ -612,7 +612,7 @@
     dup_badge: 'En tu plan · {when}',
 
     // "About this artist" sheet (artist.js)
-    art_about: 'Acerca de {act}',
+    art_about: 'Bio: {act}',
     art_bio_btn: 'Bio',
     lu_key_bio: 'Foto, biografía y enlaces',
     art_close: 'Cerrar',
@@ -873,7 +873,7 @@
     dup_badge: 'Trong kế hoạch · {when}',
 
     // "About this artist" sheet (artist.js)
-    art_about: 'Giới thiệu {act}',
+    art_about: 'Tiểu sử: {act}',
     art_bio_btn: 'Tiểu sử',
     lu_key_bio: 'Ảnh, tiểu sử và liên kết',
     art_close: 'Đóng',

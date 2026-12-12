@@ -1,12 +1,13 @@
 {
-  "built": "2026-12-05 17:55",
+  "built": "2026-12-12 01:14",
   "width": 774,
   "height": 603,
   "pixelWidth": 1800,
   "pixelHeight": 1402,
   "quality": 0.82,
   "base": "assets/map/base.webp",
-  "baseBytes": 143922,
+  "baseBytes": 196456,
+  "iconsBaked": true,
   "icons": "assets/map/icons.svg",
   "iconsBytes": 232853,
   "iconCount": 83

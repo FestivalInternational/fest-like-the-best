@@ -91,7 +91,7 @@
     var flowMq = /^\d+$/.test(flowSpec) && window.matchMedia ? window.matchMedia('(max-width: ' + flowSpec + 'px)') : null;
     function isFlow() { return canResize && (flowSpec === 'all' || !!(flowMq && flowMq.matches)); }
 
-    var view = null, lastMode = null, lastHeight = 0, sizeRaf = 0, readySized = false;
+    var view = null, lastVh = 0, lastMode = null, lastHeight = 0, sizeRaf = 0, readySized = false;
     function syncSize() {
       sizeRaf = 0;
       if (!canResize) return;
@@ -209,9 +209,10 @@
           vh: typeof m.vh === 'number' && isFinite(m.vh) && m.vh > 0 ? m.vh : m.height,
           frameH: typeof m.frameH === 'number' && isFinite(m.frameH) && m.frameH > 0 ? m.frameH : 0
         };
-        root.style.setProperty('--fltb-vh', view.vh + 'px');
-        root.style.setProperty('--fltb-vis-top', view.top + 'px');
-        root.style.setProperty('--fltb-vis-h', view.height + 'px');
+        if (view.vh !== lastVh) {
+          lastVh = view.vh;
+          root.style.setProperty('--fltb-vh', view.vh + 'px');
+        }
         if (openModal && openModal.open && needModalPos) {
           needModalPos = false;
           positionModal(openModal);

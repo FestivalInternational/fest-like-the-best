@@ -12,11 +12,11 @@
 //   Pages, scripts & styles (HTML, root JS/CSS, manifest): stale-while-revalidate (saved copy
 //     straight away, refreshed quietly in the background for the next visit).
 //   Not handled: tools/, data/preview/, tests/, non-GET requests, and third-party origins.
-var VERSION = 'fil-v6';
+var VERSION = 'fil-v7';
 var CORE = [
   './', 'index.html', 'lineup.html', 'itinerary.html', 'planner.html', 'print.html',
   'brand.css', 'embed.js', 'i18n.js', 'routes.js', 'common.js', 'plan.js', 'card.js', 'artist.js', 'overlay.js', 'site-overlay.js',
-  'data/schedule.json', 'data/artists.json', 'assets/poster-routes.json', 'assets/map/base.webp', 'assets/map/icons.svg',
+  'data/schedule.json', 'data/artists.json', 'assets/poster-routes.json', 'assets/map/base.webp',
   'assets/logo.png', 'assets/swirl.png', 'manifest.json', 'assets/icons/icon-192.png',
   'assets/vendor/leaflet.min.css', 'assets/vendor/leaflet.min.js', 'assets/fonts/fonts-print.css'
 ];

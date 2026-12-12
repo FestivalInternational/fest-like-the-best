@@ -300,6 +300,9 @@
     #shared { order: 2; }
     #shared:not(:empty) { padding: 10px 14px 0; }
     .scroll { order: 3; overflow: visible; padding: 10px 14px 16px; }
+    /* Don't paint dynamic bars/map before #timeline renders, or they jump once picks load (CLS) */
+    body:has(#timeline:empty) .sub-bar,
+    body:has(#timeline:empty) .map-wrap { display: none; }
     .alert { padding: 8px 11px; font-size: .82rem; margin-bottom: 8px; }
     .merch { padding: 9px 12px; margin-bottom: 8px; }
     .map-wrap { order: 4; display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
@@ -511,7 +514,12 @@ FIL.ready(function () {
   // ---------- the plan ----------
   // Shared planning engine in plan.js so My Day and Print always match.
   // Infinity when the route file has no distance for the pair, so that shop is never suggested.
-  function walkMin(a, b) { var r = route(a, b); return r ? r.seconds * FIL.crowd / 60 : Infinity; }
+  // Use FIL.walk directly here (no Leaflet LatLng shape allocations needed just for walk duration).
+  function walkMin(a, b) {
+    if (a === b) return 0;
+    var r = FIL.walk(a, b);
+    return r ? r.seconds * FIL.crowd / 60 : Infinity;
+  }
 
   // shopStops: null, or today's shopping stops [{ kind, slot, booth }] (at most one per slot), folded into the plan.
   function buildPlan(shopStops) {
@@ -613,7 +621,7 @@ FIL.ready(function () {
     }
     plan.stops.forEach(function (st) { all.push(sm.pt(st.p.stage)); });
     if (all.length) lastFit = L.latLngBounds(all);
-    if (all.length && !keepView) map.fitBounds(lastFit, { padding: [50, 50], maxZoom: 1 });
+    if (all.length && !keepView) { map.invalidateSize({ pan: false }); map.fitBounds(lastFit, { padding: [50, 50], maxZoom: 1 }); }
   }
 
   function highlight(i) {
@@ -730,7 +738,7 @@ FIL.ready(function () {
 
   // Re-rendering after a choice (leg option, merch, settings) keeps the scroll position and the map view.
   // Switching days starts fresh.
-  var lastDay = null;
+  var lastDay = null, lastMapSig = null;
   function render() {
     var sameDay = day === lastDay; lastDay = day;
     var sc = document.querySelector('.scroll'), keepY = window.scrollY, keepS = sc.scrollTop;
@@ -770,6 +778,7 @@ FIL.ready(function () {
       tl.innerHTML = '<div class="empty">' + esc(T('it_empty')) + '<br><a href="lineup.html">' + esc(T('it_empty_link')) + '</a></div>';
       document.getElementById('dayNavTop').innerHTML = '';
       document.getElementById('dayNav').innerHTML = '';
+      lastMapSig = null;
       mapLayer.clearLayers();
       return;
     }
@@ -818,9 +827,17 @@ FIL.ready(function () {
         merchStopHTML(plan.post);
     }
     tl.innerHTML = out;
-    // Shopping drawer sits cleanly below the timeline (only when planning help is enabled)
+    // Shopping drawer sits above the timeline (only when planning help is enabled)
     document.getElementById('shops').innerHTML = planHelp ? shopsHTML(base, plan, todayStops) : '';
-    drawMap(plan, todayStops.map(function (s) { return s.booth; }), sameDay);
+    var chosenBooths = todayStops.map(function (s) { return s.booth; });
+    var mapSig = day + '|' + (planHelp ? 1 : 0) + '|' +
+      plan.stops.map(function (st) { return st.p.id; }).join(',') + '|' +
+      plan.legs.map(function (l) { return l.key + ':' + (l.route.alt ? l.route.alt.label : '') + ':' + (l.merch ? l.merch.booth.id : ''); }).join(',') + '|' +
+      chosenBooths.join(',');
+    if (!sameDay || mapSig !== lastMapSig) {
+      lastMapSig = mapSig;
+      drawMap(plan, chosenBooths, sameDay);
+    }
   }
 
   function merchStopHTML(m) {
@@ -937,8 +954,10 @@ FIL.ready(function () {
       T('shop_count', { n: planned, total: total });
     var allSet = planned + skipped === total, open = shopsOpen === true;
     var h = '<details class="merch shops"' + (open ? ' open' : '') + '><summary class="shops-head"><h3>' + BAG + esc(T(many ? 'shop_title' : 'it_merch_title')) + '</h3>' +
-      (count ? '<span class="shops-count' + (allSet ? ' done' : '') + '">' + esc(count) + '</span>' : '') + '</summary>' +
-      (many ? '<p class="shops-intro">' + esc(T('shop_intro')) + '</p>' : '');
+      (count ? '<span class="shops-count' + (allSet ? ' done' : '') + '">' + esc(count) + '</span>' : '') + '</summary>';
+    // Defer expensive merchOptions() detour scans until the patron actually opens the Shopping drawer.
+    if (!open) return h + '</details>';
+    h += (many ? '<p class="shops-intro">' + esc(T('shop_intro')) + '</p>' : '');
     KINDS.forEach(function (k) {
       var c = shopChoices[k], st = states[k], others = Object.create(null);
       Object.keys(taken).forEach(function (sl) { if (taken[sl] !== k) others[sl] = true; });
@@ -1026,7 +1045,16 @@ FIL.ready(function () {
   });
   document.getElementById('shops').addEventListener('click', function (e) {
     var fold = e.target.closest('.shops > summary');
-    if (fold) { shopsOpen = !fold.parentNode.open; saveRaw('fil-shops-open', shopsOpen ? '1' : '0'); return; }  // the browser opens/folds it
+    if (fold) {
+      var willOpen = !fold.parentNode.open;
+      shopsOpen = willOpen;
+      saveRaw('fil-shops-open', shopsOpen ? '1' : '0');
+      if (willOpen && !fold.parentNode.querySelector('.shop-card')) {
+        e.preventDefault();
+        render();
+      }
+      return;
+    }
     var pick = e.target.closest('[data-shop-pick]'), act = e.target.closest('[data-shop-act]');
     if (pick) {
       var parts = pick.dataset.shopPick.split('|');   // kind | slot | booth: plan it today (moves it from another day)

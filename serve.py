@@ -9,6 +9,7 @@ Only .svg/.json/.png, only into assets/, only with the X-FLTB-Save header (so ot
 and the server only ever listens on 127.0.0.1.
 """
 import functools
+import gzip
 import http.server
 import json
 import os
@@ -20,6 +21,7 @@ SAVE_NAME = re.compile(r"^[A-Za-z0-9_-]{1,64}\.(svg|json|png)$")
 # The map pictures made by tools/map-images.html: assets/map/base.webp, icons.svg, info.json, tiles/<z>/<x>_<y>.webp
 SAVE_MAP = re.compile(r"^map/(base\.webp|icons\.svg|info\.json|tiles/[0-9]/[0-9]{1,3}_[0-9]{1,3}\.webp)$")
 SAVE_MAX = 64 * 1024 * 1024
+COMPRESS_EXTS = {".html", ".js", ".css", ".json", ".svg"}
 
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
@@ -31,6 +33,28 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache, must-revalidate")
         super().end_headers()
+
+    def do_GET(self):
+        accept = self.headers.get("Accept-Encoding") or ""
+        if "gzip" in accept and not self.headers.get("Range"):
+            fs_path = self.translate_path(self.path)
+            ext = os.path.splitext(fs_path)[1].lower()
+            if ext in COMPRESS_EXTS and os.path.isfile(fs_path):
+                try:
+                    with open(fs_path, "rb") as f:
+                        raw = f.read()
+                    gz = gzip.compress(raw, compresslevel=6)
+                    self.send_response(200)
+                    self.send_header("Content-Type", self.guess_type(fs_path))
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Vary", "Accept-Encoding")
+                    self.send_header("Content-Length", str(len(gz)))
+                    self.end_headers()
+                    self.wfile.write(gz)
+                    return
+                except OSError:
+                    pass
+        super().do_GET()
 
     def do_POST(self):
         name = self.path[len("/__save/"):] if self.path.startswith("/__save/") else ""
