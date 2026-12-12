@@ -20,10 +20,11 @@
     "MONDAY_BOARD_ID": "5946082235",
     "MONDAY_STATUS_COLUMN_ID": "status",
     "MONDAY_TRIGGER_LABEL": "Create Report",
-    // Comma-separated Monday item IDs on Reporting Panel - Programming:
-    // Set these after creating the row(s) on the Reporting Panel board.
-    "PUBLISH_ITEM_ID": "",
-    "CHECK_ITEM_ID": "",
+    // Comma-separated Monday item IDs on Reporting Panel - Programming (5946082235):
+    //   13776194871 = Fest like the Best — Publish Schedule
+    //   13776194917 = Fest like the Best — Check Schedule (Dry Run)
+    "PUBLISH_ITEM_ID": "13776194871",
+    "CHECK_ITEM_ID": "13776194917",
     // GitHub repository and workflow to dispatch
     "GITHUB_REPO": "FestivalInternational/fest-like-the-best",
     "GITHUB_WORKFLOW": "sync-schedule.yml",
