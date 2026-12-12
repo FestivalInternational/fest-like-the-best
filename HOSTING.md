@@ -38,19 +38,32 @@ GitHub Pages is great for beta, but has a 100 GB/month soft bandwidth limit, fix
   1. Create a read-only viewer user in Monday.com with access **only** to the Programming Schedule and Artist boards (no access to payment/SSN boards or columns).
   2. Copy that user's API token and save it in GitHub → Repository **Settings** → **Secrets and variables** → **Actions** → `MONDAY_TOKEN` (or run `gh secret set MONDAY_TOKEN`).
   3. Revoke the personal token that was used during beta.
-- **GitHub Organization ownership**: Consider moving the repository from a personal account to a Festival International GitHub Organization with at least two admins so access doesn't depend on one person.
+- **Optional Reporting Panel write-back token (`MONDAY_PANEL_TOKEN`)**:
+  - Used only by `tools/monday_panel_callback.py` to flip the **Report** status (`Report Created` / `Error`), update **Most Recent Report**, and post a summary Update on **Reporting Panel - Programming** (`5946082235`). Keeping it separate from `MONDAY_TOKEN` ensures the feed reader stays strictly read-only.
+- **GitHub Organization ownership**: Repository lives under `FestivalInternational/fest-like-the-best` (keep at least two org admins so access doesn't depend on one person).
 
 ---
 
 ## 3. Festival-Day Emergency Updates (e.g., Rain Delay or Stage Change)
 
-Updating the live schedule takes about **2 minutes** and requires no coding:
+Updating the live schedule takes about **2 minutes** and requires no coding and no LLM:
+
+### Trigger directly from Monday.com (recommended for staff)
+
+Once the webhook relay in [`worker/`](worker/README.md) is deployed and connected to **Reporting Panel - Programming** (`5946082235`):
+
+1. Edit the time/stage on the **Programming Schedule** board in Monday.com.
+2. Open **Reporting Panel - Programming** and change the **Report** status on the **Fest like the Best — Publish Schedule** row to **`Create Report`**.
+3. The Cloudflare Worker triggers GitHub Actions (`sync-schedule.yml`) immediately; Actions validates the data, resizes any changed artist photos, runs `tools/check_static.py`, and pushes to `main`.
+4. Cloudflare Pages deploys `dist/` in ~30–60 seconds, and patrons' phones pick up the updated `data/schedule.json` within 2 minutes (or immediately on reload with signal).
+5. The workflow flips the Monday row's **Report** status to **`Report Created`** (or **`Error`** if validation blocked it) and posts the full counts and any warnings/errors as an Update on the item.
+
+### Or trigger directly from GitHub (always available as fallback)
 
 1. Edit the time/stage on the **Programming Schedule** board in Monday.com.
 2. Open GitHub → **Actions** → **Sync schedule from Monday** → **Run workflow**.
-3. Choose the live edition, tick **I confirm this edition may be public**, and click **Run workflow**.
-4. The workflow validates the data, runs `tools/check_static.py`, commits only if valid, and pushes to `main`.
-5. Cloudflare Pages deploys `dist/` in ~30–60 seconds, and patrons' devices pick up the updated `data/schedule.json` within 2 minutes (or immediately on reload with signal).
+3. Choose **Edition** (`default` uses `default_edition` from `feed.config.json`) and **Mode** (`publish` to go live, or `check` for a dry run on a public edition), tick **I confirm this edition may be public**, and click **Run workflow**.
+4. *(Note: because this repository is public, GitHub Actions logs are publicly visible — embargoed editions like `2027` are refused before Monday is queried even in `check` mode. Always preview unannounced lineups locally with `python build_feed.py --edition 2027`.)*
 
 ---
 

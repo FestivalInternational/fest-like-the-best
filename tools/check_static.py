@@ -144,12 +144,15 @@ def check_json():
                     continue
                 if field == "photo":
                     photos += 1
-                if not re.match(r"^assets/artists/[A-Za-z0-9_.-]+$", photo):
+                if not re.match(r"^assets/artists/[A-Za-z0-9_.-]+(?:\?v=[A-Za-z0-9_.-]+)?$", photo):
                     problems.append("%s: %s %r is not in assets/artists/" % (a.get("name", aid), field, photo))
-                elif not os.path.isfile(os.path.join(ROOT, photo)):
-                    problems.append("%s: %s %s is missing (re-run the sync)" % (a.get("name", aid), field, photo))
-                elif os.path.getsize(os.path.join(ROOT, photo)) > PHOTO_MAX_BYTES:
-                    big.append("%s (%d KB)" % (photo, os.path.getsize(os.path.join(ROOT, photo)) // 1024))
+                else:
+                    disk_photo = photo.split("?", 1)[0]
+                    full_photo = os.path.join(ROOT, disk_photo)
+                    if not os.path.isfile(full_photo):
+                        problems.append("%s: %s %s is missing (re-run the sync)" % (a.get("name", aid), field, disk_photo))
+                    elif os.path.getsize(full_photo) > PHOTO_MAX_BYTES:
+                        big.append("%s (%d KB)" % (disk_photo, os.path.getsize(full_photo) // 1024))
         for msg in problems:
             fail("artists: " + msg)
         for msg in big:

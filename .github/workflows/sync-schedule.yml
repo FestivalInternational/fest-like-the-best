@@ -1,54 +1,99 @@
 # Pulls the schedule from Monday.com and publishes data/schedule.json + data/artists.json, plus one
 # web-sized photo per artist in assets/artists/.
 #
-# This never runs on its own. Someone presses "Run workflow" on GitHub (Actions tab), picks the
-# edition, and ticks the confirmation. An edition whose public_from date in feed.config.json is unset
-# or in the future is refused before anything is read from Monday (and build_feed.py checks again),
-# so neither the schedule nor the photos of an unannounced lineup can be committed.
+# Never runs on a timer. Triggered either:
+#   1. Manually in GitHub -> Actions -> "Sync schedule from Monday" -> Run workflow, or
+#   2. From the Monday.com "Reporting Panel - Programming" board (via the Cloudflare Worker webhook
+#      relay in worker/, which sets monday_item_id for status write-back).
 #
-# Needs the repository secret MONDAY_TOKEN (set with: gh secret set MONDAY_TOKEN).
+# Embargo safety: because this repository is PUBLIC, Actions logs are publicly visible. Any edition
+# whose public_from date in feed.config.json is unset or in the future is refused BEFORE anything is
+# read from Monday (even in check/dry-run mode), so unannounced 2027 artists can never reach git or logs.
+#
+# Repository secrets:
+#   MONDAY_TOKEN        (required) Read-only viewer token for Programming Schedule + Artist boards.
+#   MONDAY_PANEL_TOKEN  (optional) Write token scoped to Reporting Panel - Programming for status write-back.
 name: Sync schedule from Monday
 
 on:
   workflow_dispatch:
     inputs:
       edition:
-        description: "Edition to publish (key in feed.config.json)"
+        description: "Edition to sync ('default' uses default_edition in feed.config.json)"
         type: choice
-        options: ["2026", "2027"]
-        default: "2026"
+        options: ["default", "2026", "2027"]
+        default: "default"
+      mode:
+        description: "publish = update the live site; check = dry run (validate only, no commit)"
+        type: choice
+        options: ["publish", "check"]
+        default: "publish"
       confirm:
         description: "I confirm this edition may be public"
         type: boolean
         default: false
+      monday_item_id:
+        description: "Optional Monday Reporting Panel item ID for status write-back (set by webhook)"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: write
+
+concurrency:
+  group: schedule-sync
+  cancel-in-progress: false
 
 jobs:
   sync:
     runs-on: ubuntu-latest
     env:
-      EDITION: ${{ inputs.edition }}
+      REQUESTED_EDITION: ${{ inputs.edition }}
+      SYNC_MODE: ${{ inputs.mode }}
+      MONDAY_ITEM_ID: ${{ inputs.monday_item_id }}
+      SUMMARY_FILE: /tmp/sync-summary.json
+      REASON_FILE: /tmp/sync-reason.txt
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 10
+
       - name: Stop unless confirmed
         if: ${{ !inputs.confirm }}
         run: |
-          echo "Tick the confirmation box to publish. Nothing was changed."
+          MSG="Confirmation box was not ticked. Nothing was read from Monday or changed."
+          echo "$MSG" | tee "$REASON_FILE"
           exit 1
 
-      - uses: actions/checkout@v7
-
-      - name: Stop unless this edition may be public
+      - name: Resolve edition and enforce public_from embargo gate
+        id: gate
         run: |
           python3 - <<'EOF'
           import datetime, json, os, sys
           from zoneinfo import ZoneInfo
-          ed = os.environ["EDITION"]
-          pf = json.load(open("feed.config.json"))["editions"].get(ed, {}).get("public_from")
+
+          cfg = json.load(open("feed.config.json", encoding="utf-8"))
+          req = (os.environ.get("REQUESTED_EDITION") or "default").strip()
+          ed = cfg["default_edition"] if req == "default" else req
+          if ed not in cfg.get("editions", {}):
+              msg = "Unknown edition %r in feed.config.json." % ed
+              open(os.environ["REASON_FILE"], "w", encoding="utf-8").write(msg + "\n")
+              print(msg)
+              sys.exit(1)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write("edition=%s\n" % ed)
+
+          pf = cfg["editions"][ed].get("public_from")
           today = datetime.datetime.now(ZoneInfo("America/Chicago")).date().isoformat()
           if not pf or pf > today:
-              print("Edition %s is not public yet (public_from: %s, today CT: %s). Nothing was read from Monday or changed." % (ed, pf, today))
+              msg = (
+                  "Edition %s is still embargoed (public_from: %s, today CT: %s). "
+                  "Nothing was read from Monday or changed." % (ed, pf or "not set", today)
+              )
+              open(os.environ["REASON_FILE"], "w", encoding="utf-8").write(msg + "\n")
+              print(msg)
               sys.exit(1)
           print("Edition %s is public since %s (today CT: %s)." % (ed, pf, today))
           EOF
@@ -58,24 +103,69 @@ jobs:
           python-version: "3.12"
 
       - name: Install Pillow (resizes the artist photos)
+        if: ${{ inputs.mode == 'publish' }}
         run: python -m pip install --disable-pip-version-check pillow
 
-      - name: Build the feed from Monday
+      - name: Build or validate the feed from Monday
+        id: feed
         env:
           MONDAY_TOKEN: ${{ secrets.MONDAY_TOKEN }}
-        run: python build_feed.py --edition "$EDITION" --publish
+          RESOLVED_EDITION: ${{ steps.gate.outputs.edition }}
+        run: |
+          if [ "$SYNC_MODE" = "check" ]; then
+            python build_feed.py --edition "$RESOLVED_EDITION" --check --summary-json "$SUMMARY_FILE"
+          else
+            python build_feed.py --edition "$RESOLVED_EDITION" --publish --summary-json "$SUMMARY_FILE"
+          fi
 
       - name: Verify published data passes static checks
-        run: python tools/check_static.py
+        id: checks
+        if: ${{ inputs.mode == 'publish' }}
+        run: |
+          if ! python tools/check_static.py; then
+            echo "Published data failed tools/check_static.py — nothing was committed." > "$REASON_FILE"
+            exit 1
+          fi
 
       - name: Commit and publish if anything changed
+        id: push
+        if: ${{ inputs.mode == 'publish' }}
+        env:
+          RESOLVED_EDITION: ${{ steps.gate.outputs.edition }}
         run: |
           git config user.name "schedule-sync[bot]"
           git config user.email "schedule-sync@users.noreply.github.com"
           git add data/schedule.json data/artists.json assets/artists
           if git diff --cached --quiet; then
             echo "No changes: the public schedule already matches Monday."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
           else
-            git commit -m "Schedule sync ($EDITION) from Monday"
+            git commit -m "Schedule sync ($RESOLVED_EDITION) from Monday"
+            git pull --rebase origin main
             git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Write job summary and update Monday Reporting Panel
+        if: always()
+        continue-on-error: true
+        env:
+          MONDAY_PANEL_TOKEN: ${{ secrets.MONDAY_PANEL_TOKEN }}
+          RESOLVED_EDITION: ${{ steps.gate.outputs.edition || inputs.edition }}
+          CHANGED: ${{ steps.push.outputs.changed || 'false' }}
+          JOB_STATUS: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          OUTCOME="error"
+          if [ "$JOB_STATUS" = "success" ]; then
+            OUTCOME="success"
+          fi
+          python3 tools/monday_panel_callback.py \
+            --outcome "$OUTCOME" \
+            --mode "$SYNC_MODE" \
+            --edition "$RESOLVED_EDITION" \
+            --summary-json "$SUMMARY_FILE" \
+            --changed "$CHANGED" \
+            --message-file "$REASON_FILE" \
+            --run-url "$RUN_URL" \
+            --item-id "$MONDAY_ITEM_ID"

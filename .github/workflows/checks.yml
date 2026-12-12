@@ -69,6 +69,9 @@ jobs:
         working-directory: tests
         run: node test_plan.js
 
+      - name: Schedule sync webhook Worker unit tests (Node)
+        run: node --test worker/tests/test_worker.mjs
+
       - name: Pick two sets, check the plan
         working-directory: tests
         run: npx playwright test

@@ -20,8 +20,8 @@
   function T(k, v) { return I18N.t(k, v); }
   var preview = /[?&]preview=1\b/.test(location.search);
   var DATA_URL = (preview ? 'data/preview/' : 'data/') + 'artists.json';
-  // Photos are files the feed wrote; anything else in the data is ignored.
-  var PHOTO_PATH = /^(assets\/artists|data\/preview\/artists)\/[A-Za-z0-9_.-]+$/;
+  // Photos are files the feed wrote (with an optional ?v=<asset_id> cache-buster); anything else is ignored.
+  var PHOTO_PATH = /^(assets\/artists|data\/preview\/artists)\/[A-Za-z0-9_.-]+(?:\?v=[A-Za-z0-9_.-]+)?$/;
 
   var cfg = null, byId = {}, artists = null, loading = null;
   var dlg = null, current = null, shownPicked = null;

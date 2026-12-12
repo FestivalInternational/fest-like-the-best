@@ -10,6 +10,7 @@ feed.config.json), validates the rows, and writes:
 
 Usage:
     python build_feed.py                      preview build (writes to data/preview/, git-ignored)
+    python build_feed.py --check              dry-run validation only (downloads/writes nothing)
     python build_feed.py --publish            writes to data/ (the public files) - refused unless the
                                               edition's public_from date in feed.config.json has passed
     python build_feed.py --edition 2027       pick an edition from feed.config.json (default: default_edition)
@@ -402,9 +403,11 @@ def sync_photos(m, cfg, artists, photo_dir, web_prefix, publish, warnings):
         if record:
             new_manifest[aid] = record
         if entry:
-            a["photo"] = web_prefix + entry["file"]
+            asset = str(entry.get("asset") or "")
+            ver = "?v=%s" % asset if re.match(r"^[A-Za-z0-9_.-]+$", asset) else ""
+            a["photo"] = web_prefix + entry["file"] + ver
             if entry.get("webp") and on_disk(entry, "webp"):
-                a["photo_webp"] = web_prefix + entry["webp"]
+                a["photo_webp"] = web_prefix + entry["webp"] + ver
         else:
             warnings.append("No photo yet: %s" % a["name"])
 
@@ -488,18 +491,33 @@ def build(cfg, edition_key, token):
     stage_display_counts = {}
     earliest = cfg["validation"]["earliest_normal_start"]
 
-    for it in rows:
+    # Verify configured schedule columns exist so a renamed/deleted Monday column reports a clear error
+    # instead of crashing with a KeyError.
+    required_sched = ("date", "start", "end", "stage", "appears_on_schedule")
+    if rows:
+        present_sched = set(colmap(rows[0]).keys())
+        for key in required_sched:
+            cid = sc[key]
+            if cid not in present_sched:
+                errors.append("The schedule board has no column %r (%s): check schedule_columns in feed.config.json" % (cid, key))
+        if sc.get("sponsor") and sc["sponsor"] not in present_sched:
+            warnings.append("The schedule board has no column %r (sponsor): check schedule_columns in feed.config.json" % sc["sponsor"])
+        for lid in sc["artist_links"]:
+            if lid not in present_sched:
+                warnings.append("The schedule board has no column %r (artist_links): check schedule_columns in feed.config.json" % lid)
+
+    for it in ([] if errors else rows):
         c = colmap(it)
         label = it["name"]
-        if (c[sc["appears_on_schedule"]].get("label") or "") != cfg["appears_on_schedule_label"]:
+        if ((c.get(sc["appears_on_schedule"]) or {}).get("label") or "") != cfg["appears_on_schedule_label"]:
             continue
-        date = c[sc["date"]].get("date")
-        start, end = hhmm(c[sc["start"]]), hhmm(c[sc["end"]])
-        stage_label = c[sc["stage"]].get("label") or ""
+        date = (c.get(sc["date"]) or {}).get("date")
+        start, end = hhmm(c.get(sc["start"])), hhmm(c.get(sc["end"]))
+        stage_label = (c.get(sc["stage"]) or {}).get("label") or ""
         stage = cfg["stage_ids"].get(stage_label.strip().lower())
         links = []
         for lid in sc["artist_links"]:
-            links.extend(c[lid].get("linked_item_ids") or [])
+            links.extend((c.get(lid) or {}).get("linked_item_ids") or [])
 
         if not (date and start and end):
             warnings.append("Skipped (no date/time): %s" % label)
@@ -534,7 +552,7 @@ def build(cfg, edition_key, token):
         perfs.append({
             "id": "%s-%s-%s" % (date, stage, start.replace(":", "")),
             "act": act, "origin": "", "stage": stage, "date": date, "start": start, "end": end,
-            "note": (c[sc["sponsor"]].get("display_value") or "").strip().lstrip("-–— ").strip(),
+            "note": ((c.get(sc["sponsor"]) or {}).get("display_value") or "").strip().lstrip("-–— ").strip(),
             "artists": [str(x) for x in links],
             "_label": label,
         })
@@ -582,6 +600,10 @@ def build(cfg, edition_key, token):
                 origins.append(o)
         p["origin"] = " / ".join(origins)
 
+    if not perfs and not errors:
+        errors.append("No published performances found (check %s = %r in Monday)" % (
+            sc["appears_on_schedule"], cfg["appears_on_schedule_label"]))
+
     # Same stage, same day, overlapping times is almost always a data entry slip.
     perfs.sort(key=lambda p: (p["date"], p["start"], p["stage"]))
     seen = {}
@@ -627,15 +649,31 @@ def build(cfg, edition_key, token):
     return schedule, artists_out, errors, warnings
 
 
+def _write_summary(path, payload):
+    if not path:
+        return
+    parent = os.path.dirname(os.path.abspath(path))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--edition", help="key under 'editions' in feed.config.json")
+    ap.add_argument("--edition", help="key under 'editions' in feed.config.json (or 'default')")
     ap.add_argument("--publish", action="store_true", help="write the public files in data/ (gated by public_from)")
+    ap.add_argument("--check", action="store_true", help="dry-run validation only (does not download photos or write files)")
+    ap.add_argument("--summary-json", help="optional path to write a JSON run summary (errors, warnings, counts)")
     args = ap.parse_args()
+
+    if args.check and args.publish:
+        raise SystemExit("Cannot combine --check and --publish.")
 
     with open(os.path.join(HERE, "feed.config.json"), encoding="utf-8") as f:
         cfg = json.load(f)
-    edition = args.edition or cfg["default_edition"]
+    edition = cfg["default_edition"] if (not args.edition or args.edition == "default") else args.edition
     if edition not in cfg["editions"]:
         raise SystemExit("Unknown edition %r. Known: %s" % (edition, ", ".join(cfg["editions"])))
     token = os.environ.get("MONDAY_TOKEN")
@@ -650,8 +688,53 @@ def main():
     for e in errors:
         print("  ERROR:  ", e)
     if errors:
+        _write_summary(args.summary_json, {
+            "edition": edition,
+            "mode": "check" if args.check else ("publish" if args.publish else "preview"),
+            "status": "error",
+            "performances": len(schedule["performances"]),
+            "days": len(schedule["days"]),
+            "artists": len(artists["artists"]),
+            "stages": schedule.get("stages") or {},
+            "photo_summary": "",
+            "errors": errors,
+            "warnings": warnings,
+            "updated": schedule["updated"],
+        })
         print("%d error(s): nothing written. Fix the rows in Monday and run again." % len(errors))
         return 1
+
+    if args.check:
+        photo_warnings = []
+        has_photo = 0
+        for aid in sorted(artists["artists"]):
+            a = artists["artists"][aid]
+            cands = a.pop("_photos", [])
+            if cands:
+                has_photo += 1
+            else:
+                photo_warnings.append("No photo yet: %s" % a["name"])
+        for w in photo_warnings:
+            print("  WARNING:", w)
+        summary = "Photos (dry run): %d of %d artists have a photo in Monday (none downloaded)." % (
+            has_photo, len(artists["artists"]))
+        print(summary)
+        _write_summary(args.summary_json, {
+            "edition": edition,
+            "mode": "check",
+            "status": "ok",
+            "performances": len(schedule["performances"]),
+            "days": len(schedule["days"]),
+            "artists": len(artists["artists"]),
+            "stages": schedule.get("stages") or {},
+            "photo_summary": summary,
+            "errors": [],
+            "warnings": warnings + photo_warnings,
+            "updated": schedule["updated"],
+        })
+        print("Check passed: %d performances over %d days, %d artists (dry run; nothing written)." % (
+            len(schedule["performances"]), len(schedule["days"]), len(artists["artists"])))
+        return 0
 
     # Publish gate: the edition's public_from date must exist and be in the past (Lafayette Central Time).
     publish = args.publish
@@ -680,6 +763,19 @@ def main():
         with open(os.path.join(out_dir, name), "w", encoding="utf-8") as f:
             json.dump(obj, f, indent=1, ensure_ascii=False)
             f.write("\n")
+    _write_summary(args.summary_json, {
+        "edition": edition,
+        "mode": "publish" if publish else "preview",
+        "status": "embargoed" if status == 2 else "ok",
+        "performances": len(schedule["performances"]),
+        "days": len(schedule["days"]),
+        "artists": len(artists["artists"]),
+        "stages": schedule.get("stages") or {},
+        "photo_summary": summary,
+        "errors": [],
+        "warnings": warnings + photo_warnings,
+        "updated": schedule["updated"],
+    })
     print("Wrote %s: %d performances over %d days, %d artists (%s)." % (
         os.path.relpath(out_dir, HERE), len(schedule["performances"]), len(schedule["days"]),
         len(artists["artists"]), "PUBLIC" if publish else "preview"))
