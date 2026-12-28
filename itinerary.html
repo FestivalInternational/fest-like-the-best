@@ -612,7 +612,7 @@ FIL.ready(function () {
     plan.stops.forEach(function (st, i) { (nums[st.p.stage] = nums[st.p.stage] || []).push(i + 1); });
     FIL.stages.forEach(function (l) {
       var used = nums[l.id]; if (!used) return;
-      var html = '<span class="pin" style="background:' + stageColor(l.id) + '" title="' + esc(l.name) + '">' + used.join(', ') + '</span>';
+      var html = '<span class="pin" style="background:' + stageColor(l.id) + '" title="' + esc(l.name) + '">' + FIL.stageBadge(l.id) + used.join(', ') + '</span>';
       L.marker(sm.pt(l.id), { icon: L.divIcon({ className: '', html: html, iconSize: null }), zIndexOffset: 1000, interactive: false }).addTo(mapLayer);
     });
     if (planHelp) {
@@ -669,7 +669,7 @@ FIL.ready(function () {
     var p = st.p, c = stageColor(p.stage), ink = FIL.stageInk(p.stage), name = stageName(p.stage);
     if (!planHelp) {
       return '<div class="stop simple" style="--stage:' + c + ';--stage-ink:' + ink + '"><span class="num">' + (i + 1) + '</span>' +
-        '<div class="when"><span class="time">' + esc(fmt(p.s)) + ' – ' + esc(fmt(p.e)) + '</span><span class="stg">' + esc(name) + '</span></div>' +
+        '<div class="when"><span class="time">' + esc(fmt(p.s)) + ' – ' + esc(fmt(p.e)) + '</span><span class="stg">' + FIL.stageBadge(p.stage) + esc(name) + '</span></div>' +
         '<div class="act">' + actHTML(p) + '</div>' +
         (p.origin ? '<div class="where">' + esc(p.origin) + '</div>' : '') + '</div>';
     }
@@ -691,7 +691,7 @@ FIL.ready(function () {
       ? '<div class="arrive">' + T('it_be_at', { stage: esc(name), time: '<b>' + esc(fmt(st.arrive)) + '</b>' }) + '</div>'
       : '';
     return '<div class="stop" style="--stage:' + c + ';--stage-ink:' + ink + '"><span class="num">' + (i + 1) + '</span>' +
-      '<div class="when"><span class="time">' + esc(fmt(p.s)) + ' – ' + esc(fmt(p.e)) + '</span><span class="stg">' + esc(name) + '</span></div>' +
+      '<div class="when"><span class="time">' + esc(fmt(p.s)) + ' – ' + esc(fmt(p.e)) + '</span><span class="stg">' + FIL.stageBadge(p.stage) + esc(name) + '</span></div>' +
       '<div class="act">' + actHTML(p) + '</div>' +
       (p.origin ? '<div class="where">' + esc(p.origin) + '</div>' : '') +
       '<div class="bar"><i style="left:' + pct(st.watchFrom) + '%;width:' + Math.max(0, pct(st.watchTo) - pct(st.watchFrom)) + '%"></i></div>' +
@@ -1140,6 +1140,10 @@ FIL.ready(function () {
   });
 
   render();
+  window.addEventListener('fil:displaychange', function () {
+    lastMapSig = null;
+    render();
+  });
 });
 </script>
 </body>

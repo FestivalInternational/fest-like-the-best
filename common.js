@@ -80,8 +80,44 @@
       if (typeof v === 'string' && v.trim()) s.name = v.trim();
     });
   }
-  function stageColor(id) { return stageById[id] ? stageById[id].color : FALLBACK; }
-  function stageInk(id) { return stageById[id] ? stageById[id].ink : FALLBACK; }
+  // Colorblind-safe 7-stage palette (Okabe-Ito / Tol), distinct across deuteranopia, protanopia & tritanopia.
+  // Every ink shade is verified >= 5.2:1 contrast against #ffffff (WCAG AA >= 4.5:1).
+  var CB_PALETTE = {
+    internationale: { color: '#0072b2', ink: '#006299' },
+    faisdodo:       { color: '#d55e00', ink: '#b34d00' },
+    lafayette:      { color: '#009e73', ink: '#007556' },
+    biergarten:     { color: '#cc79a7', ink: '#943b6d' },
+    francosphere:   { color: '#e69f00', ink: '#8f6200' },
+    pavillon:       { color: '#7b52ab', ink: '#643d91' },
+    jeunes:         { color: '#64748b', ink: '#475569' }
+  };
+  var STAGE_CODES = {
+    internationale: 'IN',
+    faisdodo:       'FD',
+    lafayette:      'LA',
+    biergarten:     'BG',
+    francosphere:   'FS',
+    pavillon:       'PV',
+    jeunes:         'SJ'
+  };
+  function rootDataset() { return (document && document.documentElement && document.documentElement.dataset) || null; }
+  function isCB() { var ds = rootDataset(); return !!(ds && ds.cb === '1'); }
+  function isLargeText() { var ds = rootDataset(); return !!(ds && ds.text === 'lg'); }
+  function stageColor(id) {
+    if (isCB() && own(CB_PALETTE, id)) return CB_PALETTE[id].color;
+    return stageById[id] ? stageById[id].color : FALLBACK;
+  }
+  function stageInk(id) {
+    if (isCB() && own(CB_PALETTE, id)) return CB_PALETTE[id].ink;
+    return stageById[id] ? stageById[id].ink : FALLBACK;
+  }
+  function stageCode(id) {
+    if (own(STAGE_CODES, id)) return STAGE_CODES[id];
+    return String(id || '').slice(0, 2).toUpperCase();
+  }
+  function stageBadge(id) {
+    return '<span class="stg-code" data-code="' + esc(stageCode(id)) + '" aria-hidden="true"></span>';
+  }
 
   // ---------- walking distances ----------
   function own(obj, k) { return obj && Object.prototype.hasOwnProperty.call(obj, k) ? obj[k] : undefined; }
@@ -99,12 +135,57 @@
     return r ? { meters: r.meters, seconds: r.seconds } : null;
   }
 
-  // ---------- brand bar ----------
+  // ---------- brand bar & display options ----------
   var PAGES = [
     { id: 'lineup', href: 'lineup.html', key: 'nav_lineup', label: 'Lineup' },
     { id: 'itinerary', href: 'itinerary.html', key: 'nav_myday', label: 'My day' },
     { id: 'planner', href: 'planner.html', key: 'nav_map', label: 'Stage map' }
   ];
+  var dispControls = [];
+  function syncDisplayUI() {
+    var cbOn = isCB(), lgOn = isLargeText(), any = cbOn || lgOn;
+    dispControls.forEach(function (c) {
+      c.btn.classList.toggle('is-active', any);
+      c.cb.checked = cbOn;
+      c.text.checked = lgOn;
+    });
+  }
+  function emitDisplayChange() {
+    syncDisplayUI();
+    if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('fil:displaychange', {
+        detail: { cb: isCB(), text: isLargeText() ? 'lg' : '' }
+      }));
+    }
+  }
+  var display = {
+    cb: isCB,
+    largeText: isLargeText,
+    setCB: function (on) {
+      on = !!on;
+      var ds = rootDataset();
+      if (on) { if (ds) ds.cb = '1'; store.setRaw('fil-cb', '1'); }
+      else { if (ds) delete ds.cb; store.remove('fil-cb'); }
+      emitDisplayChange();
+    },
+    setLargeText: function (on) {
+      on = !!on;
+      var ds = rootDataset();
+      if (on) { if (ds) ds.text = 'lg'; store.setRaw('fil-text', 'lg'); }
+      else { if (ds) delete ds.text; store.remove('fil-text'); }
+      emitDisplayChange();
+    }
+  };
+  var DISP_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="#000"/><circle cx="15" cy="17" r="2.5" fill="#000"/></svg>';
+  function closeAllDisp(returnFocus) {
+    dispControls.forEach(function (c) {
+      if (c.pop.hidden) return;
+      c.pop.hidden = true;
+      c.btn.setAttribute('aria-expanded', 'false');
+      if (returnFocus) c.btn.focus({ preventScroll: true });
+    });
+  }
   function mountBrandBar() {
     document.querySelectorAll('.brand-bar[data-page]').forEach(function (bar) {
       if (bar.children.length) return;
@@ -117,7 +198,56 @@
           return '<a href="' + p.href + '"' + (p.id === current ? ' aria-current="page"' : '') +
             ' data-i18n="' + p.key + '">' + p.label + '</a>';
         }).join('') +
-        '</nav>';
+        '</nav>' +
+        '<div class="disp-wrap">' +
+          '<button type="button" class="disp-btn" aria-haspopup="true" aria-expanded="false" data-i18n-aria="disp_btn" aria-label="Display">' +
+            DISP_ICON + '<span class="disp-lbl" data-i18n="disp_btn">Display</span><span class="disp-dot" aria-hidden="true"></span>' +
+          '</button>' +
+          '<div class="disp-pop" role="dialog" data-i18n-aria="disp_title" aria-label="Display options" hidden>' +
+            '<div class="disp-head" data-i18n="disp_title">Display options</div>' +
+            '<label class="disp-row">' +
+              '<span class="disp-txt"><strong data-i18n="disp_cb">Colorblind-friendly colors</strong>' +
+              '<small data-i18n="disp_cb_sub">High-contrast stage colors &amp; stage codes</small></span>' +
+              '<input type="checkbox" class="disp-sw" data-disp="cb" role="switch">' +
+            '</label>' +
+            '<label class="disp-row">' +
+              '<span class="disp-txt"><strong data-i18n="disp_text">Larger text</strong>' +
+              '<small data-i18n="disp_text_sub">Bigger labels across schedule &amp; plan</small></span>' +
+              '<input type="checkbox" class="disp-sw" data-disp="text" role="switch">' +
+            '</label>' +
+          '</div>' +
+        '</div>';
+      var wrap = bar.querySelector('.disp-wrap');
+      var btn = wrap.querySelector('.disp-btn');
+      var pop = wrap.querySelector('.disp-pop');
+      var cb = wrap.querySelector('[data-disp="cb"]');
+      var text = wrap.querySelector('[data-disp="text"]');
+      dispControls.push({ wrap: wrap, btn: btn, pop: pop, cb: cb, text: text });
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var open = pop.hidden;
+        closeAllDisp(false);
+        pop.hidden = !open;
+        btn.setAttribute('aria-expanded', String(open));
+      });
+      cb.addEventListener('change', function () { display.setCB(cb.checked); });
+      text.addEventListener('change', function () { display.setLargeText(text.checked); });
+      if (window.I18N && I18N.applyStatic) I18N.applyStatic(bar);
+    });
+    syncDisplayUI();
+  }
+  if (document.addEventListener) {
+    document.addEventListener('click', function (e) {
+      var open = dispControls.some(function (c) { return !c.pop.hidden; });
+      if (!open) return;
+      var inside = dispControls.some(function (c) { return c.wrap.contains(e.target); });
+      if (!inside) closeAllDisp(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && dispControls.some(function (c) { return !c.pop.hidden; })) {
+        e.preventDefault();
+        closeAllDisp(true);
+      }
     });
   }
   mountBrandBar();
@@ -362,7 +492,9 @@
   }
 
   var crowd = (R && R.crowd_factor_default) || 1.3;
-  window.FIL = { esc: esc, toMin: toMin, store: store, embed: EMBED, stages: stages, stageById: stageById, stageColor: stageColor, stageInk: stageInk, walk: walk, crowd: crowd,
+  window.FIL = { esc: esc, toMin: toMin, store: store, embed: EMBED, stages: stages, stageById: stageById,
+                 stageColor: stageColor, stageInk: stageInk, stageCode: stageCode, stageBadge: stageBadge,
+                 display: display, cb: isCB, walk: walk, crowd: crowd,
                  ready: ready, i18nReady: i18nReady, stamp: stamp, timeRange: timeRange, loadError: loadError,
                  plan: { encode: encodePlan, decode: decodePlan, loadShops: loadShops, shopsFromMerch: shopsFromMerch } };
 })();

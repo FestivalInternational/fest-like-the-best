@@ -693,3 +693,105 @@ test('print.html mobile save-to-gallery flows (Android, iOS Safari, and ?app=1 W
 
   expect(errors, 'no JS errors in mobile save-to-gallery flows').toEqual([]);
 });
+
+// Subtle Display options menu (Colorblind-friendly colors + Larger text):
+// opens/closes via button and Escape, updates stage colors and stage-code badges in place without
+// resetting scroll, persists via FIL.store across reloads, and avoids horizontal overflow at 375px.
+test('display options: colorblind palette, stage codes, larger text, persistence, and 375px fit', async ({ page, request, baseURL }) => {
+  const schedule = await (await request.get(baseURL + '/data/schedule.json')).json();
+  const sat = schedule.days.find((d) => d.weekday === 'Saturday');
+  const phone = (page.viewportSize()?.width || 1000) < 760;
+  const errors = [];
+  page.on('pageerror', (err) => errors.push('pageerror: ' + err.message));
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error') return;
+    const url = msg.location().url || '';
+    if (/Failed to load resource/.test(msg.text()) && url && !url.startsWith(baseURL)) return;
+    errors.push('console: ' + msg.text() + (url ? ' (' + url + ')' : ''));
+  });
+
+  await page.goto('/lineup.html?day=' + sat.date);
+  const dispBtn = page.locator('.disp-btn');
+  const dispPop = page.locator('.disp-pop');
+  const cbSwitch = page.locator('.disp-sw[data-disp="cb"]');
+  const textSwitch = page.locator('.disp-sw[data-disp="text"]');
+
+  // Default OFF: quiet button present, popover hidden, stage code badges completely hidden
+  await expect(dispBtn).toBeVisible();
+  await expect(dispBtn).toHaveAttribute('aria-expanded', 'false');
+  await expect(dispPop).toBeHidden();
+  await expect(page.locator('.stg-code').first()).toBeHidden();
+
+  // Open via button, close via Escape
+  await dispBtn.click();
+  await expect(dispBtn).toHaveAttribute('aria-expanded', 'true');
+  await expect(dispPop).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dispPop).toBeHidden();
+  await expect(dispBtn).toHaveAttribute('aria-expanded', 'false');
+
+  // Open menu, scroll down while keeping the switch in view, and toggle Colorblind-friendly colors without resetting scroll
+  await dispBtn.click();
+  if (phone) {
+    await page.evaluate(() => window.scrollTo(0, 48));
+  } else {
+    await page.evaluate(() => {
+      const gw = document.querySelector('.grid-wrap');
+      if (gw) gw.scrollTop = 120;
+    });
+  }
+  const beforeScroll = await page.evaluate(() => ({
+    y: window.scrollY,
+    grid: document.querySelector('.grid-wrap') ? document.querySelector('.grid-wrap').scrollTop : 0,
+  }));
+  await cbSwitch.check();
+
+  await expect(page.locator('html')).toHaveAttribute('data-cb', '1');
+  await expect(page.locator('.stg-code').first()).toBeVisible();
+  const cbState = await page.evaluate(() => ({
+    stored: localStorage.getItem('fil-cb'),
+    color: window.FIL.stageColor('faisdodo'),
+    ink: window.FIL.stageInk('faisdodo'),
+    code: window.FIL.stageCode('faisdodo'),
+    scrollY: window.scrollY,
+    gridScroll: document.querySelector('.grid-wrap') ? document.querySelector('.grid-wrap').scrollTop : 0,
+  }));
+  expect(cbState.stored).toBe('1');
+  expect(cbState.color).toBe('#d55e00');
+  expect(cbState.ink).toBe('#b34d00');
+  expect(cbState.code).toBe('FD');
+  if (phone) {
+    expect(beforeScroll.y).toBeGreaterThan(0);
+    expect(cbState.scrollY, 'phone scroll preserved on display toggle').toBe(beforeScroll.y);
+  } else {
+    expect(beforeScroll.grid).toBeGreaterThan(0);
+    expect(Math.abs(cbState.gridScroll - beforeScroll.grid), 'desktop grid scroll preserved on display toggle').toBeLessThanOrEqual(20);
+  }
+
+  // Enable Larger text and verify no horizontal overflow at 375px phone width
+  await textSwitch.check();
+  await expect(page.locator('html')).toHaveAttribute('data-text', 'lg');
+  expect(await page.evaluate(() => localStorage.getItem('fil-text'))).toBe('lg');
+  if (phone) {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const overflow375 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow375, 'no horizontal overflow at 375px with Larger text + Colorblind mode').toBeLessThanOrEqual(1);
+  }
+
+  // Reload: both preferences persist with zero-flash attributes from embed.js
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-cb', '1');
+  await expect(page.locator('html')).toHaveAttribute('data-text', 'lg');
+  await expect(page.locator('.stg-code').first()).toBeVisible();
+
+  // Stage Map: stage-code pins visible and toggling colorblind OFF updates cleanly in place
+  await page.goto('/planner.html');
+  await expect(page.locator('html')).toHaveAttribute('data-cb', '1');
+  await expect(page.locator('#map .pin .stg-code').first()).toBeVisible();
+  await dispBtn.click();
+  await cbSwitch.uncheck();
+  await expect(page.locator('html')).not.toHaveAttribute('data-cb', '1');
+  await expect(page.locator('#map .pin .stg-code').first()).toBeHidden();
+
+  expect(errors, 'no JS errors during display options test').toEqual([]);
+});

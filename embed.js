@@ -232,6 +232,10 @@
     set: function (k, v) { setRaw(k, JSON.stringify(v)); }
   };
 
+  // Apply saved display preferences before first paint (zero flash across standalone, embed, and ?app=1).
+  if (raw('fil-cb') === '1') document.documentElement.dataset.cb = '1';
+  if (raw('fil-text') === 'lg') document.documentElement.dataset.text = 'lg';
+
   // Mobile app / in-app WebView detection (Grandstand InAppBrowser on Android/iOS, ?app=1, or social in-app browsers):
   // - window.FILWebView: true in any in-app WebView (so print.html avoids <a href="blob:..." download>, which
   //   triggers "This link type is not supported" in Grandstand's InAppBrowser).

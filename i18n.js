@@ -30,6 +30,12 @@
 
   D.en = {
     lang_label: 'Language',
+    disp_btn: 'Display',
+    disp_title: 'Display options',
+    disp_cb: 'Colorblind-friendly colors',
+    disp_cb_sub: 'High-contrast stage colors & stage codes',
+    disp_text: 'Larger text',
+    disp_text_sub: 'Bigger labels across schedule & plan',
     nav_lineup: 'Lineup', nav_myday: 'My day', nav_map: 'Stage map',
     dur_hm: '{h}h {m}m', dur_h: '{h}h', dur_m: '{m} min', min: '{n} min',
     sets_one: '{n} set', sets_other: '{n} sets',

@@ -131,6 +131,7 @@ button, select { font: inherit; color: inherit; }
 
 /* ---------- brand bar: black sub-nav (fuses under festivalinternational.org's black header) ---------- */
 .brand-bar {
+  position: relative;
   display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; flex-wrap: wrap;
   background: #000000; color: #ffffff; padding: 11px 24px; border-bottom: 0;
   /* Reserve bar height so the page doesn't jump while common.js populates links & language menu */
@@ -180,6 +181,87 @@ button, select { font: inherit; color: inherit; }
 }
 .lang-pick select option { color: #111111; background: #ffffff; }
 .lang-pick:focus-within { outline: 2px solid var(--fil-cyan); outline-offset: 1px; }
+
+/* Subtle Display options popover (mounted in .brand-bar next to .lang-pick by common.js) */
+.disp-wrap { position: relative; display: inline-flex; align-items: center; flex: 0 0 auto; }
+.disp-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  color: #e8e8f0; background: transparent; border: 1px solid rgba(255, 255, 255, .38); border-radius: 6px;
+  padding: 5px 9px; min-height: 31px; cursor: pointer; font: 500 .82rem/1 var(--font-body); white-space: nowrap;
+}
+.disp-btn:hover { background: rgba(255, 255, 255, .14); color: #ffffff; border-color: rgba(255, 255, 255, .6); }
+.disp-btn[aria-expanded="true"] { background: rgba(255, 255, 255, .18); color: #ffffff; border-color: #ffffff; }
+.disp-btn:focus-visible { outline: 2px solid var(--fil-cyan); outline-offset: 2px; }
+.disp-btn svg { flex: none; }
+.disp-dot {
+  display: none; width: 6px; height: 6px; border-radius: 50%; background: var(--fil-cyan); flex: none;
+}
+.disp-btn.is-active .disp-dot { display: inline-block; }
+
+.disp-pop {
+  position: absolute; top: calc(100% + 7px); right: 0; z-index: 1200;
+  width: min(296px, calc(100vw - 24px)); padding: 12px 14px 10px;
+  background: #ffffff; color: var(--ink); border: 1px solid #d4d6e2; border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(18, 20, 36, .24); text-align: left;
+}
+.disp-pop[hidden] { display: none; }
+.disp-head {
+  font-family: var(--font-nav); font-size: .76rem; font-weight: 700; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--muted); padding-bottom: 8px; border-bottom: 1px solid var(--line);
+}
+.disp-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 0 8px; cursor: pointer; text-transform: none; letter-spacing: 0; margin: 0;
+}
+.disp-row + .disp-row { border-top: 1px solid var(--line); }
+.disp-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.disp-txt strong { font-size: .86rem; font-weight: 600; color: var(--ink); line-height: 1.25; }
+.disp-txt small { font-size: .74rem; font-weight: 400; color: var(--muted); line-height: 1.3; }
+/* Accessible toggle switch */
+.disp-sw {
+  -webkit-appearance: none; appearance: none; flex: none; position: relative;
+  width: 38px; height: 22px; margin: 0; border-radius: 999px; cursor: pointer;
+  background: #c8cbd8; border: 1px solid #b0b5c7; transition: background-color .15s, border-color .15s;
+}
+.disp-sw::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+  border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, .24);
+  transition: transform .15s;
+}
+.disp-sw:checked { background: var(--fil-purple); border-color: var(--fil-purple); }
+.disp-sw:checked::after { transform: translateX(16px); }
+.disp-sw:focus-visible { outline: 3px solid var(--fil-orange); outline-offset: 2px; }
+
+/* Subtle 2-letter stage code badges: completely hidden unless Colorblind-friendly mode is ON */
+.stg-code { display: none; }
+html[data-cb="1"] .stg-code {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: .68em; font-weight: 800; line-height: 1; letter-spacing: .04em;
+  padding: 2px 4px; margin-right: 5px; border-radius: 3px; vertical-align: 1px;
+  background: rgba(255, 255, 255, .22); color: inherit; border: 1px solid currentColor;
+}
+html[data-cb="1"] .stg-code::before { content: attr(data-code); }
+html[data-cb="1"] .card .stg .stg-code,
+html[data-cb="1"] .pick .st .stg-code,
+html[data-cb="1"] .stop .when .stg .stg-code,
+html[data-cb="1"] .op-stg .stg-code,
+html[data-cb="1"] .op-legend .stg-code,
+html[data-cb="1"] .op-legend-bar .stg-code,
+html[data-cb="1"] th.row .stg-code {
+  background: var(--stage-ink, var(--fil-purple)); color: #ffffff; border-color: transparent;
+}
+html[data-cb="1"] .pin .stg-code {
+  background: none; border: none; padding: 0; margin-right: 3px; font-size: .88em; vertical-align: baseline;
+}
+
+/* Optional Larger text mode (html[data-text="lg"]) */
+html[data-text="lg"] { font-size: 114%; }
+html[data-text="lg"] .brand-bar { font-size: 16px; }
+html[data-text="lg"] .brand-nav a { font-size: 14.5px; }
+html[data-text="lg"] .disp-btn { font-size: 13.5px; }
+html[data-text="lg"] .lang-pick select { font-size: 13.5px; }
+html[data-text="lg"] .disp-pop { width: min(320px, calc(100vw - 20px)); }
 
 /* On the two-column pages (planner, itinerary) the bar spans full width above both columns */
 body > .brand-bar { grid-column: 1 / -1; }
@@ -281,8 +363,13 @@ header h1 small {
     flex: 0 1 auto; text-align: center; font-size: .76rem; letter-spacing: .03em; padding: 5px 7px;
     overflow: hidden; text-overflow: ellipsis;
   }
-  /* Compact globe + 2-letter code on phones so nav tabs never truncate into "LINE..." / "MY D..." */
-  .lang-pick { order: 4; flex: 0 0 auto; padding: 5px 7px; gap: 4px; min-height: 30px; }
+  /* Compact display icon + globe/2-letter code on phones so nav tabs never truncate into "LINE..." / "MY D..." */
+  .disp-wrap { position: static; order: 4; flex: 0 0 auto; }
+  .disp-btn { padding: 5px 7px; min-height: 30px; min-width: 30px; gap: 3px; }
+  .disp-btn .disp-lbl { display: none; }
+  .disp-btn svg { width: 14px; height: 14px; }
+  .disp-pop { top: calc(100% + 2px); right: 10px; width: min(296px, calc(100vw - 20px)); }
+  .lang-pick { order: 5; flex: 0 0 auto; padding: 5px 7px; gap: 4px; min-height: 30px; }
   .lang-pick svg { width: 14px; height: 14px; flex: none; }
   .lang-pick .lang-code {
     display: inline; font: 600 .74rem/1 var(--font-nav); letter-spacing: .05em; text-transform: uppercase;
@@ -290,7 +377,11 @@ header h1 small {
   .lang-pick select {
     position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; padding: 0; margin: 0; font-size: 16px;
   }
-  /* website embed & mobile app: page links + compact language pill on one crisp black row */
+  /* Keep top bar compact at phone widths even in Larger text mode */
+  html[data-text="lg"] .brand-tag { font-size: 17.5px; }
+  html[data-text="lg"] .brand-nav a { font-size: 12px; padding: 5px 6px; }
+  html[data-text="lg"] .lang-pick .lang-code { font-size: 12px; }
+  /* website embed & mobile app: page links + compact pills on one crisp black row */
   .fil-embed .brand-tag, .fil-app .brand-tag { display: none; }
   .fil-embed .brand-bar, .fil-app .brand-bar { padding: 6px 10px; min-height: 42px; flex-wrap: nowrap; }
   .fil-embed .preview-note, .fil-app .preview-note { margin-top: -6px; }

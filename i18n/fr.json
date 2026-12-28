@@ -1,5 +1,11 @@
 {
   "lang_label": "Langue",
+  "disp_btn": "Affichage",
+  "disp_title": "Options d’affichage",
+  "disp_cb": "Couleurs adaptées au daltonisme",
+  "disp_cb_sub": "Couleurs à fort contraste et codes de scène",
+  "disp_text": "Texte plus grand",
+  "disp_text_sub": "Libellés agrandis dans le programme et le plan",
   "nav_lineup": "Programme",
   "nav_myday": "Ma journée",
   "nav_map": "Carte",

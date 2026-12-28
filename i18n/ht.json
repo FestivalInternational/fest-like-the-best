@@ -1,5 +1,11 @@
 {
   "lang_label": "Lang",
+  "disp_btn": "Afichaj",
+  "disp_title": "Opsyon afichaj",
+  "disp_cb": "Koulè pou daltonis",
+  "disp_cb_sub": "Koulè sèn ki klè anpil ak kòd sèn yo",
+  "disp_text": "Tèks pi gwo",
+  "disp_text_sub": "Etikèt pi gwo nan pwogram nan ak plan an",
   "nav_lineup": "Pwogram",
   "nav_myday": "Jou mwen",
   "nav_map": "Kat",

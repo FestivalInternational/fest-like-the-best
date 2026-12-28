@@ -68,6 +68,7 @@
   .slider-row input { flex: 1; accent-color: var(--orange); }
   .hint { font-size: .78rem; color: var(--muted); margin-top: 4px; }
   table { width: 100%; border-collapse: collapse; font-family: var(--font-nav); font-size: .75rem; font-variant-numeric: tabular-nums; }
+  html[data-text="lg"] table { font-size: 12px; }
   th, td { padding: 4px 2px; text-align: center; border-bottom: 1px solid var(--line); }
   th { color: var(--muted); font-weight: 600; font-size: .7rem; }
   th.row { text-align: left; white-space: normal; line-height: 1.15; padding: 5px 6px 5px 0; overflow-wrap: break-word; }
@@ -89,6 +90,20 @@
   .pin.from, .pin.to { width: 26px; height: 26px; }
   .pin.from { background: var(--blue); }
   .pin.to { background: var(--orange); }
+  html[data-cb="1"] .pin {
+    width: auto; min-width: 24px; height: 22px; padding: 0 5px; border-radius: 999px;
+    background: var(--stage-ink, var(--purple)); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    font: 800 10px/1 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  html[data-cb="1"] .pin.from, html[data-cb="1"] .pin.to {
+    width: auto; height: 26px; min-width: 28px; padding: 0 7px; font-size: 11px;
+    box-shadow: 0 0 0 2.5px #fff, 0 0 0 5px var(--blue), 0 3px 8px rgba(0,0,0,.4);
+  }
+  html[data-cb="1"] .pin.to {
+    box-shadow: 0 0 0 2.5px #fff, 0 0 0 5px var(--orange), 0 3px 8px rgba(0,0,0,.4);
+  }
+  html[data-cb="1"] .pin .stg-code { margin-right: 0; font-size: inherit; }
   .leaflet-div-icon { background: none; border: none; }
   .merch-pin {
     display: inline-block; transform: translate(-50%, 80%); background: var(--orange); color: #fff; border: 2px solid #fff;
@@ -182,7 +197,7 @@ FIL.ready(function () {
 
   var markers = {};
   locs.forEach(function (l) {
-    var m = L.marker(sm.pt(l.id), { icon: L.divIcon({ className: '', html: '<span class="pin" data-id="' + l.id + '" title="' + esc(l.name) + '"></span>', iconSize: null }),
+    var m = L.marker(sm.pt(l.id), { icon: L.divIcon({ className: '', html: '<span class="pin" data-id="' + l.id + '" style="--stage:' + FIL.stageColor(l.id) + ';--stage-ink:' + FIL.stageInk(l.id) + '" title="' + esc(l.name) + '">' + FIL.stageBadge(l.id) + '</span>', iconSize: null }),
       title: l.name, alt: l.name, keyboard: true }).addTo(map);
     m.on('click', function () { pick(l.id); });
     markers[l.id] = m;
@@ -209,13 +224,15 @@ FIL.ready(function () {
     update();
   }
 
-  function update() {
+  function update(keepView) {
     var a = fromSel.value, b = toSel.value;
 
     Object.keys(markers).forEach(function (id) {
       var el = markers[id].getElement(); if (!el) return;
       var pin = el.querySelector('.pin');
       pin.className = 'pin' + (id === a ? ' from' : id === b ? ' to' : '');
+      pin.style.setProperty('--stage', FIL.stageColor(id));
+      pin.style.setProperty('--stage-ink', FIL.stageInk(id));
       markers[id].setZIndexOffset(id === a || id === b ? 1000 : 0);
     });
 
@@ -242,9 +259,9 @@ FIL.ready(function () {
       alts.forEach(function (x) { sm.draw(sm.shape(a, b, x.points), routeGroup, { color: '#f26631', weight: 4, opacity: .9, dash: '6 6', casing: false }); });
       var shape = sm.shape(a, b);
       sm.draw(shape, routeGroup, { color: '#542e91', weight: 5 });
-      // Zoom to a route only when a new pair of stages is picked; Swap keeps the patron's pan and zoom.
+      // Zoom to a route only when a new pair of stages is picked; Swap & Display changes keep pan and zoom.
       var pair = [a, b].sort().join('|');
-      if (pair !== fittedPair) map.fitBounds(L.latLngBounds(shape.all), { padding: [60, 60], maxZoom: 1 });
+      if (!keepView && pair !== fittedPair) map.fitBounds(L.latLngBounds(shape.all), { padding: [60, 60], maxZoom: 1 });
       fittedPair = pair;
     }
     drawMatrix(a, b);
@@ -258,7 +275,7 @@ FIL.ready(function () {
     };
     var h = '<tr><th></th>' + locs.map(function (l) { return '<th title="' + esc(l.name) + '">' + esc(shortCol(l)) + '</th>'; }).join('') + '</tr>';
     locs.forEach(function (r) {
-      h += '<tr><th class="row">' + esc(r.name) + '</th>';
+      h += '<tr><th class="row" style="--stage-ink:' + FIL.stageInk(r.id) + '">' + FIL.stageBadge(r.id) + esc(r.name) + '</th>';
       locs.forEach(function (c) {
         if (r.id === c.id) { h += '<td class="self">·</td>'; return; }
         var rt = getRoute(r.id, c.id);
@@ -283,6 +300,13 @@ FIL.ready(function () {
   document.getElementById('foot').textContent = T('pl_foot', { date: D.built });
 
   update();
+  window.addEventListener('fil:displaychange', function () {
+    var aside = document.querySelector('aside');
+    var keepA = aside ? aside.scrollTop : 0, keepY = window.scrollY;
+    update(true);
+    if (aside) aside.scrollTop = keepA;
+    window.scrollTo(window.scrollX, keepY);
+  });
 });
 </script>
 </body>

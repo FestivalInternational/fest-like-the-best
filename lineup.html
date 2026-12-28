@@ -18,6 +18,7 @@
 <style>
   /* Colours, fonts and base styles come from brand.css */
   :root { --hour: 168px; }           /* grid height of one hour: room for band photo cards on desktop and full names on 30-min sets */
+  html[data-text="lg"] { --hour: 192px; }
   body { min-height: 100vh; }
 
   /* ---------- header ---------- */
@@ -520,6 +521,7 @@
     .day strong { font-size: .94rem; }
     .toolbar { padding: 7px 12px; gap: 5px; min-height: 50px; }
     .toolbar:not(.search-open) { flex-wrap: nowrap; }
+    html[data-text="lg"] .toolbar:not(.search-open) { flex-wrap: wrap; }
     /* Search collapses behind the magnifying-glass icon on phones until tapped, leaving one slim toolbar row */
     .search-wrap { display: none; order: 0; flex: 1 0 100%; }
     .toolbar.search-open .search-wrap { display: flex; }
@@ -819,14 +821,17 @@ FIL.ready(function () {
 
     var h = '<div class="grid-wrap"><div class="grid" style="grid-template-columns: 58px repeat(' + stages.length + ', minmax(120px, 1fr))">';
     h += '<div class="corner"></div>';
-    stages.forEach(function (s) { h += '<div class="stage-head" style="--stage:' + s.color + ';--stage-ink:' + s.ink + '">' + esc(s.name) + '</div>'; });
+    stages.forEach(function (s) {
+      h += '<div class="stage-head" style="--stage:' + FIL.stageColor(s.id) + ';--stage-ink:' + FIL.stageInk(s.id) + '">' + FIL.stageBadge(s.id) + esc(s.name) + '</div>';
+    });
 
     h += '<div class="times" style="height:' + height + 'px">';
     for (var t = t0; t <= t1; t += 60) h += '<div style="top:' + Math.max(8, Math.min(height - 8, (t - t0) * ppm)) + 'px">' + esc(fmt(t)) + '</div>';
     h += '</div>';
 
     stages.forEach(function (s) {
-      h += '<div class="col" style="--stage:' + s.color + ';height:' + height + 'px">';
+      var sc = FIL.stageColor(s.id), si = FIL.stageInk(s.id);
+      h += '<div class="col" style="--stage:' + sc + ';height:' + height + 'px">';
       for (var t = t0; t < t1; t += 30) h += '<div class="hourline' + (t % 60 ? ' half' : '') + '" style="top:' + (t - t0) * ppm + 'px"></div>';
       dayPerfs.filter(function (p) { return p.stage === s.id; }).forEach(function (p) {
         var dur = p.e - p.s;
@@ -860,7 +865,7 @@ FIL.ready(function () {
             : imgTag;
           bodyHTML = '<span class="photo-frame">' + pic + '</span><span class="txt">' + textBits + '</span>';
         }
-        h += '<div class="' + cls + '" style="--stage:' + s.color + ';--stage-ink:' + s.ink + ';top:' + (top + 1) + 'px;height:' + ht + 'px">' +
+        h += '<div class="' + cls + '" style="--stage:' + sc + ';--stage-ink:' + si + ';top:' + (top + 1) + 'px;height:' + ht + 'px">' +
           '<button type="button" class="set-hit" data-id="' + p.id + '" aria-pressed="' + on + '" title="' + esc(tip) + '">' +
           // no-break spaces: if a long time must wrap ("11:45 AM–12:45 PM"), it breaks only at the dash
           '<span class="when"><span class="set-cb" aria-hidden="true">' + (on ? '✓' : '') + '</span><span class="when-txt">' + esc(tight(fmtRange(p))).replace(/ /g, '&nbsp;') + '</span></span><span class="body">' +
@@ -979,10 +984,10 @@ FIL.ready(function () {
         : imgTag;
       thumbHTML = '<span class="mthumb-slot" aria-hidden="true"><span class="mthumb">' + pic + '</span></span>';
     }
-    return '<div class="card' + (on ? ' picked' : '') + (twins.length ? ' twin' : '') + (ph ? ' has-mthumb' : '') + '" style="--stage:' + s.color + ';--stage-ink:' + s.ink + '">' +
+    return '<div class="card' + (on ? ' picked' : '') + (twins.length ? ' twin' : '') + (ph ? ' has-mthumb' : '') + '" style="--stage:' + FIL.stageColor(s.id) + ';--stage-ink:' + FIL.stageInk(s.id) + '">' +
       '<button type="button" class="card-hit" data-id="' + p.id + '" aria-pressed="' + on + '">' +
       '<span class="tick">' + (on ? '✓' : '') + '</span><span>' +
-      '<div class="when-row"><span class="when">' + esc(whenTxt) + '</span>' + (opts.hideStage ? '' : '<span class="stg">' + esc(s.name) + '</span>') + '</div>' +
+      '<div class="when-row"><span class="when">' + esc(whenTxt) + '</span>' + (opts.hideStage ? '' : '<span class="stg">' + FIL.stageBadge(s.id) + esc(s.name) + '</span>') + '</div>' +
       '<div class="act">' + esc(p.act) + (p.origin ? '<span class="meta">' + esc(p.origin) + '</span>' : '') + '</div>' +
       (twins.length ? '<div class="twin-tag">✓ ' + esc(T('dup_badge', { when: twins.map(when).join('; ') })) + '</div>' : '') +
       (c.length ? '<div class="warn">' + esc(T('lu_overlaps', { acts: c.map(function (q) { return q.act; }).join(', ') })) + '</div>' : '') +
@@ -1012,7 +1017,7 @@ FIL.ready(function () {
     var cardIdx = 0;
     view.innerHTML = groups.map(function (g) {
       var gs = byStage && stageById[g.k];
-      var head = gs ? '<h2 class="stage-h" style="--stage-ink:' + gs.ink + '">' + esc(gs.name) + '</h2>' : '<h2>' + esc(fmt(g.k)) + '</h2>';
+      var head = gs ? '<h2 class="stage-h" style="--stage-ink:' + FIL.stageInk(gs.id) + '">' + FIL.stageBadge(gs.id) + esc(gs.name) + '</h2>' : '<h2>' + esc(fmt(g.k)) + '</h2>';
       return '<div class="slot">' + head + '<div class="cards">' + g.items.map(function (p) {
         return cardHTML(p, { hideStage: byStage, eager: cardIdx++ < 4 });
       }).join('') + '</div></div>';
@@ -1044,7 +1049,7 @@ FIL.ready(function () {
     var cardIdx = 0;
     view.innerHTML = banner + groups.map(function (g) {
       var head = byStage
-        ? '<h2 class="stage-h" style="--stage-ink:' + stageById[g.k].ink + '">' + esc(stageById[g.k].name) + '</h2>'
+        ? '<h2 class="stage-h" style="--stage-ink:' + FIL.stageInk(g.k) + '">' + FIL.stageBadge(g.k) + esc(stageById[g.k].name) + '</h2>'
         : '<h2 class="day-h">' + esc(I18N.weekday(g.k) + ' · ' + I18N.monthDay(g.k)) + '</h2>';
       return '<div class="slot">' + head + '<div class="cards">' + g.items.map(function (p) {
         return cardHTML(p, { hideStage: byStage, showDay: byStage, eager: cardIdx++ < 4 });
@@ -1061,8 +1066,8 @@ FIL.ready(function () {
       : T('lu_nothing_day');
     document.getElementById('picks').innerHTML = list.length ? list.map(function (p) {
       var s = stageById[p.stage], c = conflictsOf(p);
-      return '<div class="pick" style="--stage:' + s.color + ';--stage-ink:' + s.ink + '"><div class="t">' + esc(fmtRange(p)) + '</div>' +
-        '<div class="act">' + esc(p.act) + '</div><div class="st">' + esc(s.name) + '</div>' +
+      return '<div class="pick" style="--stage:' + FIL.stageColor(s.id) + ';--stage-ink:' + FIL.stageInk(s.id) + '"><div class="t">' + esc(fmtRange(p)) + '</div>' +
+        '<div class="act">' + esc(p.act) + '</div><div class="st">' + FIL.stageBadge(s.id) + esc(s.name) + '</div>' +
         (c.length ? '<div class="warn">' + esc(T('lu_overlaps', { acts: c.map(function (q) { return q.act; }).join(', ') })) + '</div>' : '') +
         '<button class="x" type="button" data-remove="' + p.id + '" aria-label="' + esc(T('lu_remove', { act: p.act })) + '">×</button></div>';
     }).join('') : '<div class="none">' + esc(T('lu_tap_build')) + '</div>';
@@ -1252,6 +1257,7 @@ FIL.ready(function () {
   });
 
   render();
+  window.addEventListener('fil:displaychange', function () { render(); });
   // The brand font can arrive after the first draw and is a little wider than the fallback: fit again.
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (activeView() === 'grid') fitSets(); });
 });

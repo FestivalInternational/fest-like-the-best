@@ -1,5 +1,11 @@
 {
   "lang_label": "Sprache",
+  "disp_btn": "Anzeige",
+  "disp_title": "Anzeigeoptionen",
+  "disp_cb": "Farbenblind-freundliche Farben",
+  "disp_cb_sub": "Kontrastreiche Bühnenfarben & Bühnencodes",
+  "disp_text": "Größerer Text",
+  "disp_text_sub": "Größere Beschriftungen in Programm & Plan",
   "nav_lineup": "Programm",
   "nav_myday": "Mein Tag",
   "nav_map": "Karte",
