@@ -8,14 +8,18 @@
 //     used and marked with an X-FIL-Saved header (the time it was saved), which pages show as a note.
 //   Static media, self-hosted Leaflet & web fonts (assets/vendor/*, assets/fonts/*, assets/map/*,
 //     assets/artists/*, assets/icons/*, logo/swirl): true cache-first once saved (zero background
-//     radio chatter on repeat navigations; bump VERSION when replacing an existing asset filename).
+//     radio chatter on repeat navigations; bump cache versions when replacing an existing asset).
+//     Core shell/data/branding live in CORE_CACHE; runtime-cached artist photos and web fonts live
+//     in MEDIA_CACHE with a FIFO cap (MAX_MEDIA_ENTRIES) so phones never accumulate unbounded media.
 //   Pages, scripts, styles & lazy locales (HTML, root JS/CSS, i18n/*.json, manifest): stale-while-revalidate
 //     (saved copy straight away, refreshed quietly in the background for the next visit; i18n/*.json
-//     is not in CORE so only the language(s) a patron actually uses are cached offline).
+//     is not in CORE so only the language(s) a patron actually uses are cached offline in CORE_CACHE).
 //   Not handled: tools/, data/preview/, tests/, non-GET requests, and third-party origins.
-var VERSION = 'fil-v11';
+var CORE_CACHE = 'fil-core-v12';
+var MEDIA_CACHE = 'fil-media-v12';
+var MAX_MEDIA_ENTRIES = 150;
 var CORE = [
-  './', 'index.html', 'lineup.html', 'itinerary.html', 'planner.html', 'print.html',
+  './', 'lineup.html', 'itinerary.html', 'planner.html', 'print.html',
   'brand.css', 'embed.js', 'i18n.js', 'routes.js', 'common.js', 'plan.js', 'card.js', 'artist.js', 'overlay.js', 'site-overlay.js',
   'data/schedule.json', 'data/artists.json', 'assets/poster-routes.json', 'assets/map/base.webp',
   'assets/logo.png', 'assets/swirl.png', 'manifest.json', 'assets/icons/icon-192.png',
@@ -54,15 +58,16 @@ function cachePool(cache, urls, concurrency) {
 }
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(VERSION).then(function (cache) {
+  e.waitUntil(caches.open(CORE_CACHE).then(function (cache) {
     return cachePool(cache, CORE, INSTALL_CONCURRENCY);
   }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k.indexOf('fil-') === 0 && k !== VERSION; })
-      .map(function (k) { return caches.delete(k); }));
+    return Promise.all(keys.filter(function (k) {
+      return k.indexOf('fil-') === 0 && k !== CORE_CACHE && k !== MEDIA_CACHE;
+    }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 
@@ -70,26 +75,41 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('message', function (e) {
   var d = e.data || {};
   if (d.type !== 'save' || !Array.isArray(d.urls)) return;
-  e.waitUntil(caches.open(VERSION).then(function (cache) {
+  e.waitUntil(Promise.all([caches.open(CORE_CACHE), caches.open(MEDIA_CACHE)]).then(function (pair) {
+    var coreCache = pair[0], mediaCache = pair[1];
+    var mediaAdded = false;
     return Promise.all(d.urls.filter(handled).map(function (url) {
       var k = keyOf(url, false);
-      return cache.match(k).then(function (hit) {
+      var isM = isMedia(relPath(k));
+      var target = isM ? mediaCache : coreCache;
+      return target.match(k).then(function (hit) {
         if (hit) return;
         return fetch(url, { mode: 'same-origin' }).then(function (r) {
           if (!r.ok) return;
-          return cleanResponse(r).then(function (c) { return cache.put(k, c); });
+          return cleanResponse(r).then(function (c) {
+            if (isM) mediaAdded = true;
+            return target.put(k, c);
+          });
         }).catch(function () {});
       });
-    }));
+    })).then(function () {
+      return mediaAdded ? trimMediaCache(mediaCache) : undefined;
+    });
   }));
 });
 
 function sameSite(url) { return url.indexOf(self.registration.scope) === 0; }
+function relPath(url) { return url.slice(self.registration.scope.length).split(/[?#]/)[0]; }
 function handled(url) {
   if (!sameSite(url)) return false;
-  var path = url.slice(self.registration.scope.length).split(/[?#]/)[0];
+  var path = relPath(url);
   return !/^(tools|data\/preview|tests|\.)/.test(path) && path !== 'sw.js';
 }
+function isMedia(path) {
+  return /^assets\/artists\//.test(path) ||
+    (/^assets\/fonts\//.test(path) && !/\.css$/i.test(path));
+}
+function cacheNameFor(url) { return isMedia(relPath(url)) ? MEDIA_CACHE : CORE_CACHE; }
 function isImmutable(path) {
   return /^assets\/(vendor|fonts|map|artists|icons)\//.test(path) ||
     path === 'assets/logo.png' || path === 'assets/swirl.png';
@@ -106,17 +126,30 @@ function key(req) { return keyOf(req.url, req.mode === 'navigate'); }
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET' || !handled(req.url)) return;
-  var path = req.url.slice(self.registration.scope.length).split(/[?#]/)[0];
+  var path = relPath(req.url);
   if (/^data\/[^/]+\.json$|^assets\/poster-routes\.json$/.test(path)) e.respondWith(networkFirst(req, e));
   else if (/^i18n\/[^/]+\.json$/.test(path)) e.respondWith(savedFirst(req, e));
   else if (isImmutable(path)) e.respondWith(cacheFirst(req, e));
   else e.respondWith(savedFirst(req, e));
 });
 
+function trimMediaCache(cache) {
+  return cache.keys().then(function (keys) {
+    var excess = keys.length - MAX_MEDIA_ENTRIES;
+    if (excess <= 0) return;
+    return Promise.all(keys.slice(0, excess).map(function (req) { return cache.delete(req); }));
+  });
+}
+
 function save(k, r) {
   if (!r || !r.ok) return Promise.resolve();
+  var name = cacheNameFor(k);
   return cleanResponse(r).then(function (copy) {
-    return caches.open(VERSION).then(function (cache) { return cache.put(k, copy); });
+    return caches.open(name).then(function (cache) {
+      return cache.put(k, copy).then(function () {
+        return name === MEDIA_CACHE ? trimMediaCache(cache) : undefined;
+      });
+    });
   });
 }
 

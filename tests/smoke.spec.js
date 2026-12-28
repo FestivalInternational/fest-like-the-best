@@ -584,3 +584,112 @@ test('lazy i18n: English skips JSON fetch and fr/pt/de/ht switch cleanly', async
 
   expect(errors, 'no JS or console errors across locales').toEqual([]);
 });
+
+// Mobile Save-to-Gallery experience in print.html:
+//   - Regular Android browser: 1-tap direct PNG download on primary "Save image", secondary "Share" when supported
+//   - Regular iPhone Safari: navigator.share({ files }) as primary with "Save Image" helper text
+//   - Mobile app / Grandstand WebView (?app=1): full-screen screenshot mode + 1-tap copy link (#e=...) for Chrome/Safari
+test('print.html mobile save-to-gallery flows (Android, iOS Safari, and ?app=1 WebView)', async ({ browser, page, request, baseURL }) => {
+  const phone = (page.viewportSize()?.width || 1000) < 760;
+  test.skip(!phone, 'mobile-only save-to-gallery test');
+
+  const schedule = await (await request.get(baseURL + '/data/schedule.json')).json();
+  const thu = schedule.days.find((d) => d.weekday === 'Thursday');
+  const thuPerfs = schedule.performances.filter((p) => p.date === thu.date).sort((a, b) => toMin(a.start) - toMin(b.start));
+  const t1 = thuPerfs[0];
+  const t2 = thuPerfs.find((p) => p.stage !== t1.stage && toMin(p.start) >= toMin(t1.end)) || thuPerfs[1];
+  const errors = [];
+  page.on('pageerror', (err) => errors.push('pageerror: ' + err.message));
+
+  // --- 1. Regular Android browser (Pixel 7): primary Save image downloads PNG, secondary Share uses navigator.share ---
+  await page.addInitScript(() => {
+    window.__sharedFiles = [];
+    Object.defineProperty(navigator, 'canShare', { value: (d) => !!(d && d.files && d.files.length), configurable: true });
+    Object.defineProperty(navigator, 'share', {
+      value: (d) => { window.__sharedFiles.push((d && d.files && d.files.length) || 0); return Promise.resolve(); },
+      configurable: true,
+    });
+  });
+  await page.goto('/lineup.html');
+  await page.evaluate((ids) => localStorage.setItem('fil-picks', JSON.stringify(ids)), [t1.id, t2.id]);
+  await page.goto('/print.html?view=mine&layout=card&day=' + thu.date);
+  await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
+  await expect(page.locator('#saveImgBtn')).toHaveText(/Save image/);
+  await expect(page.locator('#shareImgBtn')).toBeVisible();
+  await expect(page.locator('#copyBrowserBtn')).toBeHidden();
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#saveImgBtn').click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/\.png$/);
+
+  await page.locator('#shareImgBtn').click();
+  expect(await page.evaluate(() => window.__sharedFiles)).toEqual([1]);
+
+  // --- 2. Mobile app / Grandstand WebView (?app=1): full-screen screenshot + copy link for Chrome / Safari ---
+  await page.addInitScript(() => {
+    window.__copiedText = null;
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: (t) => { window.__copiedText = t; return Promise.resolve(); } },
+      configurable: true,
+    });
+  });
+  await page.goto('/print.html?app=1&view=mine&layout=card&day=' + thu.date);
+  await expect(page.locator('#sheets')).toHaveAttribute('data-ready', '1');
+  await expect(page.locator('#saveImgBtn')).toHaveText(/Full-screen to save/);
+  await expect(page.locator('#shareImgBtn')).toBeHidden();
+  await expect(page.locator('#copyBrowserBtn')).toBeVisible();
+
+  // Full-screen viewer opens cleanly and closes
+  await page.locator('#saveImgBtn').click();
+  await expect(page.locator('#imgFs')).toBeVisible();
+  await page.locator('#imgFsClose').click();
+  await expect(page.locator('#imgFs')).toBeHidden();
+
+  // Copy link encodes picks in #e=... without ?app=1
+  await page.locator('#copyBrowserBtn').click();
+  await expect(page.locator('#copyBrowserBtn')).toContainText(/Copied/);
+  const copiedUrl = await page.evaluate(() => window.__copiedText);
+  expect(copiedUrl).toBeTruthy();
+  expect(copiedUrl).not.toContain('app=1');
+  expect(copiedUrl).toContain('#e=');
+
+  // Opening the copied URL in a fresh browser context (no localStorage picks) loads the patron's picks cleanly
+  const freshCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const freshPage = await freshCtx.newPage();
+  await freshPage.goto(copiedUrl);
+  await expect(freshPage.locator('#sheets')).toHaveAttribute('data-ready', '1');
+  const freshDims = await freshPage.locator('#cardImg').evaluate((el) => ({ w: el.naturalWidth, h: el.naturalHeight }));
+  expect(freshDims.w).toBeGreaterThan(0);
+  const freshPicks = await freshPage.evaluate(() => JSON.parse(localStorage.getItem('fil-picks') || '[]'));
+  expect(freshPicks).toEqual(expect.arrayContaining([t1.id, t2.id]));
+  await freshCtx.close();
+
+  // --- 3. Regular iPhone Safari: primary button calls navigator.share({ files }) with Save Image helper text ---
+  const iosCtx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+  });
+  const iosPage = await iosCtx.newPage();
+  await iosPage.addInitScript(() => {
+    window.__iosShared = [];
+    Object.defineProperty(navigator, 'canShare', { value: (d) => !!(d && d.files && d.files.length), configurable: true });
+    Object.defineProperty(navigator, 'share', {
+      value: (d) => { window.__iosShared.push((d && d.files && d.files.length) || 0); return Promise.resolve(); },
+      configurable: true,
+    });
+  });
+  await iosPage.goto(copiedUrl);
+  await expect(iosPage.locator('#sheets')).toHaveAttribute('data-ready', '1');
+  await expect(iosPage.locator('#saveImgBtn')).toHaveText(/Save \/ Share image/);
+  await expect(iosPage.locator('#shareImgBtn')).toBeHidden();
+  await expect(iosPage.locator('#copyBrowserBtn')).toBeHidden();
+  await expect(iosPage.locator('#phoneHold')).toContainText(/Save Image/);
+  await iosPage.locator('#saveImgBtn').click();
+  expect(await iosPage.evaluate(() => window.__iosShared)).toEqual([1]);
+  await iosCtx.close();
+
+  expect(errors, 'no JS errors in mobile save-to-gallery flows').toEqual([]);
+});
