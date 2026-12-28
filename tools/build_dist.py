@@ -57,6 +57,7 @@ ASSET_DIRS = [
     "assets/icons",
     "assets/vendor",
     "assets/fonts",
+    "i18n",
 ]
 
 ARTIST_PHOTO_RE = re.compile(r"^\d+(?:-(?:thumb|sm))?\.(jpe?g|png|webp)$", re.I)

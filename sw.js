@@ -9,8 +9,9 @@
 //   Static media, self-hosted Leaflet & web fonts (assets/vendor/*, assets/fonts/*, assets/map/*,
 //     assets/artists/*, assets/icons/*, logo/swirl): true cache-first once saved (zero background
 //     radio chatter on repeat navigations; bump VERSION when replacing an existing asset filename).
-//   Pages, scripts & styles (HTML, root JS/CSS, manifest): stale-while-revalidate (saved copy
-//     straight away, refreshed quietly in the background for the next visit).
+//   Pages, scripts, styles & lazy locales (HTML, root JS/CSS, i18n/*.json, manifest): stale-while-revalidate
+//     (saved copy straight away, refreshed quietly in the background for the next visit; i18n/*.json
+//     is not in CORE so only the language(s) a patron actually uses are cached offline).
 //   Not handled: tools/, data/preview/, tests/, non-GET requests, and third-party origins.
 var VERSION = 'fil-v11';
 var CORE = [
@@ -107,6 +108,7 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET' || !handled(req.url)) return;
   var path = req.url.slice(self.registration.scope.length).split(/[?#]/)[0];
   if (/^data\/[^/]+\.json$|^assets\/poster-routes\.json$/.test(path)) e.respondWith(networkFirst(req, e));
+  else if (/^i18n\/[^/]+\.json$/.test(path)) e.respondWith(savedFirst(req, e));
   else if (isImmutable(path)) e.respondWith(cacheFirst(req, e));
   else e.respondWith(savedFirst(req, e));
 });
