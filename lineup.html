@@ -145,7 +145,7 @@
   .times { border-right: 1.5px solid #8a90a8; }
   .times div {
     position: absolute; left: 0; right: 0; padding: 0 10px 0 6px; text-align: right;
-    font-size: .74rem; font-weight: 700; color: #1f2230;
+    font-size: .86rem; font-weight: 700; color: #1f2230;
     transform: translateY(-50%); font-variant-numeric: tabular-nums; white-space: nowrap;
   }
   .times div:not(:first-child):not(:last-child)::after {
@@ -178,10 +178,10 @@
   .set:has(.set-hit:focus-visible) { outline: 3px solid var(--orange); outline-offset: 1px; }
   .set-hit:focus-visible { outline: none; }
   .set .when {
-    flex: none; min-height: 24px; padding: 4px 7px; line-height: 1.15;
+    flex: none; min-height: 26px; padding: 4px 7px; line-height: 1.15;
     display: flex; align-items: center; gap: 5px;
     background: var(--stage-ink); color: #fff; letter-spacing: .01em;
-    font-size: .75rem; font-weight: 700; overflow: hidden;
+    font-size: .88rem; font-weight: 800; font-variant-numeric: tabular-nums; overflow: hidden;
   }
   .set .when-txt { min-width: 0; }
   .set .set-cb {
@@ -226,7 +226,7 @@
   .set.conflict { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--danger); }
   .set.dim { opacity: .28; }
   /* 30-minute sets: stay text-only (no photo), room for two lines of name + origin at 168 px/hr */
-  .set.short .when { min-height: 22px; padding-top: 3px; padding-bottom: 3px; }
+  .set.short .when { min-height: 24px; padding-top: 3px; padding-bottom: 3px; }
   .set.short .set-cb { width: 13px; height: 13px; font-size: 9px; }
   .set.short .info-btn { width: 22px; min-width: 22px; height: 22px; top: calc(var(--bar, 22px) + 4px); right: 4px; }
   .set.short .info-btn svg { width: 14px; height: 14px; }
@@ -238,7 +238,8 @@
   }
 
   /* Desktop Grid photo cards (Option B Scaled): framed band photo above a crisp editorial text footer.
-     Text never overlays the photo; Bio pill floats in the upper-right photo corner; picked flips footer solid stage-ink. */
+     Text and Bio pill live cleanly inside the bottom band-name card so the artist photo stays unobstructed;
+     picked flips the footer solid stage-ink. */
   .set.has-photo .body { padding: 0; gap: 0; }
   .set.has-photo .photo-frame {
     position: relative; flex: 1 1 56%; min-height: 44px; overflow: hidden;
@@ -254,6 +255,8 @@
     flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px;
     padding: 5px 8px 6px; overflow: hidden;
   }
+  .set.has-photo.has-bio .txt { padding-bottom: 31px; min-height: 36px; }
+  .set.has-photo.compact.has-bio .txt { padding: 4px 8px 29px; }
   .set.has-photo.has-bio .act::before { display: none; content: none; }
   .set.has-photo .act { font-size: .82rem; font-weight: 700; line-height: 1.18; -webkit-line-clamp: 2; }
   .set.has-photo .origin { font-size: .72rem; }
@@ -262,16 +265,17 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .set.has-photo .info-btn {
-    top: calc(var(--bar, 24px) + 5px); right: 5px;
-    height: 22px; min-width: 22px; width: auto; padding: 0 7px 0 4px;
-    background: rgba(255, 255, 255, .94); color: var(--stage-ink);
-    box-shadow: 0 1px 5px rgba(0, 0, 0, .38); font-size: .68rem;
+    top: auto; bottom: 5px; right: 6px;
+    height: 23px; min-width: 23px; width: auto; padding: 0 8px 0 5px;
+    background: #fff; color: var(--stage-ink);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--stage) 50%, #fff); font-size: .72rem;
   }
+  .set.has-photo .info-btn:hover { background: color-mix(in srgb, var(--stage) 12%, #fff); }
   .set.has-photo .info-btn .lbl { display: inline; }
   .set.has-photo .info-btn svg { width: 13px; height: 13px; }
   .set.has-photo.picked .photo-frame { border-bottom-color: rgba(255, 255, 255, .38); }
   .set.has-photo.picked .txt { background: var(--stage-ink); color: #fff; }
-  .set.has-photo.picked .info-btn { background: rgba(255, 255, 255, .96); color: var(--stage-ink); box-shadow: 0 1px 5px rgba(0, 0, 0, .38); }
+  .set.has-photo.picked .info-btn { background: #fff; color: var(--stage-ink); box-shadow: none; }
   /* Wide columns (Wednesday 1-stage, Thursday 3-stage, etc.): flip card horizontal so photos stay sharp and proportional */
   @container (min-width: 340px) {
     .set.has-photo .body { flex-direction: row; align-items: stretch; }
@@ -280,15 +284,17 @@
       border-bottom: none; border-right: 1.5px solid color-mix(in srgb, var(--stage-ink) 26%, #d6d9e6);
     }
     .set.has-photo.picked .photo-frame { border-right-color: rgba(255, 255, 255, .38); }
-    .set.has-photo .txt {
-      flex: 1 1 auto; min-width: 0; justify-content: center;
-      padding: 10px 72px 10px 14px; gap: 3px;
+    .set.has-photo .txt,
+    .set.has-photo.has-bio .txt,
+    .set.has-photo.compact.has-bio .txt {
+      flex: 1 1 auto; min-width: 0; min-height: 0; justify-content: center;
+      padding: 10px 76px 10px 14px; gap: 3px;
     }
     .set.has-photo .act { font-size: .95rem; -webkit-line-clamp: 3; }
     .set.has-photo .origin { font-size: .8rem; }
     .set.has-photo .also-days { font-size: .72rem; margin-top: 4px; padding-top: 4px; }
     .set.has-photo .info-btn {
-      top: calc(var(--bar, 24px) + 8px); right: 8px; height: 24px; padding: 0 9px 0 6px; font-size: .72rem;
+      top: calc(var(--bar, 26px) + 8px); bottom: auto; right: 8px; height: 24px; padding: 0 9px 0 6px; font-size: .74rem;
     }
   }
 
@@ -442,7 +448,7 @@
   .set.has-also .act { -webkit-line-clamp: 2; }                 /* leave room for the "Also" line */
   /* 45–55 min blocks: two-line name (one when there is an "Also" line), one-line "Also" */
   .set.compact .act { -webkit-line-clamp: 2; }
-  .set.compact .when { min-height: 22px; padding-top: 3px; padding-bottom: 3px; }
+  .set.compact .when { min-height: 24px; padding-top: 3px; padding-bottom: 3px; }
   .set.compact .body { padding-top: 2px; padding-bottom: 2px; }
   .set.compact .also-days { padding-top: 2px; line-height: 1.15; }
   .set.compact.has-also .act { -webkit-line-clamp: 1; }
@@ -819,7 +825,7 @@ FIL.ready(function () {
     var ppm = hourPx / 60, height = (t1 - t0) * ppm;
     var artistsReady = FIL.artist.ready();
 
-    var h = '<div class="grid-wrap"><div class="grid" style="grid-template-columns: 58px repeat(' + stages.length + ', minmax(120px, 1fr))">';
+    var h = '<div class="grid-wrap"><div class="grid" style="grid-template-columns: 68px repeat(' + stages.length + ', minmax(120px, 1fr))">';
     h += '<div class="corner"></div>';
     stages.forEach(function (s) {
       h += '<div class="stage-head" style="--stage:' + FIL.stageColor(s.id) + ';--stage-ink:' + FIL.stageInk(s.id) + '">' + FIL.stageBadge(s.id) + esc(s.name) + '</div>';
@@ -907,8 +913,9 @@ FIL.ready(function () {
     // Phase 2: Time bars — batch line-wrap checks before writing fontSize, then batch --bar measurements
     var sets = Array.prototype.slice.call(view.querySelectorAll('.set')).map(function (set) {
       var w = set.querySelector('.when');
+      w.style.fontSize = '';
       return {
-        set: set, w: w, wt: w.querySelector('.when-txt') || w, fs: 0.75,
+        set: set, w: w, wt: w.querySelector('.when-txt') || w, fs: 0.88,
         b: set.querySelector('.body'), btn: set.querySelector('.info-btn')
       };
     });
@@ -917,7 +924,7 @@ FIL.ready(function () {
       var shrinkW = [];
       activeWhen.forEach(function (s) {
         range.selectNodeContents(s.wt);
-        if (range.getClientRects().length > 1 && s.fs > 0.68) {
+        if ((range.getClientRects().length > 1 || s.w.scrollWidth > s.w.clientWidth + 1) && s.fs > 0.72) {
           s.fs = Math.round((s.fs - 0.02) * 100) / 100;
           shrinkW.push(s);
         }
@@ -1220,6 +1227,7 @@ FIL.ready(function () {
     }
   }, true);
   view.addEventListener('click', function (e) {
+    if (e.target.closest('[data-info]')) return;
     if (e.target.closest('[data-clear-search]')) { clearSearch(true); return; }
     var b = e.target.closest('[data-id]'); if (b) toggle(b.dataset.id);
   });

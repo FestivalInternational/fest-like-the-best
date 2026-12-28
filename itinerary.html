@@ -55,7 +55,8 @@
   .day[aria-selected="true"] { background: var(--blue-ink); border-color: #0d527f; color: #fff; }
   .day[aria-selected="true"] span { color: #fff; }
 
-  /* "Help me plan my day" toggle: auto-selected; unchecking strips walk times, leave-by times and suggestions */
+  /* "Help me plan my day" + "Hide / Show map" toggles live together on the left control bar */
+  .sub-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .plan-toggle {
     display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 12px;
     border: 1.5px solid #b4b9ce; border-radius: 6px; background: #fff; cursor: pointer;
@@ -103,7 +104,32 @@
     position: absolute; left: -17px; top: 12px; width: 26px; height: 26px; border-radius: 50%; background: var(--stage);
     color: #fff; font-weight: 800; font-size: .8rem; display: grid; place-items: center; border: 3px solid var(--bg);
   }
-  .stop .act { font-weight: 800; font-size: 1.05rem; margin-top: 2px; }
+  .stop-main { display: flex; align-items: flex-start; gap: 10px; margin-top: 6px; }
+  .stop-photo-btn {
+    flex: none; width: 64px; height: 64px; padding: 0; border-radius: 8px; overflow: hidden; cursor: pointer;
+    border: 1.5px solid color-mix(in srgb, var(--stage-ink) 30%, #d2d6e4);
+    background: color-mix(in srgb, var(--stage) 12%, #1a1c26);
+    transition: border-color .12s, box-shadow .12s;
+  }
+  .stop-photo-btn:hover { border-color: var(--stage-ink); box-shadow: 0 2px 8px rgba(20, 22, 36, .18); }
+  .stop-photo-btn:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .stop-photo-btn picture,
+  .stop-photo {
+    display: block; width: 100%; height: 100%; object-fit: cover;
+    object-position: var(--fx, 50%) var(--fy, 30%);
+  }
+  .stop-info { flex: 1; min-width: 0; }
+  .stop .act { font-weight: 800; font-size: 1.05rem; line-height: 1.2; }
+  .stop-remove {
+    flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 4px;
+    min-height: 30px; padding: 3px 9px; border-radius: 999px; cursor: pointer;
+    border: 1px solid #d2d6e4; background: #fff; color: #595965;
+    font: inherit; font-size: .76rem; font-weight: 600; white-space: nowrap;
+    transition: background-color .12s, border-color .12s, color .12s;
+  }
+  .stop-remove:hover { border-color: var(--danger); color: var(--danger); background: #fff5f5; }
+  .stop-remove:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .stop-remove svg { width: 13px; height: 13px; flex: none; }
   /* The act name opens the "About this artist" sheet (artist.js) */
   .act-link {
     display: inline; padding: 0; border: none; background: none; color: inherit; font: inherit; letter-spacing: inherit;
@@ -171,19 +197,20 @@
   #map { height: 100%; width: 100%; }
   .map-wrap { position: relative; min-height: 0; min-width: 0; }
   .map-toggle {
-    position: absolute; top: 12px; right: 12px; z-index: 1001; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    min-height: 44px; padding: 8px 16px 8px 12px; border: 1.5px solid var(--purple); border-radius: 6px; cursor: pointer;
-    background: #fff; color: var(--purple); font: inherit; font-size: .9rem; font-weight: 700; box-shadow: 0 3px 12px rgba(0,0,0,.3);
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 38px; padding: 6px 12px; border: 1.5px solid #b4b9ce; border-radius: 6px; cursor: pointer;
+    background: #fff; color: var(--purple); font: inherit; font-size: .84rem; font-weight: 600; white-space: nowrap;
+    transition: background-color .12s, border-color .12s, color .12s;
   }
-  .map-toggle:hover { background: color-mix(in srgb, var(--purple) 8%, #fff); }
+  .map-toggle:hover { background: color-mix(in srgb, var(--purple) 8%, #fff); border-color: var(--purple); }
   .map-toggle:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
-  .map-toggle svg { width: 20px; height: 20px; flex: none; }
-  /* Map hidden: My Day takes the full width and the Show map button sits cleanly at top-right */
-  body.map-off { grid-template-columns: minmax(0, 1fr) auto; }
+  .map-toggle svg { width: 16px; height: 16px; flex: none; }
+  /* Map hidden: My Day takes the full width cleanly; the toggle button stays in the left control bar */
+  body.map-off { grid-template-columns: minmax(0, 1fr); }
   body.map-off aside { border-right: none; }
-  body.map-off #map { display: none; }
-  body.map-off .map-toggle { position: static; margin: 14px 20px; background: var(--purple); color: #fff; box-shadow: none; }
-  body.map-off .map-toggle:hover { background: color-mix(in srgb, var(--purple) 85%, #000); }
+  body.map-off .map-wrap { display: none; }
+  body.map-off .map-toggle { background: var(--purple); border-color: var(--purple); color: #fff; }
+  body.map-off .map-toggle:hover { background: color-mix(in srgb, var(--purple) 85%, #000); border-color: color-mix(in srgb, var(--purple) 85%, #000); }
   /* Stop numbers on the map. The poster already names every stage, so the badge carries only the number(s). */
   .pin {
     color: #fff; border: 2px solid #fff; border-radius: 999px; min-width: 24px; height: 24px; box-sizing: border-box; padding: 0 6px;
@@ -302,7 +329,11 @@
     .sub-bar { margin-top: 7px; gap: 7px; }
     .days { display: flex; width: 100%; padding: 4px; gap: 5px; }
     .day { padding: 5px 10px; }
-    .plan-toggle { width: 100%; min-height: 36px; padding: 5px 10px; font-size: .82rem; }
+    .sub-controls { width: 100%; gap: 6px; }
+    .plan-toggle { flex: 1 1 auto; min-height: 36px; padding: 5px 10px; font-size: .82rem; }
+    .map-toggle { flex: 0 0 auto; min-height: 36px; padding: 5px 10px; font-size: .82rem; }
+    .stop-photo-btn { width: 52px; height: 52px; }
+    .stop-remove { padding: 3px 8px; font-size: .74rem; }
     #shared { order: 2; }
     #shared:not(:empty) { padding: 10px 14px 0; }
     .scroll { order: 3; overflow: visible; padding: 10px 14px 16px; }
@@ -315,12 +346,6 @@
     #map { height: 32vh; min-height: 220px; }
     /* Embedded seamless phone mode: keep map compact and sized from host viewport height */
     .fil-embed-flow #map { height: clamp(220px, calc(var(--fltb-vh, 720px) * 0.34), 300px); }
-    /* Phones: full-width toggle bar at the top of the map section (right below the schedule) */
-    .map-toggle, body.map-off .map-toggle {
-      order: -1; position: static; display: flex; width: 100%; margin: 0; min-height: 42px; border: none; border-radius: 0;
-      border-bottom: 1px solid var(--line); box-shadow: none; font-size: .9rem;
-    }
-    body.map-off .map-toggle { border-bottom: none; }
   }
 </style>
 <link rel="stylesheet" href="brand.css">
@@ -352,10 +377,13 @@
       </div>
       <div class="sub-bar">
         <nav class="days" id="days" role="tablist" data-i18n-aria="it_days_aria" aria-label="Days with picks"></nav>
-        <label class="plan-toggle" id="planToggleWrap">
-          <input type="checkbox" id="planHelp" checked>
-          <span data-i18n="it_plan_help">Help me plan my day</span>
-        </label>
+        <div class="sub-controls">
+          <label class="plan-toggle" id="planToggleWrap">
+            <input type="checkbox" id="planHelp" checked>
+            <span data-i18n="it_plan_help">Help me plan my day</span>
+          </label>
+          <button type="button" class="map-toggle" id="mapToggle" aria-controls="map" aria-expanded="true"></button>
+        </div>
       </div>
     </div>
   </header>
@@ -370,10 +398,9 @@
     </div>
   </div>
 </aside>
-<!-- The map, open by default, with a Hide map / Show map button (a full-width bar under it on phones) -->
+<!-- The map, open by default, toggled from the left control bar alongside "Help me plan my day" -->
 <div class="map-wrap" id="mapWrap">
   <div id="map"></div>
-  <button type="button" class="map-toggle" id="mapToggle" aria-controls="map" aria-expanded="true"></button>
 </div>
 
 <dialog class="share" id="shareDlg" aria-labelledby="shareTitle">
@@ -653,6 +680,28 @@ FIL.ready(function () {
       '<span class="nw">' + last + FIL.artist.icon + '</span></button>';
   }
 
+  // Same focal-point artist thumbnail as Lineup Grid/List (clickable to open the Bio sheet)
+  function stopPhotoHTML(p, eager) {
+    var ph = FIL.artist.photo(p);
+    if (!ph) return '';
+    var smUrl = ph.sm || ph.thumb || ph.webp;
+    var loadAttr = eager ? '' : ' loading="lazy"';
+    var imgTag = '<img class="stop-photo" src="' + esc(ph.jpg) + '" width="64" height="64" alt=""' + loadAttr +
+      ' decoding="async" style="--fx:' + ph.fx + '%;--fy:' + ph.fy + '%">';
+    var pic = smUrl
+      ? '<picture><source srcset="' + esc(smUrl) + '" type="image/webp">' + imgTag + '</picture>'
+      : imgTag;
+    var label = esc(T('art_about', { act: p.act }));
+    return '<button type="button" class="stop-photo-btn" data-info="' + esc(p.id) + '" aria-haspopup="dialog" aria-label="' +
+      label + '" title="' + label + '">' + pic + '</button>';
+  }
+  var ICON_REMOVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  function stopRemoveHTML(p) {
+    var label = esc(T('lu_remove', { act: p.act }));
+    return '<button type="button" class="stop-remove" data-remove="' + esc(p.id) + '" aria-label="' + label + '" title="' + label + '">' +
+      ICON_REMOVE + '<span>' + esc(T('it_merch_remove')) + '</span></button>';
+  }
+
   // The walk after this set, folded onto the set card: one line ("Leave at 7:00 PM · 10 min walk to Fais Do Do",
   // or the choice made for an overlap) with a button that brings the full box back ("Details" / "Change").
   var ICON_GO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
@@ -667,11 +716,13 @@ FIL.ready(function () {
   }
   function stopHTML(st, i, outLeg) {
     var p = st.p, c = stageColor(p.stage), ink = FIL.stageInk(p.stage), name = stageName(p.stage);
+    var head = '<div class="when"><span class="time">' + esc(fmt(p.s)) + ' – ' + esc(fmt(p.e)) + '</span><span class="stg">' + FIL.stageBadge(p.stage) + esc(name) + '</span></div>' +
+      '<div class="stop-main">' + stopPhotoHTML(p, i < 4) +
+      '<div class="stop-info"><div class="act">' + actHTML(p) + '</div>' +
+      (p.origin ? '<div class="where">' + esc(p.origin) + '</div>' : '') + '</div>' +
+      stopRemoveHTML(p) + '</div>';
     if (!planHelp) {
-      return '<div class="stop simple" style="--stage:' + c + ';--stage-ink:' + ink + '"><span class="num">' + (i + 1) + '</span>' +
-        '<div class="when"><span class="time">' + esc(fmt(p.s)) + ' – ' + esc(fmt(p.e)) + '</span><span class="stg">' + FIL.stageBadge(p.stage) + esc(name) + '</span></div>' +
-        '<div class="act">' + actHTML(p) + '</div>' +
-        (p.origin ? '<div class="where">' + esc(p.origin) + '</div>' : '') + '</div>';
+      return '<div class="stop simple" data-stop="' + esc(p.id) + '" style="--stage:' + c + ';--stage-ink:' + ink + '"><span class="num">' + (i + 1) + '</span>' + head + '</div>';
     }
     var pct = function (m) { return Math.max(0, Math.min(100, (m - p.s) / st.length * 100)); };
     var catchTxt, cls;
@@ -690,10 +741,7 @@ FIL.ready(function () {
     var arrive = i === 0
       ? '<div class="arrive">' + T('it_be_at', { stage: esc(name), time: '<b>' + esc(fmt(st.arrive)) + '</b>' }) + '</div>'
       : '';
-    return '<div class="stop" style="--stage:' + c + ';--stage-ink:' + ink + '"><span class="num">' + (i + 1) + '</span>' +
-      '<div class="when"><span class="time">' + esc(fmt(p.s)) + ' – ' + esc(fmt(p.e)) + '</span><span class="stg">' + FIL.stageBadge(p.stage) + esc(name) + '</span></div>' +
-      '<div class="act">' + actHTML(p) + '</div>' +
-      (p.origin ? '<div class="where">' + esc(p.origin) + '</div>' : '') +
+    return '<div class="stop" data-stop="' + esc(p.id) + '" style="--stage:' + c + ';--stage-ink:' + ink + '"><span class="num">' + (i + 1) + '</span>' + head +
       '<div class="bar"><i style="left:' + pct(st.watchFrom) + '%;width:' + Math.max(0, pct(st.watchTo) - pct(st.watchFrom)) + '%"></i></div>' +
       catchLine + arrive + decided + '</div>';
   }
@@ -1000,23 +1048,24 @@ FIL.ready(function () {
     return h + '</details>';
   }
 
-  // "About this artist" sheet (artist.js): its button adds or removes the show from the plan.
+  // Add or remove a show from the plan (used by the stop card's Remove button and the Bio sheet).
   // Removing the last show of the day moves to another day with picks (or the empty state).
+  function togglePick(id) {
+    if (picks.has(id)) picks.delete(id); else picks.add(id);
+    savePlan(); // saves nothing while a shared plan is only being previewed
+    var was = day;
+    refreshDays(was);
+    if (day !== was) {
+      refreshDays(byId[id] && byId[id].date); // that day is now empty: the show's own day, else the first day with picks
+      if (day) history.replaceState(null, '', '?day=' + day);
+    }
+    render();
+    FIL.artist.refresh();
+  }
   FIL.artist.setup({
     perfs: perfs,
     isPicked: function (id) { return picks.has(id); },
-    toggle: function (id) {
-      if (picks.has(id)) picks.delete(id); else picks.add(id);
-      savePlan(); // saves nothing while a shared plan is only being previewed
-      var was = day;
-      refreshDays(was);
-      if (day !== was) {
-        refreshDays(byId[id].date); // that day is now empty: the show's own day, else the first day with picks
-        if (day) history.replaceState(null, '', '?day=' + day);
-      }
-      render();
-      FIL.artist.refresh();
-    }
+    toggle: togglePick
   });
 
   // ---------- events ----------
@@ -1026,7 +1075,16 @@ FIL.ready(function () {
     history.replaceState(null, '', '?day=' + day);
     render();
   });
+  tl.addEventListener('error', function (e) {
+    var img = e.target;
+    if (img && img.classList && img.classList.contains('stop-photo')) {
+      var wrap = img.closest('.stop-photo-btn');
+      if (wrap) wrap.remove();
+    }
+  }, true);
   tl.addEventListener('click', function (e) {
+    var rem = e.target.closest('[data-remove]');
+    if (rem) { togglePick(rem.dataset.remove); return; }
     var b = e.target.closest('[data-mode]');
     if (b) { legModes[b.dataset.key] = b.dataset.mode; if (!preview) saveJSON('fil-legmodes', legModes); render(); return; }
     var f = e.target.closest('[data-fold]');
