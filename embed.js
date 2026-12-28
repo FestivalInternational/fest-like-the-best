@@ -256,7 +256,7 @@
 
   // Start fetching schedule (and poster routes on map/print pages) right here in <head> so JSON
   // downloads in parallel with the remaining scripts instead of waiting until FIL.ready() at the end
-  // of <body>. common.js consumes window.__filPreload if present.
+  // of <body>. common.js consumes window.__filPreload if present; i18n.js consumes window.__filLocalePreload.
   if (typeof fetch === 'function' && !/\/tools\//.test(location.pathname)) {
     var preview = /[?&]preview=1\b/.test(location.search);
     var schedUrl = (preview ? 'data/preview/' : 'data/') + 'schedule.json';
@@ -271,5 +271,17 @@
       preload.routes = routesReq;
     }
     window.__filPreload = preload;
+
+    var NON_EN_LANGS = { fr: 1, es: 1, vi: 1, pt: 1, de: 1, ht: 1 };
+    var urlLang = new URLSearchParams(location.search).get('lang');
+    var activeLang = Object.prototype.hasOwnProperty.call(NON_EN_LANGS, urlLang)
+      ? urlLang
+      : (urlLang === 'en' ? 'en' : raw('fil-lang'));
+    if (Object.prototype.hasOwnProperty.call(NON_EN_LANGS, activeLang)) {
+      var localeUrl = 'i18n/' + activeLang + '.json';
+      var localeReq = fetch(localeUrl);
+      localeReq.catch(function () {});
+      window.__filLocalePreload = { lang: activeLang, url: localeUrl, req: localeReq };
+    }
   }
 })();

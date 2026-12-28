@@ -276,43 +276,114 @@ def check_json():
 
 
 # ---------- 3. i18n keys ----------
-def dict_keys(src, lang):
-    """Keys of the `D.<lang> = { ... };` block in i18n.js, or None if the block is not found."""
-    m = re.search(r"^\s*D\.%s\s*=\s*\{(.*?)^\s*\};" % re.escape(lang), src, re.S | re.M)
+PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
+# Keys whose non-English translations intentionally substitute unit/padding placeholders
+# supplied by the caller (e.g. metric {m}/{mi} instead of US {ft}, or {mm} instead of {m}).
+PLACEHOLDER_ALIASES = {
+    "dur_hm": ({"m", "mm"},),
+    "it_walk_arrive": ({"ft", "m"},),
+    "pl_meta": ({"ft", "m", "mi"},),
+}
+
+
+def parse_en_dict(src):
+    """Parse key -> string value from the `D.en = { ... };` block in i18n.js."""
+    m = re.search(r"^\s*D\.en\s*=\s*\{(.*?)^\s*\};", src, re.S | re.M)
     if not m:
         return None
-    body = m.group(1)
-    body = re.sub(r"'(?:[^'\\]|\\.)*'", "''", body)  # blank out string values so text can't look like keys
-    body = re.sub(r'"(?:[^"\\]|\\.)*"', '""', body)
-    body = re.sub(r"//[^\n]*", "", body)
-    return set(re.findall(r"(?:^|[{,])\s*([A-Za-z_][A-Za-z0-9_]*)\s*:", body, re.M))
+    body = re.sub(r"//[^\n]*", "", m.group(1))
+    entries = {}
+    for km in re.finditer(r"([A-Za-z_][A-Za-z0-9_]*)\s*:\s*'((?:[^'\\]|\\.)*)'", body):
+        val = km.group(2).replace("\\'", "'").replace("\\\\", "\\")
+        entries[km.group(1)] = val
+    return entries
+
+
+def placeholders_match(key, en_val, loc_val):
+    en_ph = set(PLACEHOLDER_RE.findall(en_val))
+    loc_ph = set(PLACEHOLDER_RE.findall(loc_val))
+    if en_ph == loc_ph:
+        return True
+    alias_groups = PLACEHOLDER_ALIASES.get(key)
+    if not alias_groups:
+        return False
+    # Normalize each alias group to a canonical sentinel if at least one token from that group appears
+    def norm(phs):
+        out = set()
+        for p in phs:
+            mapped = p
+            for gi, grp in enumerate(alias_groups):
+                if p in grp:
+                    mapped = "__alias_%d__" % gi
+                    break
+            out.add(mapped)
+        return out
+    return norm(en_ph) == norm(loc_ph)
 
 
 def check_i18n():
     src = read("i18n.js")
-    en = dict_keys(src, "en")
+    en = parse_en_dict(src)
     if not en:
         fail("i18n.js: could not find the English dictionary (D.en = { ... };)")
         return
+    en_keys = set(en.keys())
     used = {}
     for rel in PAGES:
         for key in re.findall(r"data-i18n(?:-html|-ph|-aria|-title)?=\"([A-Za-z0-9_]+)\"", read(rel)):
             used.setdefault(key, set()).add(rel)
-    missing = sorted(k for k in used if k not in en)
+    missing = sorted(k for k in used if k not in en_keys)
     for k in missing:
         fail("i18n: key %r used in %s is not in the English dictionary" % (k, ", ".join(sorted(used[k]))))
     if not missing:
-        ok("i18n: all %d data-i18n keys used in %s exist in English (%d keys)" % (len(used), ", ".join(PAGES), len(en)))
-    for lang in re.findall(r"^\s*D\.([a-z]{2})\s*=", src, re.M):
-        if lang == "en":
+        ok("i18n: all %d data-i18n keys used in %s exist in English (%d keys)" % (len(used), ", ".join(PAGES), len(en_keys)))
+
+    # Validate every non-English language listed in LANGS and every i18n/*.json file
+    langs_m = re.search(r"var LANGS = \[(.*?)\];", src, re.S)
+    declared = [c for c in re.findall(r"code:\s*'([a-z]{2})'", langs_m.group(1)) if c != "en"] if langs_m else []
+    i18n_dir = os.path.join(ROOT, "i18n")
+    on_disk = []
+    if os.path.isdir(i18n_dir):
+        on_disk = sorted(os.path.splitext(f)[0] for f in os.listdir(i18n_dir) if f.endswith(".json"))
+    all_langs = []
+    for c in declared + on_disk:
+        if c not in all_langs:
+            all_langs.append(c)
+    for lang in on_disk:
+        if lang not in declared:
+            warn("i18n/%s.json exists on disk but %r is not listed in LANGS in i18n.js" % (lang, lang))
+
+    for lang in all_langs:
+        rel = "i18n/%s.json" % lang
+        try:
+            data = json.loads(read(rel))
+        except FileNotFoundError:
+            fail("i18n: %s is missing (declared in i18n.js LANGS)" % rel)
             continue
-        keys = dict_keys(src, lang) or set()
-        extra = sorted(keys - en)
-        if extra:
-            warn("i18n: %s has keys that English lacks (probably typos): %s" % (lang, ", ".join(extra)))
-        gaps = len(en - keys)
+        except ValueError as e:
+            fail("i18n: %s is not valid JSON: %s" % (rel, e))
+            continue
+        if not isinstance(data, dict):
+            fail("i18n: %s must be a JSON object" % rel)
+            continue
+        keys = set(data.keys())
+        gaps = sorted(en_keys - keys)
+        extra = sorted(keys - en_keys)
+        bad_vals = sorted(k for k, v in data.items() if not isinstance(v, str))
+        bad_ph = sorted(
+            k for k in (en_keys & keys)
+            if isinstance(data[k], str) and not placeholders_match(k, en[k], data[k])
+        )
         if gaps:
-            print("      i18n: %s is missing %d English keys (they fall back to English)" % (lang, gaps))
+            fail("i18n: %s is missing %d English key(s): %s" % (rel, len(gaps), ", ".join(gaps[:10])))
+        if extra:
+            fail("i18n: %s has %d unknown key(s) not in English: %s" % (rel, len(extra), ", ".join(extra[:10])))
+        if bad_vals:
+            fail("i18n: %s has non-string value(s) for: %s" % (rel, ", ".join(bad_vals[:10])))
+        if bad_ph:
+            fail("i18n: %s has mismatched {placeholder} token(s) in: %s" % (rel, ", ".join(bad_ph[:10])))
+        if not (gaps or extra or bad_vals or bad_ph):
+            ok("i18n: %s valid (%d keys, all placeholders preserved)" % (rel, len(keys)))
 
 
 def check_offline():
@@ -349,11 +420,16 @@ def check_offline():
             spec.loader.exec_module(bd)
             published = set(bd.ROOT_FILES + bd.DATA_FILES + bd.ASSET_FILES)
             pub_dirs = tuple(d.rstrip("/") + "/" for d in bd.ASSET_DIRS)
-            omitted = [f for f in sorted(set(local + icons)) if f not in published and not f.startswith(pub_dirs)]
+            i18n_files = []
+            i18n_dir = os.path.join(ROOT, "i18n")
+            if os.path.isdir(i18n_dir):
+                i18n_files = ["i18n/" + f for f in sorted(os.listdir(i18n_dir)) if f.endswith(".json")]
+            required = sorted(set(local + icons + i18n_files))
+            omitted = [f for f in required if f not in published and not f.startswith(pub_dirs)]
             for f in omitted:
-                fail("dist: %s is needed at runtime (sw.js/manifest.json) but missing from tools/build_dist.py" % f)
+                fail("dist: %s is needed at runtime (sw.js/manifest.json/i18n) but missing from tools/build_dist.py" % f)
             if not omitted:
-                ok("dist: tools/build_dist.py covers all %d offline/manifest files" % len(set(local + icons)))
+                ok("dist: tools/build_dist.py covers all %d offline/manifest/i18n files" % len(required))
         except Exception as e:
             fail("dist: could not load tools/build_dist.py: %s" % e)
 

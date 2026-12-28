@@ -533,6 +533,58 @@ test('desktop grid and mobile list photo cards with focal points', async ({ page
   expect(errors, 'no JS errors').toEqual([]);
 });
 
+// Lazy i18n: English loads with zero i18n/*.json fetches; switching to fr, pt, de, ht loads only
+// that locale's JSON, translates static and dynamic UI cleanly, and logs zero console/page errors.
+test('lazy i18n: English skips JSON fetch and fr/pt/de/ht switch cleanly', async ({ page, baseURL }) => {
+  const errors = [];
+  const localeFetches = [];
+  page.on('pageerror', (err) => errors.push('pageerror: ' + err.message));
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error') return;
+    const url = msg.location().url || '';
+    if (/Failed to load resource/.test(msg.text()) && url && !url.startsWith(baseURL)) return;
+    errors.push('console: ' + msg.text() + (url ? ' (' + url + ')' : ''));
+  });
+  page.on('request', (req) => {
+    const m = req.url().match(/\/i18n\/([a-z]{2})\.json(?:\?|$)/);
+    if (m) localeFetches.push(m[1]);
+  });
+
+  // 1. Default English: zero i18n/*.json requests, language menu in required order
+  await page.goto('/lineup.html');
+  await expect(page.locator('#days [data-day]').first()).toBeVisible();
+  expect(localeFetches, 'English does not fetch any i18n/*.json').toEqual([]);
+  const menuOrder = await page.locator('.lang-pick select option').evaluateAll((opts) => opts.map((o) => o.value));
+  expect(menuOrder).toEqual(['fr', 'en', 'es', 'vi', 'pt', 'de', 'ht']);
+
+  // 2. Switch through fr, pt, de, ht via the picker and verify translated UI + exact JSON fetch
+  const expected = [
+    { code: 'fr', nav: 'Programme', heading: 'Programmation 2026' },
+    { code: 'pt', nav: 'Programa', heading: 'Programação 2026' },
+    { code: 'de', nav: 'Programm', heading: 'Programm 2026' },
+    { code: 'ht', nav: 'Pwogram', heading: 'Pwogram 2026' },
+  ];
+  for (const loc of expected) {
+    localeFetches.length = 0;
+    await page.locator('.lang-pick select').selectOption(loc.code);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('html')).toHaveAttribute('lang', loc.code);
+    await expect(page.locator('.brand-nav a[aria-current="page"]')).toHaveText(loc.nav);
+    await expect(page.locator('header h1')).toContainText(loc.heading);
+    expect(localeFetches, 'only ' + loc.code + '.json is fetched').toEqual([loc.code]);
+  }
+
+  // 3. Also verify Stage map (planner.html) renders cleanly in a lazy-loaded locale (de)
+  localeFetches.length = 0;
+  await page.goto('/planner.html?lang=de');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await expect(page.locator('#swap')).toHaveAttribute('aria-label', 'Tauschen');
+  await expect(page.locator('#result')).toContainText('Wählen Sie zwei verschiedene Orte');
+  expect(localeFetches).toEqual(['de']);
+
+  expect(errors, 'no JS or console errors across locales').toEqual([]);
+});
+
 // Mobile Save-to-Gallery experience in print.html:
 //   - Regular Android browser: 1-tap direct PNG download on primary "Save image", secondary "Share" when supported
 //   - Regular iPhone Safari: navigator.share({ files }) as primary with "Save Image" helper text

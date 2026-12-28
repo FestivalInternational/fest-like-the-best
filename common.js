@@ -146,6 +146,7 @@
   // change independently. ?preview=1 reads the local preview build (never on the public site).
   var preview = /[?&]preview=1\b/.test(location.search);
   var DATA_URL = (preview ? 'data/preview/' : 'data/') + 'schedule.json';
+  var i18nReady = (window.I18N && window.I18N.ready) || (window.FIL && window.FIL.i18nReady) || Promise.resolve();
   var loading = null;
   function ready(fn) {
     if (!loading) {
@@ -156,7 +157,7 @@
         if (!r.ok) throw new Error(r.status + ' ' + r.statusText);
         // No signal: sw.js answered with the copy saved on this phone (and when it was saved).
         var saved = r.headers.get('X-FIL-Saved');
-        if (saved !== null) showSaved(saved);
+        if (saved !== null) i18nReady.then(function () { showSaved(saved); });
         return r.json();
       }).then(function (d) { window.SCHEDULE_DATA = d; applyStageNames(d && d.stages); }, function (err) {
         window.SCHEDULE_DATA = null;
@@ -171,7 +172,7 @@
         ? routesReq.then(function (r) { return r.ok ? r.json() : null; })
             .then(function (d) { window.POSTER_ROUTES = d; }, function () { window.POSTER_ROUTES = null; })
         : Promise.resolve();
-      loading = Promise.all([schedule, routes]);
+      loading = Promise.all([schedule, routes, i18nReady]);
     }
     loading.then(function () {
       fn();
@@ -362,6 +363,6 @@
 
   var crowd = (R && R.crowd_factor_default) || 1.3;
   window.FIL = { esc: esc, toMin: toMin, store: store, embed: EMBED, stages: stages, stageById: stageById, stageColor: stageColor, stageInk: stageInk, walk: walk, crowd: crowd,
-                 ready: ready, stamp: stamp, timeRange: timeRange, loadError: loadError,
+                 ready: ready, i18nReady: i18nReady, stamp: stamp, timeRange: timeRange, loadError: loadError,
                  plan: { encode: encodePlan, decode: decodePlan, loadShops: loadShops, shopsFromMerch: shopsFromMerch } };
 })();

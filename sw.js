@@ -11,8 +11,9 @@
 //     radio chatter on repeat navigations; bump cache versions when replacing an existing asset).
 //     Core shell/data/branding live in CORE_CACHE; runtime-cached artist photos and web fonts live
 //     in MEDIA_CACHE with a FIFO cap (MAX_MEDIA_ENTRIES) so phones never accumulate unbounded media.
-//   Pages, scripts & styles (HTML, root JS/CSS, manifest): stale-while-revalidate (saved copy
-//     straight away, refreshed quietly in the background for the next visit).
+//   Pages, scripts, styles & lazy locales (HTML, root JS/CSS, i18n/*.json, manifest): stale-while-revalidate
+//     (saved copy straight away, refreshed quietly in the background for the next visit; i18n/*.json
+//     is not in CORE so only the language(s) a patron actually uses are cached offline in CORE_CACHE).
 //   Not handled: tools/, data/preview/, tests/, non-GET requests, and third-party origins.
 var CORE_CACHE = 'fil-core-v12';
 var MEDIA_CACHE = 'fil-media-v12';
@@ -127,6 +128,7 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET' || !handled(req.url)) return;
   var path = relPath(req.url);
   if (/^data\/[^/]+\.json$|^assets\/poster-routes\.json$/.test(path)) e.respondWith(networkFirst(req, e));
+  else if (/^i18n\/[^/]+\.json$/.test(path)) e.respondWith(savedFirst(req, e));
   else if (isImmutable(path)) e.respondWith(cacheFirst(req, e));
   else e.respondWith(savedFirst(req, e));
 });
