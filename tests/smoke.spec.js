@@ -101,6 +101,25 @@ test('pick two Thursday sets and get a walking plan', async ({ page, request, ba
   );
   expect(shopsAboveTimeline, 'collapsed Shopping section sits above timeline').toBe(true);
 
+  // "Help me plan my day" toggle and Hide/Show map button live side by side in the left control bar
+  const mapToggle = page.locator('#mapToggle');
+  await expect(mapToggle).toBeVisible();
+  const controlsTogether = await page.evaluate(() => {
+    const plan = document.getElementById('planToggleWrap');
+    const mapBtn = document.getElementById('mapToggle');
+    if (!plan || !mapBtn || !plan.parentElement || plan.parentElement !== mapBtn.parentElement) return false;
+    const pr = plan.getBoundingClientRect();
+    const mr = mapBtn.getBoundingClientRect();
+    return mr.left >= pr.right - 2 || mr.top >= pr.bottom - 2;
+  });
+  expect(controlsTogether, 'Hide/Show map button sits beside Help me plan my day in the left control bar').toBe(true);
+  await mapToggle.click();
+  await expect(page.locator('body')).toHaveClass(/map-off/);
+  await expect(page.locator('#mapWrap')).toBeHidden();
+  await mapToggle.click();
+  await expect(page.locator('body')).not.toHaveClass(/map-off/);
+  await expect(page.locator('#mapWrap')).toBeVisible();
+
   // "Help me plan my day" toggle: checked by default; unchecking strips walk times, leave-by times and shopping suggestions
   const planHelp = page.locator('#planHelp');
   await expect(planHelp).toBeChecked();
@@ -116,6 +135,23 @@ test('pick two Thursday sets and get a walking plan', async ({ page, request, ba
   await expect(timeline.locator('.leg')).toHaveCount(0);
   await planHelp.check();
   await expect(timeline.locator('.leg .leave, .stop .decided b').first()).toBeVisible();
+
+  // Artist focal-point photo on My Day stop cards (clickable to open Bio) + one-tap Remove button
+  const stopPhoto = timeline.locator('.stop:not(.merchstop) .stop-photo').first();
+  if (await stopPhoto.count()) {
+    await expect(stopPhoto).toBeVisible();
+    expect(await stopPhoto.getAttribute('style') || '', 'My Day stop photo carries focal point variables').toMatch(/--fx:\d+%;--fy:\d+%/);
+    await timeline.locator('.stop:not(.merchstop) .stop-photo-btn').first().click();
+    await expect(page.locator('.artist-sheet')).toBeVisible();
+    await page.locator('.artist-sheet .as-close').click();
+    await expect(page.locator('.artist-sheet')).toBeHidden();
+  }
+  const remBtn = timeline.locator('.stop:not(.merchstop) .stop-remove').last();
+  await expect(remBtn).toBeVisible();
+  await remBtn.click();
+  await expect(timeline.locator('.stop:not(.merchstop)')).toHaveCount(1);
+  const afterRem = await page.evaluate(() => JSON.parse(localStorage.getItem('fil-picks') || '[]'));
+  expect(afterRem).toHaveLength(1);
 
   expect(errors, 'no JavaScript errors on lineup.html or itinerary.html').toEqual([]);
 });
@@ -512,6 +548,46 @@ test('desktop grid and mobile list photo cards with focal points', async ({ page
     const firstImg = photoCards.first().locator('.set-photo');
     const fxStyle = await firstImg.getAttribute('style');
     expect(fxStyle || '', 'Grid photo carries focal point variables').toMatch(/--fx:\d+%;--fy:\d+%/);
+
+    // Bigger set-time font on Grid cards + Bio button sits cleanly inside .txt (never covering .photo-frame)
+    const gridChecks = await page.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll('#view .set.has-photo.has-bio'));
+      const overlaps = [];
+      let maxWhenFs = 0;
+      for (const c of cards) {
+        const w = c.querySelector('.when');
+        const pf = c.querySelector('.photo-frame');
+        const txt = c.querySelector('.txt');
+        const bio = c.querySelector('.info-btn');
+        if (w) maxWhenFs = Math.max(maxWhenFs, parseFloat(getComputedStyle(w).fontSize));
+        if (!pf || !txt || !bio) continue;
+        const pr = pf.getBoundingClientRect();
+        const tr = txt.getBoundingClientRect();
+        const br = bio.getBoundingClientRect();
+        const hitsPhoto = !(br.top >= pr.bottom - 1 || br.bottom <= pr.top + 1 || br.left >= pr.right - 1 || br.right <= pr.left + 1);
+        const insideTxt = br.top >= tr.top - 1 && br.bottom <= tr.bottom + 1 && br.left >= tr.left - 1 && br.right <= tr.right + 1;
+        if (hitsPhoto || !insideTxt) {
+          overlaps.push({ id: c.querySelector('.set-hit')?.dataset.id, hitsPhoto, insideTxt });
+        }
+      }
+      const axisEl = document.querySelector('.times div');
+      const axisFs = axisEl ? parseFloat(getComputedStyle(axisEl).fontSize) : 0;
+      return { count: cards.length, overlaps, maxWhenFs, axisFs };
+    });
+    expect(gridChecks.count).toBeGreaterThan(10);
+    expect(gridChecks.overlaps, 'Bio button sits inside .txt and never covers .photo-frame').toEqual([]);
+    expect(gridChecks.maxWhenFs, 'Grid set time font is larger and legible').toBeGreaterThanOrEqual(13.5);
+    expect(gridChecks.axisFs, 'Grid hour-axis font is larger and legible').toBeGreaterThanOrEqual(13);
+
+    // Clicking Bio on a Grid photo card opens the Bio sheet WITHOUT toggling pick selection
+    const firstPhotoCard = photoCards.first();
+    const firstHit = firstPhotoCard.locator('.set-hit');
+    await expect(firstHit).toHaveAttribute('aria-pressed', 'false');
+    await firstPhotoCard.locator('.info-btn').click();
+    await expect(page.locator('.artist-sheet')).toBeVisible();
+    await expect(firstHit).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('.artist-sheet .as-close').click();
+    await expect(page.locator('.artist-sheet')).toBeHidden();
 
     // Desktop List view also uses the right-tuck 56x56 square + Bio underneath layout
     await page.locator('#viewList').click();
