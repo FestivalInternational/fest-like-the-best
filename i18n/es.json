@@ -1,5 +1,11 @@
 {
   "lang_label": "Idioma",
+  "disp_btn": "Pantalla",
+  "disp_title": "Opciones de pantalla",
+  "disp_cb": "Colores para daltonismo",
+  "disp_cb_sub": "Colores de alto contraste y códigos de escenario",
+  "disp_text": "Texto más grande",
+  "disp_text_sub": "Etiquetas más grandes en horario y plan",
   "nav_lineup": "Programa",
   "nav_myday": "Mi día",
   "nav_map": "Mapa",

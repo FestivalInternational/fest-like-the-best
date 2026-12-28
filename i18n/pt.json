@@ -1,5 +1,11 @@
 {
   "lang_label": "Idioma",
+  "disp_btn": "Exibição",
+  "disp_title": "Opções de exibição",
+  "disp_cb": "Cores para daltonismo",
+  "disp_cb_sub": "Cores de alto contraste e códigos de palco",
+  "disp_text": "Texto maior",
+  "disp_text_sub": "Rótulos maiores na programação e no plano",
   "nav_lineup": "Programa",
   "nav_myday": "Meu dia",
   "nav_map": "Mapa",

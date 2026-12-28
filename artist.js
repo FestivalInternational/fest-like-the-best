@@ -310,6 +310,12 @@
     open(b.getAttribute('data-info'));
   });
 
+  window.addEventListener('fil:displaychange', function () {
+    if (dlg && dlg.open && current && byId[current]) {
+      dlg.style.setProperty('--stage', FIL.stageColor(byId[current].stage));
+    }
+  });
+
   FIL.artist = {
     setup: setup, has: has, button: button, open: open, refresh: refresh,
     load: load, ready: function () { return artists !== null || photoIndex() !== null; }, photo: photoOf,

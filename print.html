@@ -845,11 +845,12 @@ FIL.ready(function () {
       STAGES.forEach(function (s) {
         var items = list.filter(function (p) { return p.stage === s.id; }).sort(byTime);
         if (!items.length) return;
+        var sc = FIL.stageColor(s.id), si = FIL.stageInk(s.id);
         groups.push({
-          kind: 'stage', label: s.name, color: s.color, ink: s.ink,
+          kind: 'stage', stageId: s.id, label: s.name, color: sc, ink: si,
           items: items.map(function (p) {
             return {
-              type: 'set', time: fmtRange(p), stage: '', stageColor: s.color, stageInk: s.ink,
+              type: 'set', stageId: s.id, time: fmtRange(p), stage: '', stageColor: sc, stageInk: si,
               act: p.act, origin: p.origin || '', walkCue: '', warn: false
             };
           })
@@ -870,7 +871,8 @@ FIL.ready(function () {
         });
       }
       plan.stops.forEach(function (st, i) {
-        var p = st.p, s = stageById[p.stage] || { name: p.stage, color: '#542e91', ink: '#542e91' };
+        var p = st.p, s = stageById[p.stage] || { id: p.stage, name: p.stage };
+        var sc = FIL.stageColor(p.stage), si = FIL.stageInk(p.stage);
         var leg = plan.legs[i], cue = '', warn = hasRoutes && st.watched <= 0;
         if (showWalk && leg && hasRoutes) {
           if (leg.merch) {
@@ -883,7 +885,7 @@ FIL.ready(function () {
           }
         }
         flat.push({
-          type: 'set', time: fmtRange(p), stage: s.name, stageColor: s.color, stageInk: s.ink,
+          type: 'set', stageId: p.stage, time: fmtRange(p), stage: s.name, stageColor: sc, stageInk: si,
           act: p.act, origin: p.origin || '', walkCue: cue, warn: warn || (showWalk && leg && leg.overlap)
         });
         if (showWalk && leg && leg.merch) {
@@ -912,9 +914,10 @@ FIL.ready(function () {
     list.forEach(function (p) {
       var hr = Math.floor(p.s / 60) * 60;
       if (!cur || cur.hr !== hr) { cur = { hr: hr, kind: 'hour', label: fmt(hr), items: [] }; groups.push(cur); }
-      var s = stageById[p.stage] || { name: p.stage, shortName: p.stage, color: '#542e91', ink: '#542e91' };
+      var s = stageById[p.stage] || { id: p.stage, name: p.stage, shortName: p.stage };
       cur.items.push({
-        type: 'set', time: fmtRange(p), stage: s.name, shortStage: s.shortName || s.name, stageColor: s.color, stageInk: s.ink,
+        type: 'set', stageId: p.stage, time: fmtRange(p), stage: s.name, shortStage: s.shortName || s.name,
+        stageColor: FIL.stageColor(p.stage), stageInk: FIL.stageInk(p.stage),
         act: p.act, origin: p.origin || '', walkCue: '', warn: false
       });
     });
@@ -1287,7 +1290,7 @@ FIL.ready(function () {
         }
         d.groups.forEach(function (g, gi) {
           if (g.kind === 'stage') {
-            h += '<div class="op-stage-h" style="--stage-ink:' + g.ink + '">' + esc(g.label) + '</div>';
+            h += '<div class="op-stage-h" style="--stage-ink:' + g.ink + '">' + (g.stageId ? FIL.stageBadge(g.stageId) : '') + esc(g.label) + '</div>';
           } else if (g.kind === 'hour' && showHourHeads) {
             h += '<div class="op-hour-h">' + esc(g.label) + '</div>';
           }
@@ -1296,7 +1299,7 @@ FIL.ready(function () {
             var stgLabel = useShortStage ? (it.shortStage || it.stage) : it.stage;
             h += '<div class="op-item' + (it.type === 'shop' ? ' shop' : '') + '" style="--stage:' + it.stageColor + ';--stage-ink:' + it.stageInk + '">' +
               '<div class="op-meta"><span class="op-t">' + esc(it.time) + '</span>' +
-              (stgLabel ? '<span class="op-stg">' + esc(stgLabel) + '</span>' : '') + '</div>' +
+              (stgLabel ? '<span class="op-stg">' + (it.stageId ? FIL.stageBadge(it.stageId) : '') + esc(stgLabel) + '</span>' : '') + '</div>' +
               '<div class="op-act">' + wrapSlash(it.act) + (showOrigin && it.origin ? '<span class="op-ori">' + wrapSlash(it.origin) + '</span>' : '') + '</div>' +
               (it.walkCue ? '<div class="op-walk' + (it.warn ? ' warn' : '') + '">↳ ' + esc(it.walkCue) + '</div>' : '') +
               '</div>';
@@ -1306,7 +1309,7 @@ FIL.ready(function () {
       });
       if (showLegend) {
         h += '<div class="op-legend"><h4>' + esc(T('pr_stages_key')) + '</h4><ul>' +
-          STAGES.map(function (s) { return '<li><i style="background:' + s.color + '"></i><span>' + esc(s.name) + '</span></li>'; }).join('') +
+          STAGES.map(function (s) { return '<li style="--stage-ink:' + FIL.stageInk(s.id) + '"><i style="background:' + FIL.stageColor(s.id) + '"></i><span>' + FIL.stageBadge(s.id) + esc(s.name) + '</span></li>'; }).join('') +
           '</ul></div>';
       }
       return h + '</div>';
@@ -1327,7 +1330,7 @@ FIL.ready(function () {
       h += '</div>';
       if (pg.bottomLegend && useShortStage) {
         h += '<div class="op-legend-bar"><span class="op-lb-h">' + esc(T('pr_stages_key')) + '</span>' +
-          STAGES.map(function (s) { return '<span class="op-lb-item"><i style="background:' + s.color + '"></i><span>' + esc(s.name) + '</span></span>'; }).join('') +
+          STAGES.map(function (s) { return '<span class="op-lb-item" style="--stage-ink:' + FIL.stageInk(s.id) + '"><i style="background:' + FIL.stageColor(s.id) + '"></i><span>' + FIL.stageBadge(s.id) + esc(s.name) + '</span></span>'; }).join('') +
           '</div>';
       }
       if (pg.portrait && models.length === 1 && models[0].totalSets <= 10) h += notes();
@@ -1855,6 +1858,11 @@ FIL.ready(function () {
   });
 
   render();
+  window.addEventListener('fil:displaychange', function () {
+    var keepY = window.scrollY;
+    render();
+    window.scrollTo(window.scrollX, keepY);
+  });
 });
 </script>
 </body>

@@ -15,7 +15,7 @@
 //     (saved copy straight away, refreshed quietly in the background for the next visit; i18n/*.json
 //     is not in CORE so only the language(s) a patron actually uses are cached offline in CORE_CACHE).
 //   Not handled: tools/, data/preview/, tests/, non-GET requests, and third-party origins.
-var CORE_CACHE = 'fil-core-v12';
+var CORE_CACHE = 'fil-core-v13';
 var MEDIA_CACHE = 'fil-media-v12';
 var MAX_MEDIA_ENTRIES = 150;
 var CORE = [

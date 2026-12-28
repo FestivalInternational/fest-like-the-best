@@ -1,5 +1,11 @@
 {
   "lang_label": "Ngôn ngữ",
+  "disp_btn": "Hiển thị",
+  "disp_title": "Tùy chọn hiển thị",
+  "disp_cb": "Màu sắc cho người mù màu",
+  "disp_cb_sub": "Màu sân khấu tương phản cao và mã sân khấu",
+  "disp_text": "Chữ lớn hơn",
+  "disp_text_sub": "Nhãn lớn hơn trên lịch trình và kế hoạch",
   "nav_lineup": "Lịch diễn",
   "nav_myday": "Ngày của tôi",
   "nav_map": "Bản đồ",
