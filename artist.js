@@ -141,8 +141,14 @@
       var f = focusOf(a);
       var st = ' style="--fx:' + f[0] + '%;--fy:' + f[1] + '%"';
       var img = '<img src="' + esc(a.photo) + '" alt="' + esc(T('art_photo_alt', { name: a.name || name })) + '" decoding="async">';
-      if (PHOTO_PATH.test(a.photo_webp || '')) {
-        return '<div class="as-photo"' + st + '><picture><source srcset="' + esc(a.photo_webp) + '" type="image/webp">' + img + '</picture></div>';
+      var hasWebp = PHOTO_PATH.test(a.photo_webp || '');
+      var hasThumb = PHOTO_PATH.test(a.photo_thumb || '');
+      if (hasWebp || hasThumb) {
+        var srcSet = (hasThumb && hasWebp)
+          ? esc(a.photo_thumb) + ' 440w, ' + esc(a.photo_webp) + ' 800w'
+          : esc(hasWebp ? a.photo_webp : a.photo_thumb);
+        var sizesAttr = (hasThumb && hasWebp) ? ' sizes="(max-width: 600px) 100vw, 560px"' : '';
+        return '<div class="as-photo"' + st + '><picture><source srcset="' + srcSet + '"' + sizesAttr + ' type="image/webp">' + img + '</picture></div>';
       }
       return '<div class="as-photo"' + st + '>' + img + '</div>';
     }
