@@ -500,6 +500,14 @@
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
         <span id="saveImgLbl" data-i18n="pr_save_img">Save / Share image</span>
       </button>
+      <button class="btn secondary" id="shareImgBtn" type="button" hidden disabled>
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+        <span data-i18n="pr_share_img">Share</span>
+      </button>
+      <button class="btn secondary" id="copyBrowserBtn" type="button" hidden>
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span data-i18n="pr_copy_browser">Copy link for Chrome / Safari</span>
+      </button>
       <button class="btn secondary" id="sheetImgBtn" type="button" hidden disabled>
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>
         <span data-i18n="pr_download_img">Download image</span>
@@ -608,6 +616,8 @@ FIL.ready(function () {
   var printBtn = document.getElementById('printBtn');
   var saveImgBtn = document.getElementById('saveImgBtn');
   var saveImgLbl = document.getElementById('saveImgLbl');
+  var shareImgBtn = document.getElementById('shareImgBtn');
+  var copyBrowserBtn = document.getElementById('copyBrowserBtn');
   var sheetImgBtn = document.getElementById('sheetImgBtn');
   var pageOri = document.getElementById('pageOrientation');
   if (!S) { sheets.innerHTML = '<div class="pr-msg">' + esc(FIL.loadError(window.SCHEDULE_ERROR || 'no schedule')) + '</div>'; return; }
@@ -619,13 +629,38 @@ FIL.ready(function () {
   var perfs = S.performances.map(function (p) { return Object.assign({}, p, { s: toMin(p.start), e: toMin(p.end) }); });
   var byId = Object.create(null); perfs.forEach(function (p) { byId[p.id] = p; });
   var picks = new Set(store.get('fil-picks', []).filter(function (id) { return byId[id]; }));
+  var legModes = store.get('fil-legmodes', {});
+  var shopChoices = FIL.plan.loadShops();
+  var sharedName = '', hasIncomingPicks = false;
+  // Respect shared plan hashes (#e=...) — e.g. when opened in Chrome/Safari via "Copy link for Chrome / Safari"
+  var incomingPlan = FIL.plan && FIL.plan.decode ? FIL.plan.decode(location.hash) : null;
+  if (incomingPlan && incomingPlan.edition === String(S.edition)) {
+    var validIncoming = incomingPlan.picks.filter(function (id) { return byId[id]; });
+    if (validIncoming.length) {
+      hasIncomingPicks = true;
+      picks = new Set(validIncoming);
+      legModes = incomingPlan.modes || {};
+      shopChoices = incomingPlan.shops || {};
+      sharedName = incomingPlan.by || '';
+      if (!store.get('fil-picks', []).length) {
+        store.set('fil-picks', validIncoming);
+        store.set('fil-legmodes', legModes);
+        store.set('fil-shops', shopChoices);
+        if (sharedName && !store.raw('fil-name')) store.setRaw('fil-name', sharedName);
+      }
+    }
+  }
   var isDay = function (d) { return S.days.some(function (x) { return x.date === d; }); };
   var isPhone = function () { return window.innerWidth < 760; };
-  var isTouch = function () {
-    return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
-      /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+  var isIOS = function () {
+    var ua = navigator.userAgent || '';
+    return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   };
-  var isWebView = function () { return !!window.FILWebView; };
+  var isAndroid = function () { return /Android/i.test(navigator.userAgent || ''); };
+  var isTouch = function () {
+    return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || isIOS() || isAndroid();
+  };
+  var isWebView = function () { return !!(window.FILWebView || window.FILApp); };
   var imgFs = document.getElementById('imgFs'), imgFsStage = document.getElementById('imgFsStage');
   var imgFsClose = document.getElementById('imgFsClose'), imgFsReturnFocus = null;
   function openFullscreenImages(urls, opts) {
@@ -660,7 +695,8 @@ FIL.ready(function () {
   // ---------- initial state from URL params + saved preferences ----------
   var params = new URLSearchParams(location.search);
   var urlLayout = params.get('layout');
-  var initView = params.get('view') === 'mine' ? 'mine' : 'full';
+  var urlView = params.get('view');
+  var initView = urlView === 'mine' ? 'mine' : (urlView === 'full' ? 'full' : (hasIncomingPicks ? 'mine' : 'full'));
   var initLayout = (urlLayout === 'card' || urlLayout === 'onepager' || urlLayout === 'classic')
     ? urlLayout
     : (isPhone() ? 'card' : 'onepager');
@@ -715,7 +751,54 @@ FIL.ready(function () {
   function fullDayHead(date) { return I18N.weekday(date) + ' · ' + I18N.monthDay(date); }
   function num(n, digits) { return new Intl.NumberFormat(I18N.locale, { minimumFractionDigits: digits || 0, maximumFractionDigits: digits || 0 }).format(n); }
   function feet(meters) { return num(Math.round(meters * 3.28084 / 10) * 10); }
-  function patronName() { return (store.raw('fil-name') || '').trim().slice(0, 30); }
+  function patronName() { return (sharedName || store.raw('fil-name') || '').trim().slice(0, 30); }
+
+  function browserPrintURL() {
+    var isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+    var base = isLocal
+      ? (location.origin + location.pathname)
+      : 'https://schedule.festivalinternational.org/print.html';
+    var u = new URL(base);
+    u.searchParams.set('day', state.day);
+    var hash = '';
+    if (FIL.plan && FIL.plan.encode && picks.size) {
+      hash = '#' + FIL.plan.encode(S.edition, {
+        picks: Array.from(picks),
+        modes: legModes,
+        shops: shopChoices,
+        by: patronName()
+      });
+    }
+    if (state.view === 'mine') u.searchParams.set('view', 'mine');
+    else if (hash) u.searchParams.set('view', 'full');
+    u.searchParams.set('layout', state.layout);
+    if (state.layout !== 'classic') u.searchParams.set('by', state.by);
+    if (I18N.lang && I18N.lang !== 'en') u.searchParams.set('lang', I18N.lang);
+    return u.toString() + hash;
+  }
+
+  function copyText(text) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { ta.setSelectionRange(0, text.length); } catch (e) {}
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      if (!ok) throw new Error('copy failed');
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).catch(fallback);
+    }
+    return new Promise(function (resolve, reject) {
+      try { fallback(); resolve(); } catch (e) { reject(e); }
+    });
+  }
 
   function slug(s) {
     return String(s || 'schedule').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'schedule';
@@ -724,7 +807,6 @@ FIL.ready(function () {
   // ---------- shared walking plan (plan.js) ----------
   var cf = FIL.crowd;
   var buf = +(store.raw('fil-buffer') || 5), shop = +(store.raw('fil-shop') || 15);
-  var legModes = store.get('fil-legmodes', {}), shopChoices = FIL.plan.loadShops();
   var PRS = window.POSTER_ROUTES || {};
   var shopData = FIL.plan.shops(PRS, R, stageById);
   var booths = shopData.booths, boothById = shopData.boothById, KINDS = shopData.kinds;
@@ -1058,9 +1140,9 @@ FIL.ready(function () {
 
     sheets.appendChild(stage);
 
-    // Avoid double PNG encoding in in-app WebViews: if Web Share files isn't available, one toDataURL()
-    // serves both long-press preview and full-screen save without running toBlob() a second time.
-    if (isWebView() && !navigator.canShare) {
+    // In-app WebViews (Grandstand InAppBrowser, FB/IG) block blob: downloads and navigator.share({ files }),
+    // so encode once via toDataURL() for both long-press preview and clean full-screen screenshot mode.
+    if (isWebView()) {
       try { currentDataUrl = res.canvas.toDataURL('image/png'); img.src = currentDataUrl; } catch (e) {}
       updateSaveBtnLabel();
       saveImgBtn.disabled = !currentDataUrl;
@@ -1070,34 +1152,11 @@ FIL.ready(function () {
     return new Promise(function (resolve) {
       res.canvas.toBlob(function (blob) {
         if (!blob) {
-          if (isWebView()) {
-            try { currentDataUrl = res.canvas.toDataURL('image/png'); img.src = currentDataUrl; } catch (e) {}
-            if (currentDataUrl) { updateSaveBtnLabel(); saveImgBtn.disabled = false; }
-          }
           resolve();
           return;
         }
         currentBlobUrl = URL.createObjectURL(blob);
         try { cachedFile = new File([blob], cachedFilename, { type: 'image/png' }); } catch (e) { cachedFile = null; }
-        if (isWebView()) {
-          // Single encode: turn the blob into a data: URL for WebView long-press safety
-          var fr = new FileReader();
-          fr.onload = function () {
-            currentDataUrl = fr.result;
-            img.src = currentDataUrl;
-            updateSaveBtnLabel();
-            saveImgBtn.disabled = false;
-            resolve();
-          };
-          fr.onerror = function () {
-            img.src = currentBlobUrl;
-            updateSaveBtnLabel();
-            saveImgBtn.disabled = false;
-            resolve();
-          };
-          fr.readAsDataURL(blob);
-          return;
-        }
         img.src = currentBlobUrl;
         updateSaveBtnLabel();
         saveImgBtn.disabled = false;
@@ -1111,11 +1170,31 @@ FIL.ready(function () {
   }
 
   function updateSaveBtnLabel() {
-    var shareCapable = canShareFiles();
-    var wvFallback = isWebView() && !shareCapable;
-    saveImgLbl.textContent = T(shareCapable ? 'pr_save_img' : wvFallback ? 'pr_view_img' : 'pr_download_img');
+    var wv = isWebView();
+    var ios = !wv && isIOS();
+    var android = !wv && isAndroid();
+    var shareCapable = !wv && canShareFiles();
+    if (wv) {
+      saveImgLbl.textContent = T('pr_view_img');
+    } else if (ios && shareCapable) {
+      saveImgLbl.textContent = T('pr_save_img');
+    } else if (android) {
+      saveImgLbl.textContent = T('pr_save_gallery');
+    } else {
+      saveImgLbl.textContent = T('pr_download_img');
+    }
+    var showShare = state.layout === 'card' && !wv && !ios && shareCapable;
+    shareImgBtn.hidden = !showShare;
+    shareImgBtn.disabled = !showShare;
     var hold = document.getElementById('phoneHold');
-    if (hold) hold.textContent = T(wvFallback ? 'pr_img_webview_tip' : 'pr_img_hold');
+    if (hold) {
+      hold.textContent = T(
+        wv ? 'pr_img_webview_tip'
+          : (ios && shareCapable) ? 'pr_img_ios_tip'
+            : android ? 'pr_img_android_tip'
+              : 'pr_img_hold'
+      );
+    }
   }
 
   function triggerDownload(url, filename) {
@@ -1135,22 +1214,32 @@ FIL.ready(function () {
     var src = currentDataUrl || currentBlobUrl;
     if (!src) return;
     var orig = saveImgLbl.textContent;
-    if (canShareFiles()) {
-      // Called synchronously inside click handler so iOS Safari never drops user activation
-      navigator.share({ files: [cachedFile], title: document.title }).catch(function (err) {
-        if (err && err.name === 'AbortError') return;
-        if (isWebView()) openFullscreenImages([src], { light: state.theme === 'light', fit: currentEffStyle === 'lock', alt: document.title });
-        else if (currentBlobUrl) triggerDownload(currentBlobUrl, cachedFilename);
-      });
-      return;
-    }
     if (isWebView()) {
       // In-app WebViews (e.g. Grandstand InAppBrowser) reject blob:/data: link clicks; show clean full-screen PNG instead.
       openFullscreenImages([src], { light: state.theme === 'light', fit: currentEffStyle === 'lock', alt: document.title });
       return;
     }
-    triggerDownload(currentBlobUrl, cachedFilename);
-    flashSaved(saveImgBtn, orig);
+    if (isIOS() && canShareFiles()) {
+      // Called synchronously inside click handler so iOS Safari never drops user activation
+      navigator.share({ files: [cachedFile], title: document.title }).catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        if (currentBlobUrl) triggerDownload(currentBlobUrl, cachedFilename);
+      });
+      return;
+    }
+    // Regular Android browsers (Chrome / Samsung Internet) and desktop: 1-tap direct PNG download to Downloads / Gallery
+    if (currentBlobUrl) {
+      triggerDownload(currentBlobUrl, cachedFilename);
+      flashSaved(saveImgBtn, orig);
+    }
+  }
+
+  function shareCurrentPhoneImage() {
+    if (isWebView() || !canShareFiles()) return;
+    navigator.share({ files: [cachedFile], title: document.title }).catch(function (err) {
+      if (err && err.name === 'AbortError') return;
+      if (currentBlobUrl) triggerDownload(currentBlobUrl, cachedFilename);
+    });
   }
 
   // ---------- 2. One-pager (HTML + Print + optional Sheet PNG download) ----------
@@ -1547,6 +1636,8 @@ FIL.ready(function () {
 
     // Primary action buttons
     saveImgBtn.hidden = !card;
+    shareImgBtn.hidden = !card || isWebView() || isIOS() || !canShareFiles();
+    copyBrowserBtn.hidden = !card || !isWebView();
     sheetImgBtn.hidden = !one;
     sheetImgBtn.querySelector('span').textContent = T(isWebView() ? 'pr_view_img' : 'pr_download_img');
     printBtn.hidden = card;
@@ -1606,6 +1697,8 @@ FIL.ready(function () {
 
     printBtn.disabled = true;
     saveImgBtn.disabled = true;
+    shareImgBtn.disabled = true;
+    copyBrowserBtn.disabled = !days.length;
     sheetImgBtn.disabled = true;
     sheets.dataset.ready = '0';
 
@@ -1744,6 +1837,19 @@ FIL.ready(function () {
 
   printBtn.addEventListener('click', function () { window.print(); });
   saveImgBtn.addEventListener('click', saveCurrentPhoneImage);
+  shareImgBtn.addEventListener('click', shareCurrentPhoneImage);
+  copyBrowserBtn.addEventListener('click', function () {
+    var url = browserPrintURL();
+    var span = copyBrowserBtn.querySelector('span');
+    var orig = span ? span.textContent : '';
+    copyText(url).then(function () {
+      if (!span) return;
+      span.textContent = T('share_copied');
+      setTimeout(function () { span.textContent = orig; }, 2200);
+    }, function () {
+      window.prompt(T('pr_copy_browser_prompt'), url);
+    });
+  });
   sheetImgBtn.addEventListener('click', function () {
     assetsReady.then(function (res) { downloadOnePagerImages(res[1]); });
   });
