@@ -235,6 +235,21 @@
       for (var i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
       return L;
     }
+    function cleanRawPts(pts) {
+      if (pts.length < 3) return pts.slice();
+      var out = [pts[0]];
+      for (var i = 1; i < pts.length - 1; i++) {
+        var prev = out[out.length - 1], cur = pts[i], next = pts[i + 1];
+        var dx1 = cur[0] - prev[0], dy1 = cur[1] - prev[1], d1 = Math.hypot(dx1, dy1);
+        var dx2 = next[0] - cur[0], dy2 = next[1] - cur[1], d2 = Math.hypot(dx2, dy2);
+        if (d1 < 1e-4) continue;
+        // Drop tiny route-editor backtracks/jitter (e.g. 1-3pt micro-kinks) that otherwise skew tangents and arrows.
+        if ((d1 < 4 || d2 < 4) && d2 > 1e-4 && (dx1 * dx2 + dy1 * dy2) / (d1 * d2) < -0.2) continue;
+        out.push(cur);
+      }
+      out.push(pts[pts.length - 1]);
+      return out;
+    }
     function resampleLine(pts, step) {
       if (pts.length < 2) return pts.slice();
       var out = [pts[0]];
@@ -250,19 +265,32 @@
       }
       return out;
     }
-    function tangentAt(pts, i) {
-      var prev = pts[Math.max(0, i - 1)], next = pts[Math.min(pts.length - 1, i + 1)];
-      var dx = next[0] - prev[0], dy = next[1] - prev[1], d = Math.hypot(dx, dy);
-      if (d < 1e-6) {
-        if (i > 0) { dx = pts[i][0] - pts[i - 1][0]; dy = pts[i][1] - pts[i - 1][1]; d = Math.hypot(dx, dy); }
-        if (d < 1e-6 && i + 1 < pts.length) { dx = pts[i + 1][0] - pts[i][0]; dy = pts[i + 1][1] - pts[i][1]; d = Math.hypot(dx, dy); }
-      }
-      return d > 1e-6 ? [dx / d, dy / d] : [1, 0];
+    function segDir(a, b) {
+      var dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy);
+      return d > 1e-6 ? [dx / d, dy / d] : null;
     }
-    // Canonical undirected axis & normal so opposite-direction tracks on the same street agree on lane sides.
-    function canonNormal(tx, ty) {
-      if (tx < -1e-4 || (Math.abs(tx) <= 1e-4 && ty < 0)) { tx = -tx; ty = -ty; }
-      return [-ty, tx];
+    function frameAt(pts, i) {
+      var tIn = i > 0 ? segDir(pts[i - 1], pts[i]) : null;
+      var tOut = i + 1 < pts.length ? segDir(pts[i], pts[i + 1]) : null;
+      if (!tIn && !tOut) return { tIn: [1, 0], tOut: [1, 0], tan: [1, 0], left: [0, -1], isCorner: false };
+      if (!tIn) tIn = tOut;
+      if (!tOut) tOut = tIn;
+      var tx = tIn[0] + tOut[0], ty = tIn[1] + tOut[1], td = Math.hypot(tx, ty);
+      var tan = td > 1e-4 ? [tx / td, ty / td] : tOut;
+      var dot = tIn[0] * tOut[0] + tIn[1] * tOut[1];
+      // Continuous left-hand normal in poster coords (+x right, +y down), mitered cleanly around corners.
+      var lIn = [tIn[1], -tIn[0]], lOut = [tOut[1], -tOut[0]];
+      var bx = lIn[0] + lOut[0], by = lIn[1] + lOut[1], bLen = Math.hypot(bx, by);
+      var left;
+      if (bLen > 1e-4) {
+        var nx = bx / bLen, ny = by / bLen;
+        var cosHalf = lIn[0] * nx + lIn[1] * ny;
+        var miter = Math.min(1.5, 1 / Math.max(cosHalf, 0.5));
+        left = [nx * miter, ny * miter];
+      } else {
+        left = lIn;
+      }
+      return { tIn: tIn, tOut: tOut, tan: tan, left: left, isCorner: dot < 0.92 };
     }
     function buildSegs(pts) {
       var segs = [];
@@ -275,18 +303,31 @@
       }
       return segs;
     }
-    function nearParallel(px, py, tx, ty, segs) {
-      var d2Max = OVERLAP_DIST * OVERLAP_DIST;
+    // Returns +1 if a nearby parallel segment runs in the same direction, -1 if opposite, 0 if none.
+    function matchDir(px, py, ux, uy, segs) {
+      var bestD2 = OVERLAP_DIST * OVERLAP_DIST + 1e-6, bestSign = 0;
       for (var i = 0; i < segs.length; i++) {
         var s = segs[i];
         if (px < s.minX || px > s.maxX || py < s.minY || py > s.maxY) continue;
-        if (Math.abs(tx * s.ux + ty * s.uy) < PARALLEL_COS) continue;
+        var dot = ux * s.ux + uy * s.uy;
+        if (Math.abs(dot) < PARALLEL_COS) continue;
         var t = ((px - s.ax) * s.dx + (py - s.ay) * s.dy) / s.len2;
         if (t < 0) t = 0; else if (t > 1) t = 1;
         var ex = px - (s.ax + s.dx * t), ey = py - (s.ay + s.dy * t);
-        if (ex * ex + ey * ey <= d2Max) return true;
+        var d2 = ex * ex + ey * ey;
+        if (d2 <= bestD2) {
+          bestD2 = d2;
+          bestSign = dot >= 0 ? 1 : -1;
+        }
       }
-      return false;
+      return bestSign;
+    }
+    function matchPeer(px, py, fr, segs) {
+      if (!fr.isCorner) return matchDir(px, py, fr.tan[0], fr.tan[1], segs);
+      var dIn = matchDir(px, py, fr.tIn[0], fr.tIn[1], segs);
+      var dOut = matchDir(px, py, fr.tOut[0], fr.tOut[1], segs);
+      if (dIn !== 0 && dIn === dOut) return dIn;
+      return matchDir(px, py, fr.tan[0], fr.tan[1], segs);
     }
     function computeOffsetLines(tracks, scale) {
       var n = tracks.length;
@@ -299,21 +340,33 @@
       for (var ti = 0; ti < n; ti++) {
         var tr = tracks[ti], pts = tr.sampled, m = pts.length;
         if (m < 2) { out.push(tr.line); continue; }
-        var disp = new Array(m), anyOverlap = false;
+        var disp = new Array(m), peerKeys = new Array(m), corners = new Array(m), anyOverlap = false;
         for (var k = 0; k < m; k++) {
-          var p = pts[k], tan = tangentAt(pts, k);
-          var peers = [ti];
+          var p = pts[k], fr = frameAt(pts, k);
+          corners[k] = fr.isCorner;
+          var peers = [ti], signs = Object.create(null);
+          signs[ti] = 1;
           for (var tj = 0; tj < n; tj++) {
             if (tj === ti) continue;
-            if (nearParallel(p[0], p[1], tan[0], tan[1], tracks[tj].segs)) peers.push(tj);
+            var dirSign = matchPeer(p[0], p[1], fr, tracks[tj].segs);
+            if (dirSign !== 0) {
+              peers.push(tj);
+              signs[tj] = dirSign;
+            }
           }
           if (peers.length > 1) {
             anyOverlap = true;
             peers.sort(function (a, b) { return a - b; });
+            peerKeys[k] = peers.join(',');
+            // Orient all tracks in the peer set to the reference track's continuous left-hand normal so
+            // parallel lanes never flip sides around corners (whether same-direction or opposite-direction).
+            var ref = peers[0];
+            var refSign = signs[ref] || 1;
             var slot = peers.indexOf(ti) - (peers.length - 1) / 2;
-            var norm = canonNormal(tan[0], tan[1]);
-            disp[k] = [norm[0] * slot * lanePitch, norm[1] * slot * lanePitch];
+            var offset = slot * refSign * lanePitch;
+            disp[k] = [fr.left[0] * offset, fr.left[1] * offset];
           } else {
+            peerKeys[k] = '';
             disp[k] = [0, 0];
           }
         }
@@ -321,28 +374,47 @@
         // Taper endpoints smoothly to the stage entrance so dotted hops stay anchored cleanly.
         disp[0] = [0, 0];
         disp[m - 1] = [0, 0];
-        // Smooth displacement vectors for clean transit-map lane merges and spike-free corners.
-        for (var pass = 0; pass < 3; pass++) {
+        // Smooth displacement vectors for clean lane merges while preserving crisp mitered shared corners.
+        for (var pass = 0; pass < 2; pass++) {
           var next = new Array(m);
           next[0] = [0, 0];
           next[m - 1] = [0, 0];
           for (var s = 1; s < m - 1; s++) {
-            next[s] = [
-              0.25 * disp[s - 1][0] + 0.5 * disp[s][0] + 0.25 * disp[s + 1][0],
-              0.25 * disp[s - 1][1] + 0.5 * disp[s][1] + 0.25 * disp[s + 1][1]
-            ];
+            if (corners[s] && peerKeys[s] && peerKeys[s] === peerKeys[s - 1] && peerKeys[s] === peerKeys[s + 1]) {
+              next[s] = disp[s];
+            } else {
+              next[s] = [
+                0.25 * disp[s - 1][0] + 0.5 * disp[s][0] + 0.25 * disp[s + 1][0],
+                0.25 * disp[s - 1][1] + 0.5 * disp[s][1] + 0.25 * disp[s + 1][1]
+              ];
+            }
           }
           disp = next;
         }
-        var shifted = new Array(m);
-        for (var q = 0; q < m; q++) shifted[q] = ll([pts[q][0] + disp[q][0], pts[q][1] + disp[q][1]]);
-        out.push(shifted);
+        // Shift vertices and guard against inner-corner backtrack loops when 3+ lanes share a tight corner.
+        var shiftedPts = [];
+        for (var q = 0; q < m; q++) {
+          var sp = [pts[q][0] + disp[q][0], pts[q][1] + disp[q][1]];
+          if (shiftedPts.length > 0 && q > 0 && q < m - 1) {
+            var prevSp = shiftedPts[shiftedPts.length - 1];
+            var rdx = pts[q][0] - pts[q - 1][0], rdy = pts[q][1] - pts[q - 1][1];
+            var sdx = sp[0] - prevSp[0], sdy = sp[1] - prevSp[1];
+            if (rdx * sdx + rdy * sdy < -1e-2) {
+              // Replace previous inner-corner overshoot with the mitered vertex instead of looping back.
+              shiftedPts[shiftedPts.length - 1] = sp;
+              continue;
+            }
+          }
+          shiftedPts.push(sp);
+        }
+        out.push(shiftedPts.map(ll));
       }
       return out;
     }
 
-    // Build crisp directional chevron darts along the visible route pieces (pointing origin -> destination).
-    function buildArrowPolys(parts, scale, weight) {
+    // Build crisp directional chevron darts along straight stretches of the visible route pieces
+    // (pointing origin -> destination, kept clear of sharp corners and lane-taper bends).
+    function buildArrowPolys(parts, scale, weight, trackIdx) {
       if (!parts || !parts.length) return [];
       var pieces = parts.map(toPoster);
       var totalLen = 0, longestIdx = 0, longestLen = 0;
@@ -354,21 +426,71 @@
       });
       if (totalLen < 10) return [];
 
-      var spacing = Math.max(72, 52 / Math.max(scale, 0.25));
-      var endMargin = Math.max(16, 15 / Math.max(scale, 0.25));
-      var sz = (weight && weight < 4.5 ? 0.85 : 1) / Math.max(scale, 0.35);
-      var tip = 5.5 * sz, back = 4.5 * sz, notch = 1.8 * sz, halfW = 4.8 * sz;
+      var spacing = Math.max(76, 56 / Math.max(scale, 0.25));
+      var endMargin = Math.max(18, 15 / Math.max(scale, 0.25));
+      var cornerMargin = Math.max(13, 10 / Math.max(scale, 0.35));
+      var chordWin = Math.max(5, 4 / Math.max(scale, 0.35));
+      var sz = (weight && weight < 4.5 ? 0.85 : 1) / Math.max(scale, 0.42);
+      var tip = 4.6 * sz, back = 3.5 * sz, notch = 1.4 * sz, halfW = 3.2 * sz;
 
-      function sampleAtDist(pc, target) {
-        var acc = 0;
+      function analyzePiece(pc) {
+        var cum = [0], corners = [];
         for (var i = 1; i < pc.length; i++) {
-          var a = pc[i - 1], b = pc[i], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy);
-          if (d < 1e-6) continue;
-          if (acc + d >= target || i === pc.length - 1) {
-            var t = Math.max(0, Math.min(1, (target - acc) / d));
-            return { x: a[0] + dx * t, y: a[1] + dy * t, ux: dx / d, uy: dy / d };
+          cum.push(cum[i - 1] + Math.hypot(pc[i][0] - pc[i - 1][0], pc[i][1] - pc[i - 1][1]));
+        }
+        for (var j = 1; j < pc.length - 1; j++) {
+          var u1 = segDir(pc[j - 1], pc[j]), u2 = segDir(pc[j], pc[j + 1]);
+          if (u1 && u2 && (u1[0] * u2[0] + u1[1] * u2[1]) < 0.94) corners.push(cum[j]);
+        }
+        return { pc: pc, cum: cum, len: cum[cum.length - 1], corners: corners };
+      }
+      function posAt(info, target) {
+        var pc = info.pc, cum = info.cum;
+        if (target <= 0) return pc[0];
+        if (target >= info.len) return pc[pc.length - 1];
+        for (var i = 1; i < pc.length; i++) {
+          if (cum[i] >= target) {
+            var segLen = cum[i] - cum[i - 1];
+            var t = segLen > 1e-6 ? (target - cum[i - 1]) / segLen : 0;
+            return [pc[i - 1][0] + (pc[i][0] - pc[i - 1][0]) * t, pc[i - 1][1] + (pc[i][1] - pc[i - 1][1]) * t];
           }
-          acc += d;
+        }
+        return pc[pc.length - 1];
+      }
+      function sampleSmooth(info, target) {
+        var pMid = posAt(info, target);
+        var pA = posAt(info, Math.max(0, target - chordWin));
+        var pB = posAt(info, Math.min(info.len, target + chordWin));
+        var dx = pB[0] - pA[0], dy = pB[1] - pA[1], d = Math.hypot(dx, dy);
+        if (d < 1e-4) return null;
+        // Measure local straightness across the chord window so arrows sit flush on smooth stretches.
+        var u1 = segDir(pA, pMid), u2 = segDir(pMid, pB);
+        var straight = (u1 && u2) ? (u1[0] * u2[0] + u1[1] * u2[1]) : 1;
+        return { x: pMid[0], y: pMid[1], ux: dx / d, uy: dy / d, straight: straight };
+      }
+      function nearCorner(info, d) {
+        for (var i = 0; i < info.corners.length; i++) {
+          if (Math.abs(d - info.corners[i]) < cornerMargin) return true;
+        }
+        return false;
+      }
+      function pickCleanDist(info, target, lo, hi, placed) {
+        var maxShift = Math.min(spacing * 0.35, (hi - lo) * 0.5);
+        var step = 4;
+        var steps = Math.floor(maxShift / step);
+        for (var k = 0; k <= steps; k++) {
+          var offsets = k === 0 ? [0] : [k * step, -k * step];
+          for (var oi = 0; oi < offsets.length; oi++) {
+            var d = target + offsets[oi];
+            if (d < lo || d > hi) continue;
+            var tooClose = false;
+            for (var pi = 0; pi < placed.length; pi++) {
+              if (Math.abs(d - placed[pi]) < spacing * 0.55) { tooClose = true; break; }
+            }
+            if (tooClose || nearCorner(info, d)) continue;
+            var s = sampleSmooth(info, d);
+            if (s && s.straight >= 0.96) return { dist: d, sample: s };
+          }
         }
         return null;
       }
@@ -382,29 +504,44 @@
         ]];
       }
 
+      var infos = pieces.map(analyzePiece);
       var polys = [];
-      for (var pi = 0; pi < pieces.length; pi++) {
-        var pc = pieces[pi], L = lens[pi];
-        var mStart = pi === 0 ? endMargin : 8;
-        var mEnd = pi === pieces.length - 1 ? endMargin : 8;
-        var usable = L - mStart - mEnd;
-        if (usable < 6) continue;
+      // Subtle stagger on odd-indexed tracks so arrows on adjacent parallel lanes don't collide.
+      var stagger = (trackIdx % 2 === 1) ? 8 : 0;
+      for (var pi = 0; pi < infos.length; pi++) {
+        var info = infos[pi], L = info.len;
+        var mStart = pi === 0 ? endMargin : 10;
+        var mEnd = pi === infos.length - 1 ? endMargin : 10;
+        var lo = mStart, hi = L - mEnd;
+        var usable = hi - lo;
+        if (usable < 8) continue;
+        var placed = [];
         var count = Math.max(1, Math.floor(usable / spacing) + 1);
         if (count === 1) {
-          var mid = sampleAtDist(pc, mStart + usable / 2);
-          if (mid) polys.push(dartAt(mid));
+          var midTarget = Math.min(hi, Math.max(lo, lo + usable / 2 + (usable > 28 ? stagger : 0)));
+          var hit = pickCleanDist(info, midTarget, lo, hi, placed);
+          if (hit) { placed.push(hit.dist); polys.push(dartAt(hit.sample)); }
         } else {
           var step = usable / (count - 1);
           for (var c = 0; c < count; c++) {
-            var s = sampleAtDist(pc, mStart + c * step);
-            if (s) polys.push(dartAt(s));
+            var tgt = Math.min(hi, Math.max(lo, lo + c * step + (c > 0 && c < count - 1 ? stagger : 0)));
+            var hit2 = pickCleanDist(info, tgt, lo, hi, placed);
+            if (hit2) { placed.push(hit2.dist); polys.push(dartAt(hit2.sample)); }
           }
         }
       }
-      // Guarantee at least 1 centered arrow on very short routes.
+      // Guarantee at least 1 centered arrow on short or twisty routes (pick straightest midpoint).
       if (!polys.length && longestLen >= 8) {
-        var fallback = sampleAtDist(pieces[longestIdx], longestLen / 2);
-        if (fallback) polys.push(dartAt(fallback));
+        var bestInfo = infos[longestIdx];
+        var bestSample = null, bestScore = -2;
+        for (var frac = 0.25; frac <= 0.751; frac += 0.125) {
+          var dTry = bestInfo.len * frac;
+          var sTry = sampleSmooth(bestInfo, dTry);
+          if (!sTry) continue;
+          var score = sTry.straight - (nearCorner(bestInfo, dTry) ? 0.5 : 0) - Math.abs(frac - 0.5) * 0.1;
+          if (score > bestScore) { bestScore = score; bestSample = sTry; }
+        }
+        if (bestSample) polys.push(dartAt(bestSample));
       }
       return polys;
     }
@@ -419,7 +556,7 @@
         var parts = aroundNames(offsetLines[i], (tr.main.options.weight || 5) + (tr.casing ? 4 : 0));
         tr.main.setLatLngs(parts);
         if (tr.casing) tr.casing.setLatLngs(parts);
-        if (tr.arrows) tr.arrows.setLatLngs(buildArrowPolys(parts, scale, tr.main.options.weight || 5));
+        if (tr.arrows) tr.arrows.setLatLngs(buildArrowPolys(parts, scale, tr.main.options.weight || 5, i));
       }
       // Layer casings under all main lines, and arrowheads on top of all lines, so parallel lanes never clip each other.
       for (var c = 0; c < tracks.length; c++) if (tracks[c].casing) tracks[c].casing.bringToFront();
@@ -450,13 +587,13 @@
         var main = L.polyline([line], { color: color, weight: weight, opacity: opacity,
                                         dashArray: opts.dash || null, lineJoin: 'round' });
         var arrows = opts.arrows === false ? null :
-          L.polygon([], { className: 'route-arrows', color: '#fff', weight: 1.8, opacity: opacity,
+          L.polygon([], { className: 'route-arrows', color: '#fff', weight: 1.3, opacity: opacity,
                           fillColor: color, fillOpacity: opacity, lineJoin: 'round', interactive: false }).addTo(group);
         if (casing) casings.push(casing);
         if (arrows) arrowLayers.push(arrows);
-        var rawPts = toPoster(line);
+        var rawPts = cleanRawPts(toPoster(line));
         var tr = {
-          line: line,
+          line: rawPts.map(ll),
           sampled: resampleLine(rawPts, SAMPLE_STEP),
           segs: buildSegs(rawPts),
           weight: weight,
