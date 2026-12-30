@@ -56,10 +56,13 @@
     map.createPane('sitemap-icons');
     map.getPane('sitemap-icons').style.zIndex = 355;        // filterable vector icons above the WebP base
     map.getPane('sitemap-icons').style.pointerEvents = 'none';
+    var zoomOffset = typeof ui.zoomOffset === 'number' ? ui.zoomOffset : 0;
     function fitAll() {
       map.setMinZoom(-3);
       map.fitBounds(bounds, { padding: [8, 8], animate: false });
-      map.setMinZoom(map.getZoom() - 0.5);
+      var fitZoom = map.getZoom();
+      if (zoomOffset) map.setView(bounds.getCenter(), Math.max(-3, fitZoom + zoomOffset), { animate: false });
+      map.setMinZoom(Math.min(fitZoom, map.getZoom()) - 0.5);
     }
     fitAll();
     // Keep Leaflet's viewport in sync if CSS changes the map's height (e.g. embedded mobile --fltb-vh), without re-zooming.
@@ -214,28 +217,291 @@
       return out.length ? out.map(function (piece) { return piece.map(ll); }) : [line];   // all name: keep it whole
     }
 
+    // ---------- transit-map parallel lanes & directional arrowheads ----------
+    // When multiple routes are drawn into the same layer group (e.g. a multi-leg day on My Day, or a
+    // main route + alternate on Stage Map), shared street segments are offset laterally into parallel
+    // lanes (whether traversed in the same or opposite direction) so lines never bury each other.
+    // Crisp directional arrowheads follow the offset lane geometry from origin -> destination.
+    var SAMPLE_STEP = 6;       // poster points between resampled lane points
+    var OVERLAP_DIST = 6;      // max poster-point distance to count two parallel segments as shared
+    var PARALLEL_COS = 0.85;   // |cos(angle)| threshold (~31 deg) so street crossings don't trigger lanes
+    var groupTracks = Object.create(null);
+
+    function toPoster(line) {
+      return line.map(function (q) { return [q.lng, -q.lat]; });
+    }
+    function polyLen(pts) {
+      var L = 0;
+      for (var i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      return L;
+    }
+    function resampleLine(pts, step) {
+      if (pts.length < 2) return pts.slice();
+      var out = [pts[0]];
+      for (var i = 1; i < pts.length; i++) {
+        var a = pts[i - 1], b = pts[i];
+        var d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (d < 1e-4) continue;
+        var n = Math.max(1, Math.round(d / step));
+        for (var k = 1; k <= n; k++) {
+          var t = k / n;
+          out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        }
+      }
+      return out;
+    }
+    function tangentAt(pts, i) {
+      var prev = pts[Math.max(0, i - 1)], next = pts[Math.min(pts.length - 1, i + 1)];
+      var dx = next[0] - prev[0], dy = next[1] - prev[1], d = Math.hypot(dx, dy);
+      if (d < 1e-6) {
+        if (i > 0) { dx = pts[i][0] - pts[i - 1][0]; dy = pts[i][1] - pts[i - 1][1]; d = Math.hypot(dx, dy); }
+        if (d < 1e-6 && i + 1 < pts.length) { dx = pts[i + 1][0] - pts[i][0]; dy = pts[i + 1][1] - pts[i][1]; d = Math.hypot(dx, dy); }
+      }
+      return d > 1e-6 ? [dx / d, dy / d] : [1, 0];
+    }
+    // Canonical undirected axis & normal so opposite-direction tracks on the same street agree on lane sides.
+    function canonNormal(tx, ty) {
+      if (tx < -1e-4 || (Math.abs(tx) <= 1e-4 && ty < 0)) { tx = -tx; ty = -ty; }
+      return [-ty, tx];
+    }
+    function buildSegs(pts) {
+      var segs = [];
+      for (var i = 1; i < pts.length; i++) {
+        var a = pts[i - 1], b = pts[i], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+        if (len < 1e-4) continue;
+        segs.push({ ax: a[0], ay: a[1], dx: dx, dy: dy, len2: len * len, ux: dx / len, uy: dy / len,
+                    minX: Math.min(a[0], b[0]) - OVERLAP_DIST, maxX: Math.max(a[0], b[0]) + OVERLAP_DIST,
+                    minY: Math.min(a[1], b[1]) - OVERLAP_DIST, maxY: Math.max(a[1], b[1]) + OVERLAP_DIST });
+      }
+      return segs;
+    }
+    function nearParallel(px, py, tx, ty, segs) {
+      var d2Max = OVERLAP_DIST * OVERLAP_DIST;
+      for (var i = 0; i < segs.length; i++) {
+        var s = segs[i];
+        if (px < s.minX || px > s.maxX || py < s.minY || py > s.maxY) continue;
+        if (Math.abs(tx * s.ux + ty * s.uy) < PARALLEL_COS) continue;
+        var t = ((px - s.ax) * s.dx + (py - s.ay) * s.dy) / s.len2;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        var ex = px - (s.ax + s.dx * t), ey = py - (s.ay + s.dy * t);
+        if (ex * ex + ey * ey <= d2Max) return true;
+      }
+      return false;
+    }
+    function computeOffsetLines(tracks, scale) {
+      var n = tracks.length;
+      if (n <= 1) return tracks.map(function (tr) { return tr.line; });
+      // Target ~6.5 screen px center-to-center between adjacent lanes (capped in poster pts when far zoomed out).
+      var maxW = 5;
+      for (var i = 0; i < n; i++) if (tracks[i].weight > maxW) maxW = tracks[i].weight;
+      var lanePitch = Math.min((maxW + 1.5) / Math.max(scale, 0.25), 11);
+      var out = [];
+      for (var ti = 0; ti < n; ti++) {
+        var tr = tracks[ti], pts = tr.sampled, m = pts.length;
+        if (m < 2) { out.push(tr.line); continue; }
+        var disp = new Array(m), anyOverlap = false;
+        for (var k = 0; k < m; k++) {
+          var p = pts[k], tan = tangentAt(pts, k);
+          var peers = [ti];
+          for (var tj = 0; tj < n; tj++) {
+            if (tj === ti) continue;
+            if (nearParallel(p[0], p[1], tan[0], tan[1], tracks[tj].segs)) peers.push(tj);
+          }
+          if (peers.length > 1) {
+            anyOverlap = true;
+            peers.sort(function (a, b) { return a - b; });
+            var slot = peers.indexOf(ti) - (peers.length - 1) / 2;
+            var norm = canonNormal(tan[0], tan[1]);
+            disp[k] = [norm[0] * slot * lanePitch, norm[1] * slot * lanePitch];
+          } else {
+            disp[k] = [0, 0];
+          }
+        }
+        if (!anyOverlap) { out.push(tr.line); continue; }
+        // Taper endpoints smoothly to the stage entrance so dotted hops stay anchored cleanly.
+        disp[0] = [0, 0];
+        disp[m - 1] = [0, 0];
+        // Smooth displacement vectors for clean transit-map lane merges and spike-free corners.
+        for (var pass = 0; pass < 3; pass++) {
+          var next = new Array(m);
+          next[0] = [0, 0];
+          next[m - 1] = [0, 0];
+          for (var s = 1; s < m - 1; s++) {
+            next[s] = [
+              0.25 * disp[s - 1][0] + 0.5 * disp[s][0] + 0.25 * disp[s + 1][0],
+              0.25 * disp[s - 1][1] + 0.5 * disp[s][1] + 0.25 * disp[s + 1][1]
+            ];
+          }
+          disp = next;
+        }
+        var shifted = new Array(m);
+        for (var q = 0; q < m; q++) shifted[q] = ll([pts[q][0] + disp[q][0], pts[q][1] + disp[q][1]]);
+        out.push(shifted);
+      }
+      return out;
+    }
+
+    // Build crisp directional chevron darts along the visible route pieces (pointing origin -> destination).
+    function buildArrowPolys(parts, scale, weight) {
+      if (!parts || !parts.length) return [];
+      var pieces = parts.map(toPoster);
+      var totalLen = 0, longestIdx = 0, longestLen = 0;
+      var lens = pieces.map(function (pc, idx) {
+        var L = polyLen(pc);
+        totalLen += L;
+        if (L > longestLen) { longestLen = L; longestIdx = idx; }
+        return L;
+      });
+      if (totalLen < 10) return [];
+
+      var spacing = Math.max(72, 52 / Math.max(scale, 0.25));
+      var endMargin = Math.max(16, 15 / Math.max(scale, 0.25));
+      var sz = (weight && weight < 4.5 ? 0.85 : 1) / Math.max(scale, 0.35);
+      var tip = 5.5 * sz, back = 4.5 * sz, notch = 1.8 * sz, halfW = 4.8 * sz;
+
+      function sampleAtDist(pc, target) {
+        var acc = 0;
+        for (var i = 1; i < pc.length; i++) {
+          var a = pc[i - 1], b = pc[i], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy);
+          if (d < 1e-6) continue;
+          if (acc + d >= target || i === pc.length - 1) {
+            var t = Math.max(0, Math.min(1, (target - acc) / d));
+            return { x: a[0] + dx * t, y: a[1] + dy * t, ux: dx / d, uy: dy / d };
+          }
+          acc += d;
+        }
+        return null;
+      }
+      function dartAt(sample) {
+        var x = sample.x, y = sample.y, ux = sample.ux, uy = sample.uy, nx = -uy, ny = ux;
+        return [[
+          ll([x + ux * tip, y + uy * tip]),
+          ll([x - ux * back + nx * halfW, y - uy * back + ny * halfW]),
+          ll([x - ux * notch, y - uy * notch]),
+          ll([x - ux * back - nx * halfW, y - uy * back - ny * halfW])
+        ]];
+      }
+
+      var polys = [];
+      for (var pi = 0; pi < pieces.length; pi++) {
+        var pc = pieces[pi], L = lens[pi];
+        var mStart = pi === 0 ? endMargin : 8;
+        var mEnd = pi === pieces.length - 1 ? endMargin : 8;
+        var usable = L - mStart - mEnd;
+        if (usable < 6) continue;
+        var count = Math.max(1, Math.floor(usable / spacing) + 1);
+        if (count === 1) {
+          var mid = sampleAtDist(pc, mStart + usable / 2);
+          if (mid) polys.push(dartAt(mid));
+        } else {
+          var step = usable / (count - 1);
+          for (var c = 0; c < count; c++) {
+            var s = sampleAtDist(pc, mStart + c * step);
+            if (s) polys.push(dartAt(s));
+          }
+        }
+      }
+      // Guarantee at least 1 centered arrow on very short routes.
+      if (!polys.length && longestLen >= 8) {
+        var fallback = sampleAtDist(pieces[longestIdx], longestLen / 2);
+        if (fallback) polys.push(dartAt(fallback));
+      }
+      return polys;
+    }
+
+    function layoutGroup(gid) {
+      var tracks = groupTracks[gid];
+      if (!tracks || !tracks.length) return;
+      var scale = map.getZoomScale(map.getZoom(), 0);
+      var offsetLines = computeOffsetLines(tracks, scale);
+      for (var i = 0; i < tracks.length; i++) {
+        var tr = tracks[i];
+        var parts = aroundNames(offsetLines[i], (tr.main.options.weight || 5) + (tr.casing ? 4 : 0));
+        tr.main.setLatLngs(parts);
+        if (tr.casing) tr.casing.setLatLngs(parts);
+        if (tr.arrows) tr.arrows.setLatLngs(buildArrowPolys(parts, scale, tr.main.options.weight || 5));
+      }
+      // Layer casings under all main lines, and arrowheads on top of all lines, so parallel lanes never clip each other.
+      for (var c = 0; c < tracks.length; c++) if (tracks[c].casing) tracks[c].casing.bringToFront();
+      for (var m = 0; m < tracks.length; m++) tracks[m].main.bringToFront();
+      for (var a = 0; a < tracks.length; a++) if (tracks[a].arrows) tracks[a].arrows.bringToFront();
+    }
+    function layoutAllGroups() {
+      Object.keys(groupTracks).forEach(layoutGroup);
+    }
+    map.on('zoomend', layoutAllGroups);
+
     // opts: { color, weight, opacity, casing (false = none, or an outline colour; default white), dash (for the whole line, e.g. merch) }
     function draw(s, group, opts) {
       opts = opts || {};
+      var gid = L.stamp(group);
+      var tracks = groupTracks[gid] || (groupTracks[gid] = []);
       var solid = L.featureGroup();
+      var casings = [], arrowLayers = [];
       s.hops.forEach(function (h) {
         L.polyline(h, { color: '#fff', weight: 2.5, opacity: 0.95, dashArray: '2 6', lineCap: 'round', interactive: false }).addTo(group);
       });
+      var color = opts.color || '#542e91';
+      var weight = opts.weight || 5;
+      var opacity = opts.opacity || 0.95;
       s.lines.forEach(function (line) {
         var casing = opts.casing === false ? null :
-          L.polyline([line], { color: typeof opts.casing === 'string' ? opts.casing : '#fff', weight: (opts.weight || 5) + 4, opacity: 0.9, interactive: false }).addTo(group);
-        var main = L.polyline([line], { color: opts.color || '#542e91', weight: opts.weight || 5, opacity: opts.opacity || 0.95,
+          L.polyline([line], { color: typeof opts.casing === 'string' ? opts.casing : '#fff', weight: weight + 4, opacity: 0.9, interactive: false }).addTo(group);
+        var main = L.polyline([line], { color: color, weight: weight, opacity: opacity,
                                         dashArray: opts.dash || null, lineJoin: 'round' });
-        // Re-cut around the street names at every zoom (the gap grows with the line's width on the map).
-        function cut() {
-          var parts = aroundNames(line, (main.options.weight || 5) + (casing ? 4 : 0));
-          main.setLatLngs(parts); if (casing) casing.setLatLngs(parts);
-        }
-        main.on('add', function () { map.on('zoomend', cut); cut(); });
-        main.on('remove', function () { map.off('zoomend', cut); });
+        var arrows = opts.arrows === false ? null :
+          L.polygon([], { className: 'route-arrows', color: '#fff', weight: 1.8, opacity: opacity,
+                          fillColor: color, fillOpacity: opacity, lineJoin: 'round', interactive: false }).addTo(group);
+        if (casing) casings.push(casing);
+        if (arrows) arrowLayers.push(arrows);
+        var rawPts = toPoster(line);
+        var tr = {
+          line: line,
+          sampled: resampleLine(rawPts, SAMPLE_STEP),
+          segs: buildSegs(rawPts),
+          weight: weight,
+          main: main,
+          casing: casing,
+          arrows: arrows
+        };
+        tracks.push(tr);
+        main.on('add', function () {
+          if (!groupTracks[gid]) groupTracks[gid] = [];
+          if (groupTracks[gid].indexOf(tr) < 0) groupTracks[gid].push(tr);
+        });
+        main.on('remove', function () {
+          var list = groupTracks[gid];
+          if (!list) return;
+          var idx = list.indexOf(tr);
+          if (idx >= 0) list.splice(idx, 1);
+          if (!list.length) delete groupTracks[gid];
+          else Promise.resolve().then(function () { if (groupTracks[gid] && groupTracks[gid].length) layoutGroup(gid); });
+        });
         main.addTo(solid);
       });
       solid.addTo(group);
+      // Keep arrow layers above lines and synced with highlight() styling (opacity/color/z-order).
+      arrowLayers.forEach(function (a) { a.bringToFront(); });
+      var origSetStyle = solid.setStyle.bind(solid);
+      solid.setStyle = function (st) {
+        origSetStyle(st);
+        if (st) {
+          var ast = {};
+          if (st.opacity != null) { ast.opacity = st.opacity; ast.fillOpacity = st.opacity; }
+          if (st.color != null) { ast.fillColor = st.color; }
+          if (Object.keys(ast).length) arrowLayers.forEach(function (a) { a.setStyle(ast); });
+          if (st.opacity != null) casings.forEach(function (c) { c.setStyle({ opacity: Math.min(0.9, st.opacity * 0.95) }); });
+        }
+        return solid;
+      };
+      var origBringToFront = solid.bringToFront.bind(solid);
+      solid.bringToFront = function () {
+        casings.forEach(function (c) { c.bringToFront(); });
+        origBringToFront();
+        arrowLayers.forEach(function (a) { a.bringToFront(); });
+        return solid;
+      };
+      layoutGroup(gid);
       return solid;
     }
 

@@ -191,8 +191,8 @@ FIL.ready(function () {
     locs.forEach(function (l) { sel.add(new Option(l.name, l.id)); });
   });
 
-  // Map: the festival's own illustrated map, upright (see site-overlay.js)
-  var sm = SiteMap.create('map', { status: document.getElementById('overlayStatus') });
+  // Map: the festival's own illustrated map, upright (see site-overlay.js), one step zoomed out for breathing room
+  var sm = SiteMap.create('map', { status: document.getElementById('overlayStatus'), zoomOffset: -0.5 });
   var map = sm.map;
 
   var markers = {};
