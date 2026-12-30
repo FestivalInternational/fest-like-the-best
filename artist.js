@@ -1,4 +1,4 @@
-// Fest like the Best — the "About this artist" sheet: photo, name, origin, genre, bio, links, the
+// Fest Like The Best — the "About this artist" sheet: photo, name, origin, genre, bio, links, the
 // artist's other shows and an add/remove-from-plan button. A bottom sheet on phones, a dialog on
 // wider screens (styles: .artist-sheet in brand.css). Shared by lineup.html and itinerary.html.
 //

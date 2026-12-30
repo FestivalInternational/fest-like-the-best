@@ -99,7 +99,7 @@ def format_report(outcome, mode, edition, summary, changed, message, run_url, si
             headline = "Dry run passed for %s (%d sets across %d days, %d artists — nothing published)" % (
                 ed, perfs or 0, days or 0, artists or 0)
         elif changed:
-            headline = "Published %s schedule to Fest like the Best (%d sets across %d days, %d artists)" % (
+            headline = "Published %s schedule to Fest Like The Best (%d sets across %d days, %d artists)" % (
                 ed, perfs or 0, days or 0, artists or 0)
         else:
             headline = "No changes — live %s schedule already matches Monday (%d sets across %d days, %d artists)" % (

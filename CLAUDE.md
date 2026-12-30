@@ -1,9 +1,9 @@
-# Fest like the Best: context for Claude
+# Fest Like The Best: context for Claude
 
 Static web app (no framework, no build) for Festival International de Louisiane 2026 patrons. See README.md for running and data updates.
 
 ## Decisions already made with the user
-- Product name / tagline: **"Fest like the Best"** (brand script, next to the logo; in page titles).
+- Product name / tagline: **"Fest Like The Best"** (brand script, next to the logo; in page titles).
 - Brand kit: Blue #1984C7, Purple #542E91, Orange #F26631. Fonts: Futura Bold Italic (headlines), Futura Medium (text), Ando (condensed display), Thirsty Script (accent). Free stand-ins: Jost, Saira Condensed, Yellowtail. Full-colour logo on white; reversed/white on dark.
 - Stage order everywhere: Internationale, Fais Do Do, Lafayette, Biergarten, FrancoSphere, Pavillon, Scène des Jeunes (driven by the order in locations.json).
 - Languages: menu lists Français first; English is the default; also Español, Tiếng Việt. All UI strings live in i18n.js; never hard-code English in pages.

@@ -1,4 +1,4 @@
-// Fest like the Best — offline support (service worker).
+// Fest Like The Best — offline support (service worker).
 //
 // After a patron's first visit the core site is kept on their phone so it opens with no signal on
 // the festival grounds. common.js registers this file after window.load.

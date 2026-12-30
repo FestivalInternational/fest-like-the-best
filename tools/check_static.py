@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static checks for Fest like the Best. Standard library only; run from anywhere:
+"""Static checks for Fest Like The Best. Standard library only; run from anywhere:
 
     python tools/check_static.py
 

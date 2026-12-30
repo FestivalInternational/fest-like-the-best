@@ -21,8 +21,8 @@
     "MONDAY_STATUS_COLUMN_ID": "status",
     "MONDAY_TRIGGER_LABEL": "Create Report",
     // Comma-separated Monday item IDs on Reporting Panel - Programming (5946082235):
-    //   13776194871 = Fest like the Best — Publish Schedule
-    //   13776194917 = Fest like the Best — Check Schedule (Dry Run)
+    //   13776194871 = Fest Like The Best — Publish Schedule
+    //   13776194917 = Fest Like The Best — Check Schedule (Dry Run)
     "PUBLISH_ITEM_ID": "13776194871",
     "CHECK_ITEM_ID": "13776194917",
     // GitHub repository and workflow to dispatch

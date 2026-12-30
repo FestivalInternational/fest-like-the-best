@@ -1,4 +1,4 @@
-// Fest like the Best — shared helpers for every page.
+// Fest Like The Best — shared helpers for every page.
 //
 // Load order on each page: embed.js (in <head>), then at the end of <body> i18n.js, routes.js (and
 // schedule.js where needed), then this file, then the page's own script. Exposes window.FIL:
@@ -192,7 +192,7 @@
       var current = bar.getAttribute('data-page');
       bar.innerHTML =
         '<a class="brand-logo" href="lineup.html"><img src="assets/logo.png" alt="Festival International de Louisiane, presented by LFT Fiber"></a>' +
-        '<span class="brand-tag">Fest like the Best</span>' +
+        '<span class="brand-tag">Fest Like The Best</span>' +
         '<nav class="brand-nav" aria-label="Pages">' +
         PAGES.map(function (p) {
           return '<a href="' + p.href + '"' + (p.id === current ? ' aria-current="page"' : '') +
@@ -486,7 +486,7 @@
   // When the schedule or routes.js didn't load: patrons get a plain message in their language; the
   // technical detail and how to fix it go to the browser console for whoever runs the site.
   function loadError(detail) {
-    if (window.console) console.error('Fest like the Best could not start: ' + detail + '. Run python build_feed.py ' +
+    if (window.console) console.error('Fest Like The Best could not start: ' + detail + '. Run python build_feed.py ' +
       '(schedule) or python build_routes.py (routes.js), and open the site through python serve.py.');
     return window.I18N ? I18N.t('err_load') : 'The festival schedule could not be loaded. Please reload the page.';
   }

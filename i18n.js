@@ -1,4 +1,4 @@
-// Fest like the Best — interface languages.
+// Fest Like The Best — interface languages.
 //
 // Order in the language menu: French first, then English (the default), Spanish, Vietnamese, Portuguese, German, Haitian Creole.
 // English lives inline below (zero extra fetch for English patrons); other languages lazy-load from i18n/<lang>.json
@@ -24,7 +24,7 @@
     { code: 'ht', name: 'Kreyòl Ayisyen', locale: 'ht-HT' }
   ];
   var DEFAULT = 'en';
-  var PRODUCT = 'Fest like the Best';
+  var PRODUCT = 'Fest Like The Best';
 
   var D = {};
 
@@ -212,7 +212,7 @@
     share_name: 'Your name (optional, shown to friends)', share_name_ph: 'e.g. Sam',
     share_native: 'Share…', share_email: 'Email', share_copy: 'Copy link', share_copied: 'Copied ✓',
     share_subject: 'My Festival International plan', share_subject_by: '{name}’s Festival International plan',
-    share_text: 'Here’s my plan for Festival International. Open the link to see it on Fest like the Best:',
+    share_text: 'Here’s my plan for Festival International. Open the link to see it on Fest Like The Best:',
     share_loaded: 'Plan loaded from the link: {sets}. It’s saved on this device.', share_loaded_by: '{name}’s plan is now on this device: {sets}.',
     share_preview: 'You’re looking at a shared plan ({sets}). Your own picks are safe until you choose.',
     share_preview_by: 'You’re looking at {name}’s plan ({sets}). Your own picks are safe until you choose.',
