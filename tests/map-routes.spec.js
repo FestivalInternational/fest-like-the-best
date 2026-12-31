@@ -164,3 +164,101 @@ test('my day: overlapping legs render parallel transit lanes with color-matched 
 
   expect(errors, 'no JS or console errors on itinerary.html').toEqual([]);
 });
+
+test('parallel lanes keep consistent side around 90-degree corners (Fais Do Do -> Lafayette) with clean arrows', async ({ page, baseURL }) => {
+  const errors = collectErrors(page, baseURL);
+  await page.goto('/planner.html');
+  await expect(page.locator('#map img.leaflet-image-layer, #map .leaflet-sitemap-pane svg').first()).toBeVisible();
+
+  await page.locator('#from').selectOption('faisdodo');
+  await page.locator('#to').selectOption('lafayette');
+  await expect(page.locator('#result .time')).toBeVisible();
+  await expect(page.locator('#map path.route-arrows')).toHaveCount(2);
+
+  // Zoom in twice so the shared Vermilion -> Lafayette 90-degree corner is clearly separated in screen px.
+  await page.locator('.leaflet-control-zoom-in').click();
+  await page.locator('.leaflet-control-zoom-in').click();
+  await page.waitForTimeout(250);
+
+  const check = await page.evaluate(() => {
+    const lines = Array.from(document.querySelectorAll('#map path.leaflet-interactive'));
+    const arrows = Array.from(document.querySelectorAll('#map path.route-arrows'));
+    if (lines.length < 2) return { ok: false, reason: 'fewer than 2 interactive route paths' };
+
+    const sample = (el, n) => {
+      const len = el.getTotalLength();
+      const pts = [];
+      for (let i = 0; i <= n; i++) {
+        const p = el.getPointAtLength((len * i) / n);
+        pts.push([p.x, p.y]);
+      }
+      return pts;
+    };
+    const ptsA = sample(lines[0], 160);
+    const ptsB = sample(lines[1], 160);
+
+    // Measure signed lateral offset of B relative to A's forward tangent:
+    // cross = tx * (by - ay) - ty * (bx - ax).
+    // On Fais Do Do -> Lafayette, the final shared corridor runs NW (tx < 0, ty < 0) on Vermilion
+    // then turns right 90 deg to run NE (tx > 0, ty < 0) on Lafayette St.
+    const samples = [];
+    for (let i = 1; i < ptsA.length - 1; i++) {
+      if (i < ptsA.length * 0.55 || i > ptsA.length * 0.94) continue;
+      const dx = ptsA[i + 1][0] - ptsA[i - 1][0];
+      const dy = ptsA[i + 1][1] - ptsA[i - 1][1];
+      const d = Math.hypot(dx, dy);
+      if (d < 1e-3) continue;
+      const tx = dx / d, ty = dy / d;
+      let best = Infinity, bestPt = null;
+      for (const b of ptsB) {
+        const dist = Math.hypot(b[0] - ptsA[i][0], b[1] - ptsA[i][1]);
+        if (dist < best) { best = dist; bestPt = b; }
+      }
+      if (!bestPt || best < 2 || best > 18) continue;
+      const signed = tx * (bestPt[1] - ptsA[i][1]) - ty * (bestPt[0] - ptsA[i][0]);
+      samples.push({ i, tx, ty, best, sign: Math.sign(signed) });
+    }
+    const nwSamples = samples.filter((s) => s.tx < -0.4 && s.ty < -0.4);
+    const lastNwIdx = nwSamples.length ? nwSamples[nwSamples.length - 1].i : Infinity;
+    const neSamples = samples.filter((s) => s.i > lastNwIdx && s.tx > 0.4 && s.ty < -0.4);
+    const nwSigns = nwSamples.map((s) => s.sign);
+    const neSigns = neSamples.map((s) => s.sign);
+    const nwGaps = nwSamples.map((s) => s.best);
+    const neGaps = neSamples.map((s) => s.best);
+    const median = (arr) => {
+      if (!arr.length) return 0;
+      const s = arr.slice().sort((a, b) => a - b);
+      return s[Math.floor(s.length / 2)];
+    };
+    const dominantSign = (arr) => {
+      const sum = arr.reduce((a, b) => a + b, 0);
+      return sum > 0 ? 1 : sum < 0 ? -1 : 0;
+    };
+    const arrowSubpaths = arrows.map((a) => ((a.getAttribute('d') || '').match(/M/g) || []).length);
+    return {
+      ok: true,
+      nwCount: nwSigns.length,
+      neCount: neSigns.length,
+      nwSign: dominantSign(nwSigns),
+      neSign: dominantSign(neSigns),
+      nwConsistent: nwSigns.length > 0 && nwSigns.every((s) => s === dominantSign(nwSigns)),
+      neConsistent: neSigns.length > 0 && neSigns.every((s) => s === dominantSign(neSigns)),
+      nwGap: median(nwGaps),
+      neGap: median(neGaps),
+      arrowSubpaths,
+    };
+  });
+
+  expect(check.ok, 'two route paths rendered').toBe(true);
+  expect(check.nwCount, 'sampled shared NW Vermilion stretch before corner').toBeGreaterThan(4);
+  expect(check.neCount, 'sampled shared NE Lafayette stretch after corner').toBeGreaterThan(4);
+  expect(check.nwGap, 'parallel separation before corner').toBeGreaterThan(2.5);
+  expect(check.neGap, 'parallel separation after corner').toBeGreaterThan(2.5);
+  expect(check.nwConsistent, 'consistent lane side along NW stretch').toBe(true);
+  expect(check.neConsistent, 'consistent lane side along NE stretch').toBe(true);
+  expect(check.nwSign, 'lane side does not flip across the 90-degree corner').toBe(check.neSign);
+  expect(check.arrowSubpaths[0], 'first route renders directional arrowheads').toBeGreaterThan(0);
+  expect(check.arrowSubpaths[1], 'second route renders directional arrowheads').toBeGreaterThan(0);
+
+  expect(errors, 'no JS or console errors on planner.html').toEqual([]);
+});
