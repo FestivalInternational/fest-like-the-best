@@ -1,4 +1,4 @@
-// Fest like the Best — shared walking-plan engine (used by itinerary.html and print.html).
+// Fest Like The Best — shared walking-plan engine (used by itinerary.html and print.html).
 //
 // Keeping the plan math in one file guarantees that My Day and the printed agenda always compute
 // identical leave-by times, overlap splits, time-of-day alternate routes, and shopping detours.

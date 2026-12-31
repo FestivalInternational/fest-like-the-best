@@ -1,4 +1,4 @@
-# Hosting & Operations Runbook · Fest like the Best
+# Hosting & Operations Runbook · Fest Like The Best
 
 Plain-English guide for hosting the planner on a festival-owned address, rotating credentials, handling festival-week schedule updates, and rolling over to a new year.
 
@@ -51,7 +51,7 @@ Updating the live schedule takes about **2 minutes** and requires no coding and 
 Once the webhook relay in [`worker/`](worker/README.md) is deployed and connected to **Reporting Panel - Programming** (`5946082235`):
 
 1. Edit the time/stage on the **Programming Schedule** board in Monday.com.
-2. Open **Reporting Panel - Programming** and change the **Report** status on the **Fest like the Best — Publish Schedule** row to **`Create Report`**.
+2. Open **Reporting Panel - Programming** and change the **Report** status on the **Fest Like The Best — Publish Schedule** row to **`Create Report`**.
 3. The Cloudflare Worker triggers GitHub Actions (`sync-schedule.yml`) immediately; Actions validates the data, resizes any changed artist photos, runs `tools/check_static.py`, and pushes to `main`.
 4. Cloudflare Pages deploys `dist/` in ~30–60 seconds, and patrons' phones pick up the updated `data/schedule.json` within 2 minutes (or immediately on reload with signal).
 5. The workflow flips the Monday row's **Report** status to **`Report Created`** (or **`Error`** if validation blocked it) and posts the full counts and any warnings/errors as an Update on the item.

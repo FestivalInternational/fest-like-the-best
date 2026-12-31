@@ -1,4 +1,4 @@
-# Fest like the Best
+# Fest Like The Best
 
 A festival planner for Festival International de Louisiane 2026, presented by LFT Fiber. Patrons pick the sets they want to see, then get a walking plan between stages: when to leave, how much of each set they'll catch, how to handle overlaps, and when to visit merch.
 

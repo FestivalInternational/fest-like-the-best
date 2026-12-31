@@ -1,4 +1,4 @@
-# Quality checks for Fest like the Best. Runs on every push to main and on every pull request;
+# Quality checks for Fest Like The Best. Runs on every push to main and on every pull request;
 # nothing here changes the site or touches Monday. Results: GitHub → Actions → "Checks" → the run's
 # Summary page shows the static-check report and the Lighthouse scores; the artifacts at the bottom
 # hold the Playwright report and the full Lighthouse HTML reports.

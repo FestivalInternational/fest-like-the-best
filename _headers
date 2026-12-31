@@ -1,4 +1,4 @@
-# Cloudflare Pages response headers for Fest like the Best.
+# Cloudflare Pages response headers for Fest Like The Best.
 # (Ignored harmlessly by GitHub Pages; takes effect automatically on Cloudflare Pages.)
 # Note: Cloudflare Pages concatenates headers from multiple matching rules, so root JS files
 # are listed explicitly instead of using /*.js (which would collide with /sw.js).

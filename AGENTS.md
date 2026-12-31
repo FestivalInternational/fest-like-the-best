@@ -1,9 +1,9 @@
-# Fest like the Best — Project Rules for AI Agents
+# Fest Like The Best — Project Rules for AI Agents
 
 Static web app (plain HTML, CSS, vanilla JS — no framework, no build step) for **Festival International de Louisiane** patrons. See [README.md](README.md) for running locally, data updates, route editing, and embedding, and [CLAUDE.md](CLAUDE.md) for historical notes.
 
 ## Product Decisions (do not reopen without asking)
-- **Product name / tagline**: **"Fest like the Best"** (brand script next to logo; in page titles).
+- **Product name / tagline**: **"Fest Like The Best"** (brand script next to logo; in page titles).
 - **Brand kit**: Blue `#1984C7`, Purple `#542E91`, Orange `#F26631`. Fonts: Futura Bold Italic (headlines), Futura Medium (text), Ando (condensed display), Thirsty Script (accent) — using free web fallbacks Jost, Saira Condensed, Yellowtail.
 - **Stage order everywhere**: Internationale, Fais Do Do, Lafayette, Biergarten, FrancoSphere, Pavillon, Scène des Jeunes (driven exclusively by the order in `locations.json`).
 - **Contrast**: Stage fills that carry white text must use `FIL.stageInk` / `--stage-ink` (WCAG AA 4.5:1+); tints and borders use `--stage`.

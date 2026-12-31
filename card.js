@@ -1,4 +1,4 @@
-// Fest like the Best — zero-dependency HTML5 Canvas schedule image generator.
+// Fest Like The Best — zero-dependency HTML5 Canvas schedule image generator.
 //
 // Draws crisp high-DPI PNGs directly on a 2D canvas (same pattern as tools/og-image.html,
 // no external libraries, works offline, never taints canvas with foreignObject/CORS):
@@ -648,7 +648,7 @@
     ctx.fillStyle = pal.dark ? '#ffffff' : BRAND.purple;
     ctx.font = '42px ' + F_SCR;
     ctx.textAlign = 'right';
-    ctx.fillText(opts.brand || 'Fest like the Best', W - padX, y + 36);
+    ctx.fillText(opts.brand || 'Fest Like The Best', W - padX, y + 36);
     ctx.textAlign = 'left';
 
     y += 46;
@@ -783,7 +783,7 @@
     ctx.fillStyle = pal.dark ? '#ffffff' : BRAND.purple;
     ctx.font = '40px ' + F_SCR;
     ctx.textAlign = 'right';
-    ctx.fillText(opts.brand || 'Fest like the Best', W - padX, y + 34);
+    ctx.fillText(opts.brand || 'Fest Like The Best', W - padX, y + 34);
     ctx.textAlign = 'left';
 
     y += 46;
@@ -875,7 +875,7 @@
     ctx.fillStyle = pal.dark ? '#ffffff' : BRAND.purple;
     ctx.font = '44px ' + F_SCR;
     ctx.textAlign = 'right';
-    ctx.fillText(opts.brand || 'Fest like the Best', W - padX, y + 36);
+    ctx.fillText(opts.brand || 'Fest Like The Best', W - padX, y + 36);
     ctx.textAlign = 'left';
 
     y += 46;

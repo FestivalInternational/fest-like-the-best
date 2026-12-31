@@ -1,4 +1,4 @@
-// Fest like the Best — where the planner saves things, and its embedded mode.
+// Fest Like The Best — where the planner saves things, and its embedded mode.
 // Loaded first, in <head>, on every page (before i18n.js), so every other script saves through FILStore.
 //
 // Normally FILStore is this browser's own storage (localStorage, keys fil-*). The planner can also sit
